@@ -282,6 +282,32 @@
             </div>
         </header>
 
+        <!-- ==================== 舊版存檔自動偵測救援橫幅（不會自動覆蓋，安全救回舊資料） ==================== -->
+        <div id="legacy-rescue-banner" class="hidden ink-card rounded-2xl p-4 border-2 border-amber-400/80 bg-amber-950/25 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div class="space-y-1.5 min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="px-2 py-0.5 rounded bg-amber-300 text-zinc-950 text-[10px] font-black tracking-wider">舊版存檔救援</span>
+                        <h3 id="legacy-rescue-title" class="font-serif font-bold text-sm sm:text-base text-amber-100">偵測到本裝置保留舊版資料！</h3>
+                    </div>
+                    <p id="legacy-rescue-summary" class="text-xs text-amber-100/90 leading-relaxed"></p>
+                    <p id="legacy-rescue-names" class="text-[11px] text-zinc-300 break-words"></p>
+                    <p class="text-[10px] text-amber-200/80">※ 請勿清除本瀏覽器快取！可先下載 JSON 備份，再由掌櫃確認一鍵還原至雲端。</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <button type="button" onclick="openRescueModal()" class="px-3.5 py-2 rounded-lg bg-amber-300 hover:bg-amber-200 text-zinc-950 text-xs font-black transition whitespace-nowrap">
+                        <i class="fa-solid fa-life-ring mr-1"></i>檢視並還原至雲端
+                    </button>
+                    <button type="button" onclick="downloadLegacyBackupJson()" class="px-3 py-2 rounded-lg bg-[#09090b] hover:bg-zinc-800 border border-amber-400/60 text-amber-200 text-xs font-bold transition whitespace-nowrap">
+                        <i class="fa-solid fa-download mr-1"></i>先下載 JSON 備份
+                    </button>
+                    <button type="button" onclick="dismissRescueBanner()" class="px-2.5 py-2 rounded-lg bg-[#09090b] hover:bg-zinc-800 border border-zinc-700 text-zinc-400 text-[11px] font-bold transition whitespace-nowrap">
+                        暫時隱藏
+                    </button>
+                </div>
+            </div>
+        </div>
+
         <!-- ==================== 客棧公告條（防刷分提醒） ==================== -->
         <div id="announcement-bar" class="ink-card rounded-xl px-4 py-2.5 border-zinc-600/80 flex items-start sm:items-center gap-2.5 text-xs text-zinc-200">
             <i class="fa-solid fa-scroll text-zinc-100 mt-0.5 sm:mt-0 shrink-0"></i>
@@ -372,7 +398,7 @@
                 </div>
             </div>
 
-            <!-- 個人榜 / 門派榜 切換按鈕（與擂台模式切換同款） -->
+            <!-- 個人榜 / 門派榜 切換按鈕 -->
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="inline-flex bg-[#121212] border border-zinc-800 p-1 rounded-xl gap-1">
                     <button type="button" id="lb-mode-player" onclick="switchLeaderboardMode('player')" class="px-4 py-2 rounded-lg text-xs font-black bg-zinc-50 text-zinc-950 transition">
@@ -387,7 +413,6 @@
 
             <!-- 視圖 A：個人英雄榜 -->
             <div id="lb-panel-player" class="space-y-5">
-                <!-- 三甲獎金頒獎台 -->
                 <div id="podium-grid" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
 
                 <!-- 門派分組篩選列 -->
@@ -438,10 +463,8 @@
 
             <!-- 視圖 B：門派積分排行榜（前 3 名平均積分・滿 3 人入榜・不設人數上限） -->
             <div id="lb-panel-sect" class="hidden space-y-5">
-                <!-- 當季天下第一門派焦點卡 -->
                 <div id="sect-top-card" class="ink-card rounded-2xl p-5 sm:p-6"></div>
 
-                <!-- 完整門派榜單 -->
                 <div class="ink-card rounded-2xl p-4 sm:p-5 space-y-4">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800 pb-3">
                         <div>
@@ -460,7 +483,6 @@
 
         <!-- ==================== 分頁二：擂台開戰 ==================== -->
         <section id="tab-arena" class="tab-section hidden space-y-5">
-            <!-- 訪客提醒 -->
             <div id="arena-guest-banner" class="ink-card rounded-xl px-4 py-3.5 border-zinc-500 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="flex items-start sm:items-center gap-2.5 text-xs text-zinc-200">
                     <i class="fa-solid fa-lock text-zinc-100 mt-0.5 sm:mt-0 shrink-0"></i>
@@ -471,7 +493,6 @@
                 </button>
             </div>
 
-            <!-- 待雙方確認戰報面板 -->
             <div id="pending-reports-panel" class="hidden ink-card rounded-2xl p-4 sm:p-5 border-zinc-500 space-y-3"></div>
 
             <!-- 模式切換（主選項「快速記錄戰報」在左） -->
@@ -496,7 +517,6 @@
                     </button>
                 </div>
 
-                <!-- 選擇對戰雙方 -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-xs font-bold text-zinc-300 mb-1.5">甲方（我方）</label>
@@ -508,16 +528,13 @@
                     </div>
                 </div>
 
-                <!-- 快速點選對手列 -->
                 <div class="space-y-1.5">
                     <div class="text-[11px] text-zinc-400">一鍵選擇對手（虛線標記「(友)」代表超出境界，系統自動列為友誼賽）：</div>
                     <div id="live-quick-opponents" class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto py-0.5"></div>
                 </div>
 
-                <!-- 配對資格提示橫幅 -->
                 <div id="live-eligibility-banner" class="hidden"></div>
 
-                <!-- 首局發球選擇 -->
                 <div class="flex flex-wrap items-center justify-between gap-3 bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-3">
                     <div class="flex flex-wrap items-center gap-2 text-xs">
                         <span class="text-zinc-400 font-bold">第 1 局開球方：</span>
@@ -529,7 +546,6 @@
                     </button>
                 </div>
 
-                <!-- 即時大記分板 -->
                 <div class="bg-[#09090b] border border-zinc-700 rounded-2xl p-4 sm:p-6 space-y-4">
                     <div class="text-center text-xs text-zinc-400 flex flex-wrap items-center justify-center gap-2">
                         <span id="live-game-label" class="px-2.5 py-0.5 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-200 font-bold">第 1 局</span>
@@ -552,7 +568,6 @@
                         </div>
                     </div>
 
-                    <!-- 2:2 決勝八卦卜算提示 -->
                     <div id="live-bagua-bar" class="hidden bg-zinc-900/90 border border-dashed border-zinc-400 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                         <div class="text-xs text-zinc-200">
                             <i class="fa-solid fa-yin-yang mr-1.5"></i><span id="live-bagua-text">戰成 2 : 2 平手！請啟動八卦卜算決定第 5 局決勝開球方。</span>
@@ -562,7 +577,6 @@
                         </button>
                     </div>
 
-                    <!-- 逐局紀錄按鈕 -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                         <div class="space-y-1.5">
                             <button type="button" id="btn-win-a" onclick="recordLiveGame('A', 'clear')" disabled
@@ -586,11 +600,9 @@
                         </div>
                     </div>
 
-                    <!-- 逐局歷程 -->
                     <div id="live-games-strip" class="flex flex-wrap gap-1.5 min-h-[24px] justify-center"></div>
                 </div>
 
-                <!-- 備註與送出 -->
                 <div class="space-y-3">
                     <div class="flex flex-col sm:flex-row gap-2.5">
                         <input type="text" id="live-match-note" maxlength="80" placeholder="對戰備註（選填，例如：決賽局精彩翻袋）"
@@ -707,7 +719,6 @@
 
         <!-- ==================== 分頁四：武林規矩 ==================== -->
         <section id="tab-rules" class="tab-section hidden space-y-4">
-            <!-- 江湖戒律：嚴禁刷分 -->
             <div class="ink-card rounded-2xl p-5 sm:p-6 border-zinc-400/70 space-y-2.5">
                 <div class="flex items-center gap-2">
                     <span class="stamp-badge px-2 py-0.5 rounded text-[11px] font-black">江湖戒律</span>
@@ -719,7 +730,6 @@
                 </p>
             </div>
 
-            <!-- 賽制與計分規則 -->
             <div class="ink-card rounded-2xl p-5 sm:p-6 space-y-3">
                 <h2 class="font-serif font-bold text-xl text-zinc-50 tracking-wider border-b border-zinc-800 pb-2.5">經典 8 球・排位規矩</h2>
                 <ul class="space-y-2.5 text-sm text-zinc-300 leading-relaxed">
@@ -734,7 +744,6 @@
                 </ul>
             </div>
 
-            <!-- 門派積分排行細則 -->
             <div class="ink-card rounded-2xl p-5 sm:p-6 space-y-3">
                 <h2 class="font-serif font-bold text-xl text-zinc-50 tracking-wider border-b border-zinc-800 pb-2.5">門派積分排行細則</h2>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs sm:text-sm">
@@ -753,13 +762,11 @@
                 </div>
             </div>
 
-            <!-- 七階武林境界表 -->
             <div class="ink-card rounded-2xl p-5 sm:p-6 space-y-3">
                 <h2 class="font-serif font-bold text-xl text-zinc-50 tracking-wider border-b border-zinc-800 pb-2.5">七階武林境界與可排位對象</h2>
                 <div id="rules-tier-table" class="overflow-x-auto"></div>
             </div>
 
-            <!-- 賽季獎金說明 -->
             <div class="ink-card rounded-2xl p-5 sm:p-6 space-y-3">
                 <h2 class="font-serif font-bold text-xl text-zinc-50 tracking-wider border-b border-zinc-800 pb-2.5">每季前三甲賞金</h2>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
@@ -810,7 +817,6 @@
                     </button>
                 </div>
 
-                <!-- 顯示效果預覽與目前發行統計 -->
                 <div class="bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                     <div class="flex items-center gap-2 text-xs text-zinc-400">
                         <span>效果預覽：</span>
@@ -821,14 +827,13 @@
                     </div>
                 </div>
 
-                <!-- 目前持有者清單（可單鍵收回） -->
                 <div class="space-y-2">
                     <div class="text-[11px] font-bold text-zinc-400">目前持有印章的俠客（點 × 可立即收回）：</div>
                     <div id="admin-stamp-holders" class="flex flex-wrap gap-2"></div>
                 </div>
             </div>
 
-            <!-- 2. 門派分組管理（不設人數上限・滿 3 人入榜） -->
+            <!-- 2. 門派分組管理 -->
             <div class="ink-card rounded-2xl p-5 sm:p-6 space-y-4">
                 <div class="border-b border-zinc-800 pb-3 flex flex-wrap items-center justify-between gap-2">
                     <div>
@@ -840,7 +845,6 @@
                     </button>
                 </div>
 
-                <!-- 門派開放權限開關 -->
                 <div class="bg-[#09090b] border border-zinc-800 rounded-xl p-3.5 space-y-2.5">
                     <label class="flex items-center gap-2 text-xs text-zinc-200 cursor-pointer">
                         <input type="checkbox" id="set-allow-create-sect" onchange="handleSaveSectSettings()" class="accent-zinc-100 w-4 h-4">
@@ -872,10 +876,9 @@
                     </label>
                 </div>
 
-                <!-- 新增俠客表單 -->
                 <form onsubmit="handleAddPlayer(event)" class="space-y-2.5">
                     <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                        <input type="text" id="new-player-name" maxlength="16" required placeholder="俠客名號（必填）"
+                        <input type="text" id="new-player-name" maxlength="32" required placeholder="俠客名號（必填）"
                             class="sm:col-span-4 px-3 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-100 placeholder-zinc-500">
                         <select id="new-player-sect" class="sm:col-span-3 px-3 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-100"></select>
                         <input type="text" id="new-player-pass" maxlength="20" placeholder="專屬密碼（選填）"
@@ -890,7 +893,6 @@
                     </label>
                 </form>
 
-                <!-- 名冊搜尋與篩選 -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <input type="text" id="admin-roster-search" oninput="renderAdminRoster()" placeholder="搜尋名冊俠客..."
                         class="w-full px-3 py-2 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-100 placeholder-zinc-500">
@@ -1046,12 +1048,16 @@
                 </div>
             </div>
 
-            <!-- 7. 掌櫃安全與帳簿維護 -->
+            <!-- 7. 掌櫃安全與帳簿維護（含防覆蓋保護與舊版存檔掃描） -->
             <div class="ink-card rounded-2xl p-5 sm:p-6 space-y-4">
                 <div class="border-b border-zinc-800 pb-3">
                     <h2 class="font-serif font-bold text-xl text-zinc-50 tracking-wider">掌櫃安全與帳簿維護</h2>
+                    <p class="text-[11px] text-zinc-400 mt-0.5">已啟用四重防遺失保護：雲端採用合併寫入、禁止空名單誤蓋既有玩家、每次儲存自動留存本機快照、清空需手動輸入「清空」。</p>
                 </div>
                 <div class="flex flex-wrap gap-2.5">
+                    <button type="button" onclick="rescanLegacyBackups()" class="px-3.5 py-2 rounded-lg bg-amber-950/60 hover:bg-amber-900/60 border border-amber-500/70 text-amber-200 text-xs font-bold transition">
+                        <i class="fa-solid fa-life-ring mr-1"></i>掃描舊版 / 快照備份
+                    </button>
                     <button type="button" onclick="bindAdminToCurrentDevice()" class="px-3.5 py-2 rounded-lg bg-[#09090b] hover:bg-zinc-800 border border-zinc-600 text-zinc-200 text-xs font-bold transition">
                         <i class="fa-solid fa-mobile-screen mr-1"></i>改綁掌櫃至本裝置
                     </button>
@@ -1101,8 +1107,8 @@
                     <select id="signin-player-select" required class="w-full px-3 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-base sm:text-sm text-zinc-50"></select>
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-zinc-300 mb-1">通行密碼（若未設定請留空）</label>
-                    <input type="password" id="signin-player-pass" maxlength="20" placeholder="若尚未設密碼可直接登入"
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">通行密碼／暗號（若未設定請留空）</label>
+                    <input type="password" id="signin-player-pass" maxlength="20" placeholder="相容舊版暗號與新版密碼"
                         class="w-full px-3 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-base sm:text-sm text-zinc-100 placeholder-zinc-500">
                 </div>
                 <button type="submit" class="w-full py-2.5 rounded-xl bg-zinc-50 hover:bg-zinc-200 text-zinc-950 font-black text-sm transition">登入通行證</button>
@@ -1115,7 +1121,7 @@
                 <div id="register-fields" class="space-y-3">
                     <div>
                         <label class="block text-xs font-bold text-zinc-300 mb-1">你的江湖名號</label>
-                        <input type="text" id="reg-player-name" maxlength="16" required placeholder="例如：小李飛桿"
+                        <input type="text" id="reg-player-name" maxlength="32" required placeholder="例如：小李飛桿"
                             class="w-full px-3 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-base sm:text-sm text-zinc-100 placeholder-zinc-500">
                     </div>
                     <div id="reg-sect-wrap">
@@ -1138,7 +1144,7 @@
         <div class="ink-card rounded-2xl w-full max-w-md p-5 sm:p-6 space-y-4">
             <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
                 <h3 id="admin-modal-title" class="font-serif font-bold text-lg text-zinc-50">客棧掌櫃驗證</h3>
-                <button type="button" onclick="closeModal('admin-modal')" class="text-zinc-400 hover:text-zinc-100"><i class="fa-solid fa-xmark text-lg"></i></button>
+                <button type="button" onclick="pendingRescueAfterAdmin=false;closeModal('admin-modal')" class="text-zinc-400 hover:text-zinc-100"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
             <p id="admin-modal-desc" class="text-xs text-zinc-400 leading-relaxed"></p>
             <form onsubmit="handleAdminSubmit(event)" class="space-y-3">
@@ -1155,7 +1161,7 @@
         </div>
     </div>
 
-    <!-- 3. 門派分組彈窗（玩家自創 / 加入 / 切換・掌櫃編輯） -->
+    <!-- 3. 門派分組彈窗 -->
     <div id="sect-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal('sect-modal')">
         <div class="ink-card rounded-2xl w-full max-w-lg p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
@@ -1168,13 +1174,11 @@
                 <button type="button" id="sect-tab-create" onclick="switchSectModalTab('create')" class="py-2 rounded-lg text-xs font-bold text-zinc-400 hover:text-zinc-100 transition">創立 / 編輯門派</button>
             </div>
 
-            <!-- 分頁 A：加入 / 瀏覽 -->
             <div id="sect-panel-join" class="space-y-3">
                 <div id="sect-current-status" class="text-xs text-zinc-300 bg-[#09090b] border border-zinc-800 rounded-xl px-3.5 py-2.5"></div>
                 <div id="sect-modal-list" class="space-y-2.5"></div>
             </div>
 
-            <!-- 分頁 B：創立 / 編輯 -->
             <div id="sect-panel-create" class="hidden space-y-4">
                 <div id="sect-create-disabled-note" class="hidden text-xs text-zinc-400 bg-[#09090b] border border-zinc-700 rounded-xl p-3">
                     掌櫃目前已關閉俠客自創門派功能，如需建立新門派請聯繫掌櫃。
@@ -1243,7 +1247,7 @@
         </div>
     </div>
 
-    <!-- 5. 掌櫃批次發行 / 收回「邪修」印章彈窗（僅掌櫃可開啟） -->
+    <!-- 5. 掌櫃批次發行 / 收回「邪修」印章彈窗 -->
     <div id="batch-stamp-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal('batch-stamp-modal')">
         <div class="ink-card rounded-2xl w-full max-w-lg p-5 sm:p-6 space-y-4 max-h-[90vh] flex flex-col">
             <div class="flex items-center justify-between border-b border-zinc-800 pb-3 shrink-0">
@@ -1274,7 +1278,7 @@
         </div>
     </div>
 
-    <!-- 6. 編輯俠客彈窗（僅掌櫃可開啟） -->
+    <!-- 6. 編輯俠客彈窗 -->
     <div id="edit-player-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal('edit-player-modal')">
         <div class="ink-card rounded-2xl w-full max-w-md p-5 sm:p-6 space-y-4">
             <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
@@ -1285,7 +1289,7 @@
                 <input type="hidden" id="edit-player-id">
                 <div>
                     <label class="block text-xs font-bold text-zinc-300 mb-1">俠客名號</label>
-                    <input type="text" id="edit-player-name" maxlength="16" required class="w-full px-3 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-100">
+                    <input type="text" id="edit-player-name" maxlength="32" required class="w-full px-3 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-100">
                 </div>
                 <label class="flex items-center gap-2 text-xs text-zinc-200 cursor-pointer bg-[#09090b] border border-red-900/60 rounded-xl px-3.5 py-2.5">
                     <input type="checkbox" id="edit-player-xiexiu-stamp" class="accent-red-600 w-4 h-4">
@@ -1334,11 +1338,15 @@
         </div>
     </div>
 
-    <!-- 8. 通用確認彈窗（取代原生 confirm） -->
+    <!-- 8. 通用確認彈窗（支援指定文字二次防呆） -->
     <div id="confirm-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal('confirm-modal')">
         <div class="ink-card rounded-2xl w-full max-w-sm p-5 space-y-4">
             <h3 id="confirm-title" class="font-serif font-bold text-lg text-zinc-50">確認操作</h3>
             <p id="confirm-message" class="text-xs text-zinc-300 leading-relaxed whitespace-pre-line"></p>
+            <div id="confirm-word-wrap" class="hidden space-y-1.5">
+                <label id="confirm-word-label" class="block text-[11px] font-bold text-red-300">請輸入確認文字以繼續：</label>
+                <input type="text" id="confirm-word-input" placeholder="" class="w-full px-3 py-2 bg-[#09090b] border border-red-700/70 rounded-lg text-sm text-zinc-100">
+            </div>
             <div class="flex gap-2 justify-end">
                 <button type="button" onclick="closeModal('confirm-modal')" class="px-4 py-2 rounded-lg bg-[#09090b] border border-zinc-700 text-zinc-300 text-xs font-bold">取消</button>
                 <button type="button" id="confirm-ok-btn" onclick="executeConfirm()" class="px-4 py-2 rounded-lg bg-zinc-50 hover:bg-zinc-200 text-zinc-950 text-xs font-black">確定</button>
@@ -1382,6 +1390,36 @@
         </div>
     </div>
 
+    <!-- 11. 舊版存檔檢視與一鍵還原彈窗 -->
+    <div id="rescue-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal('rescue-modal')">
+        <div class="ink-card rounded-2xl w-full max-w-lg p-5 sm:p-6 border-amber-400/70 space-y-4 max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between border-b border-zinc-800 pb-3 shrink-0">
+                <div>
+                    <h3 class="font-serif font-bold text-lg text-amber-200"><i class="fa-solid fa-life-ring mr-1.5"></i>舊版資料備份救援</h3>
+                    <p id="rescue-modal-source" class="text-[11px] text-zinc-400 mt-0.5"></p>
+                </div>
+                <button type="button" onclick="closeModal('rescue-modal')" class="text-zinc-400 hover:text-zinc-100"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div id="rescue-modal-stats" class="grid grid-cols-3 gap-2 shrink-0"></div>
+            <div class="space-y-1.5 overflow-y-auto flex-1 min-h-[120px]">
+                <div class="text-[11px] font-bold text-zinc-400">備份內包含的俠客名單：</div>
+                <div id="rescue-modal-players" class="flex flex-wrap gap-1.5 bg-[#09090b] border border-zinc-800 rounded-xl p-3"></div>
+                <p id="rescue-modal-note" class="text-[11px] text-zinc-400 leading-relaxed pt-1"></p>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2 pt-2 border-t border-zinc-800 shrink-0">
+                <button type="button" id="btn-rescue-replace" onclick="executeLegacyRestore('replace')" class="flex-1 py-2.5 rounded-xl bg-amber-300 hover:bg-amber-200 text-zinc-950 font-black text-xs transition">
+                    完整還原至雲端（保留現行設定與密碼）
+                </button>
+                <button type="button" id="btn-rescue-merge" onclick="executeLegacyRestore('merge')" class="hidden flex-1 py-2.5 rounded-xl bg-zinc-50 hover:bg-zinc-200 text-zinc-950 font-black text-xs transition">
+                    合併補回缺少的玩家
+                </button>
+                <button type="button" onclick="downloadLegacyBackupJson()" class="px-4 py-2.5 rounded-xl bg-[#09090b] hover:bg-zinc-800 border border-amber-400/60 text-amber-200 font-bold text-xs transition whitespace-nowrap">
+                    下載 JSON
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Toast 通知容器 -->
     <div id="toast-container" class="fixed bottom-5 right-4 left-4 sm:left-auto z-[80] flex flex-col gap-2 pointer-events-none items-center sm:items-end"></div>
 
@@ -1391,13 +1429,16 @@
             'use strict';
 
             const STORAGE_KEY = 'shenguon_inn_state_v3';
+            const BACKUP_PREV_KEY = 'shenguon_inn_backup_prev';
+            const LEGACY_KEYS = ['shenguon_inn_billiards_v4', BACKUP_PREV_KEY];
             const PLAYER_SESSION_KEY = 'shenguon_inn_player_id';
             const ADMIN_TOKEN_KEY = 'shenguon_inn_admin_token';
             const SECT_MIN_MEMBERS = 3; // 滿 3 人正式入榜（不設人數上限）
+            const OLD_SAMPLE_NAMES = new Set(['一桿破軍', '紫禁白玉', '太極老道', '無影飛桿', '赤霄九娘', '玄鐵書生']);
 
             const DEFAULT_ANNOUNCEMENT = '【客棧戒律】熟人誠信對戰免截圖；嚴禁互刷、放水、代打或小號餵分，違者掌櫃直接重置分數或註銷刪除帳號。';
 
-            // 門派專屬高對比水墨配色表（專為深色水墨底調校）
+            // 門派專屬高對比水墨配色表
             const SECT_COLORS = {
                 crimson: { label: '硃砂暗紅', nameHex: '#f87171', tagHex: '#fca5a5', bg: 'rgba(127, 29, 29, 0.36)', border: 'rgba(220, 38, 38, 0.6)', dot: '#ef4444' },
                 amber:   { label: '赤金琥珀', nameHex: '#fcd34d', tagHex: '#fde68a', bg: 'rgba(120, 53, 15, 0.36)', border: 'rgba(245, 158, 11, 0.55)', dot: '#f59e0b' },
@@ -1430,9 +1471,9 @@
                 fixedSweepBonus: 10,
                 allowSelfRegister: true,
                 requireDoubleConfirm: true,
-                restrictionMode: 'tier',     // 'tier' | 'gap' | 'off'
+                restrictionMode: 'tier',
                 maxRatingGap: 250,
-                outOfRangeAction: 'friendly',// 'friendly' | 'block'
+                outOfRangeAction: 'friendly',
                 top3Exempt: true,
                 showAnnouncement: true,
                 announcementText: DEFAULT_ANNOUNCEMENT,
@@ -1455,21 +1496,29 @@
             let currentArenaMode = 'quick';
             let leaderboardSectFilter = 'all';
             let confirmCallback = null;
+            let confirmRequireWord = '';
             let selectedSectColor = 'sky';
             let activeBatchSectId = '';
             let batchSelectedIds = new Set();
             let batchStampSelectedIds = new Set();
             let liveMatch = { playerAId: '', playerBId: '', firstBreaker: 'A', deciderBreaker: null, games: [] };
             let customIconSourceImg = null;
-            // 隱藏式掌櫃登入入口計數器（連點頁首「邪修萬歲」五下開啟）
             let secretAdminTapCount = 0;
             let secretAdminTapTimer = null;
 
-            // 雲端同步狀態
+            // 舊版存檔救援狀態
+            let detectedLegacyBackup = null;
+            let rescueBannerDismissed = false;
+            let pendingRescueAfterAdmin = false;
+
+            // 雲端同步與防覆蓋保護狀態
             let cloudStatus = { state: 'connecting', text: '雲端連線中...', detail: '正在連接 Firebase 匿名驗證與 Firestore 資料庫...' };
             let isApplyingRemote = false;
             let lastPersistDigest = '';
             let cloudReady = false;
+            let cloudDocLoaded = false;
+            let lastKnownCloudPlayerCount = 0;
+            let usingInitialFallback = false;
 
             // ---------------- 基礎工具函式 ----------------
             function escapeHtml(str) {
@@ -1479,6 +1528,15 @@
                     .replace(/>/g, '&gt;')
                     .replace(/"/g, '&quot;')
                     .replace(/'/g, '&#39;');
+            }
+
+            // 以 Unicode 字碼點安全裁切字串（避免截斷 Emoji 代理對）
+            function safeSliceText(str, maxChars) {
+                return Array.from(String(str ?? '').trim()).slice(0, maxChars).join('');
+            }
+
+            function deepClone(obj) {
+                return JSON.parse(JSON.stringify(obj));
             }
 
             function toISODate(d) {
@@ -1520,6 +1578,7 @@
                 return TIERS.find(t => r >= t.min && r <= t.max) || TIERS[2];
             }
 
+            // 密碼雜湊（同時相容新版無前綴 SHA-256 與舊版 'shenguon-inn::' 前綴 SHA-256 / fallback / 明文）
             async function sha256Hex(str) {
                 if (!str) return '';
                 try {
@@ -1534,6 +1593,40 @@
                     }
                     return 'fb_' + (h >>> 0).toString(16);
                 }
+            }
+
+            async function sha256LegacyHex(str) {
+                if (!str) return '';
+                try {
+                    const buf = new TextEncoder().encode('shenguon-inn::' + String(str));
+                    const digest = await crypto.subtle.digest('SHA-256', buf);
+                    return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+                } catch (_) {
+                    return fnvLegacyHash(str);
+                }
+            }
+
+            function fnvLegacyHash(str) {
+                const value = String(str || '');
+                let h = 2166136261;
+                for (let i = 0; i < value.length; i++) {
+                    h ^= value.charCodeAt(i);
+                    h += (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24);
+                }
+                return 'fb_' + (h >>> 0).toString(16);
+            }
+
+            async function verifyPasswordHash(rawInput, storedHash) {
+                if (!storedHash) return true;
+                const val = String(rawInput || '');
+                if (!val) return false;
+                if (val === storedHash) return true;
+                const hNew = await sha256Hex(val);
+                if (hNew === storedHash) return true;
+                const hLeg = await sha256LegacyHex(val);
+                if (hLeg === storedHash) return true;
+                if (fnvLegacyHash(val) === storedHash) return true;
+                return false;
             }
 
             function generateToken() {
@@ -1556,7 +1649,7 @@
                     el.style.opacity = '0';
                     el.style.transform = 'translateY(6px)';
                     setTimeout(() => el.remove(), 300);
-                }, 3800);
+                }, 4000);
             }
 
             function openModal(id) {
@@ -1569,16 +1662,39 @@
                 if (el) el.classList.add('hidden');
             }
 
-            function openConfirm(title, message, onOk) {
+            function openConfirm(title, message, onOk, opts = {}) {
                 document.getElementById('confirm-title').textContent = title;
                 document.getElementById('confirm-message').textContent = message;
+                confirmRequireWord = opts.requireWord ? String(opts.requireWord) : '';
+                const wrap = document.getElementById('confirm-word-wrap');
+                const lbl = document.getElementById('confirm-word-label');
+                const inp = document.getElementById('confirm-word-input');
+                if (wrap && lbl && inp) {
+                    if (confirmRequireWord) {
+                        wrap.classList.remove('hidden');
+                        lbl.textContent = `為防誤操作，請手動輸入「${confirmRequireWord}」以確認執行：`;
+                        inp.value = '';
+                        inp.placeholder = confirmRequireWord;
+                    } else {
+                        wrap.classList.add('hidden');
+                        inp.value = '';
+                    }
+                }
                 confirmCallback = onOk;
                 openModal('confirm-modal');
             }
 
             async function executeConfirm() {
+                if (confirmRequireWord) {
+                    const typed = (document.getElementById('confirm-word-input')?.value || '').trim();
+                    if (typed !== confirmRequireWord) {
+                        showToast(`請正確輸入「${confirmRequireWord}」後再確定`, 'error');
+                        return;
+                    }
+                }
                 const fn = confirmCallback;
                 confirmCallback = null;
+                confirmRequireWord = '';
                 closeModal('confirm-modal');
                 if (typeof fn === 'function') await fn();
             }
@@ -1618,7 +1734,6 @@
                 const nameStyle = applyNameColor ? `style="color:${color.nameHex}"` : '';
                 const nameHtml = `<span ${nameStyle}>${escapeHtml(p.name)}</span>`;
 
-                // 邪修硃砂方印（直接展示在玩家 ID 後方；懸停說明僅掌櫃顯示完整字樣）
                 const stampTitle = isAdmin ? '掌櫃發行・邪修專屬印章' : '邪修';
                 const stampHtml = (p.hasXiexiuStamp && opts.showStamp !== false)
                     ? `<span class="xiexiu-seal${opts.onLight ? ' xiexiu-seal-on-light' : ''}" title="${stampTitle}">邪修</span>`
@@ -1650,30 +1765,12 @@
                 }
             }
 
-            // ---------------- 預設範例與資料正規化（自動將舊版「邪修」門派轉為印章） ----------------
-            function createInitialSampleState() {
-                const now = Date.now();
-                const day = 86400000;
+            // ---------------- 預設範例與資料正規化（自動相容舊版 payload / pin / podium） ----------------
+            function createEmptySafeState() {
                 return {
-                    players: [
-                        { id: 'p_sample_1', name: '葉無塵', passHash: '', sectId: '', hasXiexiuStamp: true, createdAt: now - day * 15 },
-                        { id: 'p_sample_2', name: '冷千秋', passHash: '', sectId: '', hasXiexiuStamp: true, createdAt: now - day * 14 },
-                        { id: 'p_sample_3', name: '墨十三', passHash: '', sectId: '', hasXiexiuStamp: true, createdAt: now - day * 13 },
-                        { id: 'p_sample_4', name: '清風子', passHash: '', sectId: 'sect_sample_2', hasXiexiuStamp: false, createdAt: now - day * 12 },
-                        { id: 'p_sample_5', name: '林疏影', passHash: '', sectId: 'sect_sample_3', hasXiexiuStamp: false, createdAt: now - day * 11 },
-                        { id: 'p_sample_6', name: '段小九', passHash: '', sectId: '', hasXiexiuStamp: false, createdAt: now - day * 10 }
-                    ],
-                    sects: [
-                        { id: 'sect_sample_2', name: '聽風樓', color: 'sky', motto: '聽風辨勢・靜若止水', adminOnly: false, creatorId: 'p_sample_4', createdAt: now - day * 18 },
-                        { id: 'sect_sample_3', name: '青竹軒', color: 'emerald', motto: '翠竹一桿・清檯無聲', adminOnly: false, creatorId: 'p_sample_5', createdAt: now - day * 17 }
-                    ],
-                    matches: [
-                        { id: 'm_s1', timestamp: now - day * 9, playerAId: 'p_sample_1', playerBId: 'p_sample_2', scoreA: 3, scoreB: 1, firstBreaker: 'A', deciderBreaker: null, isFriendly: false, games: [{ winner: 'A', breaker: 'A', method: 'clear' }, { winner: 'B', breaker: 'B', method: 'clear' }, { winner: 'A', breaker: 'A', method: 'break' }, { winner: 'A', breaker: 'B', method: 'clear' }], note: '客棧首輪切磋', recordedBy: '客棧掌櫃', verified: true },
-                        { id: 'm_s2', timestamp: now - day * 7, playerAId: 'p_sample_1', playerBId: 'p_sample_4', scoreA: 3, scoreB: 2, firstBreaker: 'B', deciderBreaker: 'A', isFriendly: false, games: [{ winner: 'B', breaker: 'B', method: 'clear' }, { winner: 'A', breaker: 'A', method: 'clear' }, { winner: 'A', breaker: 'B', method: 'clear' }, { winner: 'B', breaker: 'A', method: 'clear' }, { winner: 'A', breaker: 'A', method: 'break' }], note: '八卦決勝驚險逆轉', recordedBy: '客棧掌櫃', verified: true },
-                        { id: 'm_s3', timestamp: now - day * 5, playerAId: 'p_sample_2', playerBId: 'p_sample_3', scoreA: 3, scoreB: 0, firstBreaker: 'A', deciderBreaker: null, isFriendly: false, games: [{ winner: 'A', breaker: 'A', method: 'clear' }, { winner: 'A', breaker: 'B', method: 'clear' }, { winner: 'A', breaker: 'A', method: 'foul8' }], note: '', recordedBy: '客棧掌櫃', verified: true },
-                        { id: 'm_s4', timestamp: now - day * 3, playerAId: 'p_sample_4', playerBId: 'p_sample_5', scoreA: 3, scoreB: 1, firstBreaker: 'A', deciderBreaker: null, isFriendly: false, games: [{ winner: 'A', breaker: 'A', method: 'clear' }, { winner: 'B', breaker: 'B', method: 'clear' }, { winner: 'A', breaker: 'A', method: 'clear' }, { winner: 'A', breaker: 'B', method: 'clear' }], note: '門派交流戰', recordedBy: '客棧掌櫃', verified: true },
-                        { id: 'm_s5', timestamp: now - day * 2, playerAId: 'p_sample_1', playerBId: 'p_sample_6', scoreA: 3, scoreB: 1, firstBreaker: 'A', deciderBreaker: null, isFriendly: true, friendlyReason: '境界相差超過 1 階，列為友誼賽', games: [{ winner: 'A', breaker: 'A', method: 'clear' }, { winner: 'B', breaker: 'B', method: 'clear' }, { winner: 'A', breaker: 'A', method: 'clear' }, { winner: 'A', breaker: 'B', method: 'clear' }], note: '跨階指導局（友誼賽不計分）', recordedBy: '客棧掌櫃', verified: true }
-                    ],
+                    players: [],
+                    sects: [],
+                    matches: [],
                     pendingReports: [],
                     settings: { ...DEFAULT_SETTINGS },
                     season: createDefaultSeason('第一季・江湖初啟', toISODate(new Date())),
@@ -1683,7 +1780,18 @@
             }
 
             function normalizeState(raw) {
-                const src = raw && typeof raw === 'object' ? raw : {};
+                let src = raw && typeof raw === 'object' ? raw : {};
+
+                // 相容舊版 Firestore 單一 payload 字串結構
+                if (typeof src.payload === 'string' && (!Array.isArray(src.players) || src.players.length === 0)) {
+                    try {
+                        const unpacked = JSON.parse(src.payload);
+                        if (unpacked && typeof unpacked === 'object') {
+                            src = { ...src, ...unpacked };
+                        }
+                    } catch (_) {}
+                }
+
                 const rawSettings = src.settings && typeof src.settings === 'object' ? src.settings : {};
                 const settings = {
                     ...DEFAULT_SETTINGS,
@@ -1703,7 +1811,6 @@
                     showSectColorOnName: rawSettings.showSectColorOnName !== false
                 };
 
-                // 自動將舊版門派中的「邪修」（sect_xiexiu 或同名門派）移除，並將其成員轉為持有專屬印章
                 const rawSects = Array.isArray(src.sects) ? src.sects : [];
                 const migratedXiexiuSectIds = new Set();
                 const sects = [];
@@ -1716,9 +1823,9 @@
                     }
                     sects.push({
                         id: String(s.id),
-                        name: cleanName.slice(0, 6),
+                        name: safeSliceText(cleanName, 6),
                         color: SECT_COLORS[s.color] ? s.color : 'zinc',
-                        motto: String(s.motto || '').trim().slice(0, 30),
+                        motto: safeSliceText(s.motto || '', 30),
                         adminOnly: Boolean(s.adminOnly),
                         creatorId: String(s.creatorId || 'admin'),
                         createdAt: Number(s.createdAt) || Date.now()
@@ -1727,14 +1834,15 @@
 
                 const validSectIds = new Set(sects.map(s => s.id));
 
+                // 相容舊版玩家欄位 `pin` → `passHash`，並以字碼點安全保留 Emoji 名字（上限 30 字元）
                 const players = Array.isArray(src.players)
                     ? src.players.filter(p => p && p.id && p.name).map(p => {
                         const rawSectId = p.sectId ? String(p.sectId) : '';
                         const fromMigratedSect = Boolean(rawSectId && migratedXiexiuSectIds.has(rawSectId));
                         return {
                             id: String(p.id),
-                            name: String(p.name).trim().slice(0, 16),
-                            passHash: String(p.passHash || ''),
+                            name: safeSliceText(p.name, 30),
+                            passHash: String(p.passHash || p.pin || ''),
                             sectId: (!fromMigratedSect && validSectIds.has(rawSectId)) ? rawSectId : '',
                             hasXiexiuStamp: Boolean(p.hasXiexiuStamp) || fromMigratedSect,
                             createdAt: Number(p.createdAt) || Date.now()
@@ -1743,23 +1851,30 @@
                     : [];
 
                 const matches = Array.isArray(src.matches)
-                    ? src.matches.filter(m => m && m.id && m.playerAId && m.playerBId)
+                    ? src.matches.filter(m => m && m.id && m.playerAId && m.playerBId).map(m => ({
+                        ...m,
+                        isFriendly: Boolean(m.isFriendly)
+                    }))
                     : [];
 
                 const pendingReports = Array.isArray(src.pendingReports)
                     ? src.pendingReports.filter(r => r && r.id && r.playerAId && r.playerBId && r.reporterId)
                     : [];
 
-                const season = src.season && src.season.startDate && src.season.endDate
+                const season = src.season && src.season.startDate
                     ? {
                         name: String(src.season.name || '第一季・江湖初啟'),
                         startDate: String(src.season.startDate),
-                        endDate: String(src.season.endDate)
+                        endDate: String(src.season.endDate || addMonthsISO(src.season.startDate, 3))
                     }
                     : createDefaultSeason();
 
+                // 相容舊版歷屆殿堂欄位 `podium` / `totalMatches`
                 const pastSeasons = Array.isArray(src.pastSeasons)
                     ? src.pastSeasons.map(ps => {
+                        const rawRank = Array.isArray(ps?.ranking) && ps.ranking.length > 0
+                            ? ps.ranking
+                            : (Array.isArray(ps?.podium) ? ps.podium : []);
                         const topSect = ps?.topSect && ps.topSect.name
                             ? {
                                 id: String(ps.topSect.id || ''),
@@ -1798,17 +1913,16 @@
 
                         const entry = {
                             ...ps,
-                            ranking: Array.isArray(ps?.ranking)
-                                ? ps.ranking.map(r => {
-                                    const isLegacyXiexiu = String(r?.sectName || '').trim() === '邪修';
-                                    return {
-                                        ...r,
-                                        sectName: isLegacyXiexiu ? '' : (r?.sectName || ''),
-                                        sectColor: isLegacyXiexiu ? '' : (r?.sectColor || ''),
-                                        hasXiexiuStamp: Boolean(r?.hasXiexiuStamp) || isLegacyXiexiu
-                                    };
-                                })
-                                : [],
+                            matchCount: Number(ps?.matchCount ?? ps?.totalMatches) || 0,
+                            ranking: rawRank.map(r => {
+                                const isLegacyXiexiu = String(r?.sectName || '').trim() === '邪修';
+                                return {
+                                    ...r,
+                                    sectName: isLegacyXiexiu ? '' : (r?.sectName || ''),
+                                    sectColor: isLegacyXiexiu ? '' : (r?.sectColor || ''),
+                                    hasXiexiuStamp: Boolean(r?.hasXiexiuStamp) || isLegacyXiexiu
+                                };
+                            }),
                             sectRanking
                         };
                         if (topSect !== undefined) entry.topSect = topSect;
@@ -1821,6 +1935,225 @@
                     : { passwordHash: '', adminUid: '' };
 
                 return { players, sects, matches, pendingReports, settings, season, pastSeasons, adminAuth };
+            }
+
+            // ---------------- 舊版 localStorage 自動掃描與一鍵救援 ----------------
+            function scanLegacyLocalBackups() {
+                const skipKeys = new Set([
+                    STORAGE_KEY, PLAYER_SESSION_KEY, ADMIN_TOKEN_KEY,
+                    'shenguon_inn_player_id_v4', 'shenguon_inn_device_uid_v4'
+                ]);
+                const candidateKeys = [...LEGACY_KEYS];
+                try {
+                    for (let i = 0; i < localStorage.length; i++) {
+                        const k = localStorage.key(i);
+                        if (k && k.startsWith('shenguon_inn') && !skipKeys.has(k) && !candidateKeys.includes(k)) {
+                            candidateKeys.push(k);
+                        }
+                    }
+                } catch (_) {}
+
+                let best = null;
+                for (const key of candidateKeys) {
+                    if (skipKeys.has(key)) continue;
+                    try {
+                        const rawStr = localStorage.getItem(key);
+                        if (!rawStr) continue;
+                        const parsed = JSON.parse(rawStr);
+                        const norm = normalizeState(parsed);
+                        if (!Array.isArray(norm.players) || norm.players.length === 0) continue;
+                        const isLikelySample = norm.players.every(p => OLD_SAMPLE_NAMES.has(p.name));
+                        const score = (key === 'shenguon_inn_billiards_v4' ? 1000 : 0) + (isLikelySample ? 0 : 500) + norm.players.length;
+                        if (!best || score > best.score) {
+                            best = {
+                                key,
+                                rawStr,
+                                state: norm,
+                                playerCount: norm.players.length,
+                                matchCount: norm.matches.length,
+                                pastCount: norm.pastSeasons.length,
+                                sampleNames: norm.players.slice(0, 12).map(p => p.name),
+                                isLikelySample,
+                                score
+                            };
+                        }
+                    } catch (_) {}
+                }
+                detectedLegacyBackup = best;
+                return best;
+            }
+
+            function shouldShowRescueBanner() {
+                if (rescueBannerDismissed || !detectedLegacyBackup || detectedLegacyBackup.playerCount === 0) return false;
+                if (appState.players.length === 0) return true;
+                const curNames = new Set(appState.players.map(p => p.name.toLowerCase()));
+                const hasMissing = detectedLegacyBackup.state.players.some(p => !curNames.has(p.name.toLowerCase()));
+                return hasMissing && !detectedLegacyBackup.isLikelySample;
+            }
+
+            function renderRescueBanner() {
+                const banner = document.getElementById('legacy-rescue-banner');
+                if (!banner) return;
+                if (!detectedLegacyBackup) scanLegacyLocalBackups();
+                if (!shouldShowRescueBanner()) {
+                    banner.classList.add('hidden');
+                    return;
+                }
+                const b = detectedLegacyBackup;
+                document.getElementById('legacy-rescue-title').textContent = b.isLikelySample
+                    ? `偵測到舊版存檔（似乎為預設範例名單・${b.playerCount} 位）`
+                    : `偵測到本裝置保留舊版玩家資料（共 ${b.playerCount} 位俠客・${b.matchCount} 場戰報）！`;
+                document.getElementById('legacy-rescue-summary').textContent =
+                    `來源鍵名：${b.key}｜包含 ${b.playerCount} 位俠客、${b.matchCount} 場戰報${b.pastCount > 0 ? `、${b.pastCount} 季殿堂紀錄` : ''}。`;
+                const moreTxt = b.playerCount > b.sampleNames.length ? `…等共 ${b.playerCount} 人` : '';
+                document.getElementById('legacy-rescue-names').textContent = `名單預覽：${b.sampleNames.join('、')}${moreTxt}`;
+                banner.classList.remove('hidden');
+            }
+
+            function dismissRescueBanner() {
+                rescueBannerDismissed = true;
+                document.getElementById('legacy-rescue-banner')?.classList.add('hidden');
+            }
+
+            function rescanLegacyBackups() {
+                rescueBannerDismissed = false;
+                const found = scanLegacyLocalBackups();
+                renderRescueBanner();
+                if (found) {
+                    openRescueModal();
+                } else {
+                    showToast('此瀏覽器中未找到舊版存檔（請改用之前看過名單的那支手機或電腦開啟本網頁）', 'info');
+                }
+            }
+
+            function openRescueModal() {
+                const b = detectedLegacyBackup || scanLegacyLocalBackups();
+                if (!b) {
+                    showToast('目前裝置沒有可還原的舊版存檔', 'info');
+                    return;
+                }
+                document.getElementById('rescue-modal-source').textContent = `來源：瀏覽器本機 ${b.key}`;
+                document.getElementById('rescue-modal-stats').innerHTML = `
+                    <div class="bg-[#09090b] border border-zinc-800 rounded-xl p-2.5 text-center">
+                        <div class="text-[10px] text-zinc-500">俠客名冊</div>
+                        <div class="font-mono font-black text-lg text-amber-200 tabular-nums">${b.playerCount}</div>
+                    </div>
+                    <div class="bg-[#09090b] border border-zinc-800 rounded-xl p-2.5 text-center">
+                        <div class="text-[10px] text-zinc-500">戰報場次</div>
+                        <div class="font-mono font-black text-lg text-zinc-100 tabular-nums">${b.matchCount}</div>
+                    </div>
+                    <div class="bg-[#09090b] border border-zinc-800 rounded-xl p-2.5 text-center">
+                        <div class="text-[10px] text-zinc-500">歷屆殿堂</div>
+                        <div class="font-mono font-black text-lg text-zinc-100 tabular-nums">${b.pastCount}</div>
+                    </div>
+                `;
+                document.getElementById('rescue-modal-players').innerHTML = b.state.players.map(p =>
+                    `<span class="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-xs text-zinc-100 font-bold">${escapeHtml(p.name)}</span>`
+                ).join('');
+                const mergeBtn = document.getElementById('btn-rescue-merge');
+                const noteEl = document.getElementById('rescue-modal-note');
+                if (appState.players.length > 0) {
+                    mergeBtn.classList.remove('hidden');
+                    noteEl.textContent = '目前雲端已有部分俠客：可選「合併補回缺少的玩家」，或「完整還原」覆蓋玩家與戰報（兩種皆會保留現行掌櫃密碼與規則設定，舊版玩家暗號也會完全沿用）。';
+                } else {
+                    mergeBtn.classList.add('hidden');
+                    noteEl.textContent = '還原時將保留您目前的掌櫃密碼、防刷分配對規則（Elo K=40、雙人互核、武林境界制）與公告設定，並自動相容舊版玩家暗號！';
+                }
+                openModal('rescue-modal');
+            }
+
+            function downloadLegacyBackupJson() {
+                const b = detectedLegacyBackup || scanLegacyLocalBackups();
+                if (!b) {
+                    showToast('找不到可下載的舊版存檔', 'error');
+                    return;
+                }
+                const blob = new Blob([b.rawStr], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `shenguon-legacy-backup-${toISODate(new Date())}.json`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                showToast(`已下載舊版備份檔（含 ${b.playerCount} 位俠客）`, 'success');
+            }
+
+            async function executeLegacyRestore(mode) {
+                const b = detectedLegacyBackup || scanLegacyLocalBackups();
+                if (!b) return;
+                if (!isAdmin) {
+                    pendingRescueAfterAdmin = true;
+                    closeModal('rescue-modal');
+                    openAdminModal();
+                    showToast('請先驗證掌櫃密碼，驗證成功後即可一鍵還原舊資料', 'info');
+                    return;
+                }
+                const label = mode === 'merge' ? '合併補回' : '完整還原';
+                openConfirm(
+                    `確認${label}舊版資料`,
+                    `確定要將「${b.key}」內的 ${b.playerCount} 位俠客與 ${b.matchCount} 場戰報${label}至雲端嗎？（將保留現行掌櫃密碼與規則設定，且不會刪除瀏覽器原始備份。）`,
+                    async () => {
+                        const legacy = b.state;
+                        const keepAdmin = appState.adminAuth?.passwordHash ? appState.adminAuth : legacy.adminAuth;
+                        const keepSettings = { ...appState.settings };
+                        const keepSects = Array.isArray(appState.sects) ? [...appState.sects] : [];
+
+                        if (mode === 'merge') {
+                            const idMap = {};
+                            const byName = new Map(appState.players.map(p => [p.name.toLowerCase(), p.id]));
+                            const existingIds = new Set(appState.players.map(p => p.id));
+                            legacy.players.forEach(lp => {
+                                if (existingIds.has(lp.id)) {
+                                    idMap[lp.id] = lp.id;
+                                    return;
+                                }
+                                const sameNameId = byName.get(lp.name.toLowerCase());
+                                if (sameNameId) {
+                                    idMap[lp.id] = sameNameId;
+                                    return;
+                                }
+                                appState.players.push(deepClone(lp));
+                                existingIds.add(lp.id);
+                                byName.set(lp.name.toLowerCase(), lp.id);
+                                idMap[lp.id] = lp.id;
+                            });
+                            const existingMatchIds = new Set(appState.matches.map(m => m.id));
+                            const validPlayerIds = new Set(appState.players.map(p => p.id));
+                            legacy.matches.forEach(lm => {
+                                if (existingMatchIds.has(lm.id)) return;
+                                const mA = idMap[lm.playerAId] || lm.playerAId;
+                                const mB = idMap[lm.playerBId] || lm.playerBId;
+                                if (!validPlayerIds.has(mA) || !validPlayerIds.has(mB)) return;
+                                appState.matches.push({ ...deepClone(lm), playerAId: mA, playerBId: mB });
+                            });
+                            const existingPastIds = new Set((appState.pastSeasons || []).map(ps => ps.id));
+                            (legacy.pastSeasons || []).forEach(ps => {
+                                if (!existingPastIds.has(ps.id)) appState.pastSeasons.push(deepClone(ps));
+                            });
+                        } else {
+                            appState.players = deepClone(legacy.players);
+                            appState.matches = deepClone(legacy.matches);
+                            appState.pastSeasons = deepClone(legacy.pastSeasons || []);
+                            if (legacy.season && legacy.season.startDate) appState.season = deepClone(legacy.season);
+                            if (keepSects.length === 0 && Array.isArray(legacy.sects) && legacy.sects.length > 0) {
+                                appState.sects = deepClone(legacy.sects);
+                            } else {
+                                appState.sects = keepSects;
+                            }
+                            appState.settings = keepSettings;
+                            appState.adminAuth = keepAdmin;
+                        }
+
+                        rescueBannerDismissed = true;
+                        usingInitialFallback = false;
+                        await persistState({ allowEmptyPlayers: false });
+                        closeModal('rescue-modal');
+                        refreshUI();
+                        showToast(`救援成功！已${label}至雲端（現共 ${appState.players.length} 位俠客、${appState.matches.length} 場戰報）`, 'success');
+                    }
+                );
             }
 
             // ---------------- 積分、個人排行與門派排行重算 ----------------
@@ -1911,7 +2244,6 @@
                 recalculateSectStats();
             }
 
-            // 門派積分排行：前 3 名平均積分（鎮派三傑）、滿 3 人正式入榜、不設人數上限
             function recalculateSectStats() {
                 const map = {};
                 (appState.sects || []).forEach(s => {
@@ -1934,14 +2266,10 @@
                     };
                 });
 
-                // 依個人總榜順序歸入成員（自動保留分數高到低排序）
                 statsList.forEach(p => {
-                    if (p.sectId && map[p.sectId]) {
-                        map[p.sectId].members.push(p);
-                    }
+                    if (p.sectId && map[p.sectId]) map[p.sectId].members.push(p);
                 });
 
-                // 統計跨派外戰（排除同門內戰與友誼賽）
                 (appState.matches || []).forEach(m => {
                     if (m.isFriendly) return;
                     const pA = statsById[m.playerAId];
@@ -1956,14 +2284,8 @@
                     const sA = Number(m.scoreA) || 0;
                     const sB = Number(m.scoreB) || 0;
                     const aWon = sA > sB;
-                    if (sectA) {
-                        if (aWon) sectA.extWins++;
-                        else sectA.extLosses++;
-                    }
-                    if (sectB) {
-                        if (!aWon) sectB.extWins++;
-                        else sectB.extLosses++;
-                    }
+                    if (sectA) { if (aWon) sectA.extWins++; else sectA.extLosses++; }
+                    if (sectB) { if (!aWon) sectB.extWins++; else sectB.extLosses++; }
                 });
 
                 Object.values(map).forEach(st => {
@@ -2002,7 +2324,6 @@
                     sectStatsById[st.id] = st;
                 });
 
-                // 副欄榮譽徽章：外戰不敗 / 外戰強權・最活躍門派
                 const withExt = sectRankingList.filter(st => st.extTotal >= 1);
                 if (withExt.length > 0) {
                     const poolForRate = withExt.filter(st => st.extTotal >= 2);
@@ -2025,7 +2346,7 @@
                 }
             }
 
-            // ---------------- 配對資格判定（境界制／分差制／不限） ----------------
+            // ---------------- 配對資格判定 ----------------
             function checkMatchEligibility(idA, idB) {
                 if (!idA || !idB || idA === idB) {
                     return { ready: false, isFriendly: false, blocked: false, reason: '' };
@@ -2151,7 +2472,6 @@
                     reporterId === pA ? scoreB : scoreA
                 );
 
-                // 1) 對手已報相同比數 → 自動通過計分
                 if (!bypassDoubleConfirm && matchIdx !== -1) {
                     const oppReport = appState.pendingReports[matchIdx];
                     appState.pendingReports.splice(matchIdx, 1);
@@ -2190,7 +2510,6 @@
                     return 'approved';
                 }
 
-                // 2) 掌櫃直接登錄或已關閉雙人互核
                 if (bypassDoubleConfirm || appState.settings.requireDoubleConfirm === false) {
                     appState.matches.push({
                         id: 'm_' + Date.now().toString(36),
@@ -2214,7 +2533,6 @@
                     return 'direct';
                 }
 
-                // 3) 避免重複提交
                 const dupSelf = appState.pendingReports.some(r =>
                     r.reporterId === reporterId &&
                     involvesPair(r, pA, pB) &&
@@ -2226,7 +2544,6 @@
                     return 'pending';
                 }
 
-                // 4) 寫入待確認清單
                 const newPending = {
                     id: 'pr_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
                     timestamp: Date.now(),
@@ -2264,10 +2581,15 @@
                 return 'pending';
             }
 
-            // ---------------- 資料持久化與雲端同步 ----------------
+            // ---------------- 資料持久化與四重防覆蓋雲端同步 ----------------
             function saveLocalState() {
                 try {
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                    const serialized = JSON.stringify(appState);
+                    localStorage.setItem(STORAGE_KEY, serialized);
+                    // 每次有玩家資料時，自動保留一份滾動快照備份
+                    if (Array.isArray(appState.players) && appState.players.length > 0) {
+                        localStorage.setItem(BACKUP_PREV_KEY, serialized);
+                    }
                 } catch (_) {}
             }
 
@@ -2279,21 +2601,40 @@
                 return null;
             }
 
-            async function persistState() {
+            async function patchCloudField(partialObj) {
+                saveLocalState();
+                if (!cloudReady || !cloudDocLoaded || !window.__fbApi?.patchField) return;
+                try {
+                    await window.__fbApi.patchField(partialObj);
+                    lastPersistDigest = JSON.stringify(appState);
+                } catch (err) {
+                    console.warn('局部更新雲端失敗：', err);
+                }
+            }
+
+            async function persistState(opts = {}) {
                 saveLocalState();
                 const serialized = JSON.stringify(appState);
+                if (!cloudReady || !cloudDocLoaded || !window.__fbApi?.writeState) {
+                    lastPersistDigest = serialized;
+                    return;
+                }
+                // 防覆蓋鎖：禁止在未獲明確清空指令時，用空名單覆蓋既有雲端玩家
+                if (appState.players.length === 0 && lastKnownCloudPlayerCount > 0 && !opts.allowEmptyPlayers) {
+                    showToast('已攔截危險操作：系統禁止用空名單覆蓋既有雲端玩家！', 'error');
+                    return;
+                }
                 lastPersistDigest = serialized;
-                if (cloudReady && window.__fbApi && typeof window.__fbApi.writeState === 'function') {
-                    try {
-                        await window.__fbApi.writeState(appState);
-                        setCloudStatus('synced', '雲端即時同步', '所有戰報、積分與門派分組均即時寫入 Firebase 雲端資料庫。');
-                    } catch (err) {
-                        const code = err?.code || '';
-                        if (code === 'permission-denied') {
-                            setCloudStatus('error', '雲端權限異常（本機）', 'Firestore 規則拒絕寫入，請確認規則路徑為 artifacts/shenguon-inn-billiards/public/data/innState/main 且已按發布。');
-                        } else {
-                            setCloudStatus('error', '雲端未連線（本機）', `寫入失敗（${code || err?.message || '網路錯誤'}），目前暫存於本機。`);
-                        }
+                try {
+                    await window.__fbApi.writeState(appState);
+                    lastKnownCloudPlayerCount = appState.players.length;
+                    setCloudStatus('synced', '雲端即時同步', '所有戰報、積分與門派分組均採合併保護寫入 Firebase 雲端資料庫。');
+                } catch (err) {
+                    const code = err?.code || '';
+                    if (code === 'permission-denied') {
+                        setCloudStatus('error', '雲端權限異常（本機）', 'Firestore 規則拒絕寫入，請確認規則路徑為 artifacts/shenguon-inn-billiards/public/data/innState/main 且已按發布。');
+                    } else {
+                        setCloudStatus('error', '雲端未連線（本機）', `寫入失敗（${code || err?.message || '網路錯誤'}），目前暫存於本機。`);
                     }
                 }
             }
@@ -2339,8 +2680,14 @@
             window.__onCloudStateUpdate = (remoteRaw) => {
                 if (!remoteRaw) return;
                 const normalized = normalizeState(remoteRaw);
+                lastKnownCloudPlayerCount = normalized.players.length;
+                cloudDocLoaded = true;
+                usingInitialFallback = false;
                 const digest = JSON.stringify(normalized);
-                if (digest === lastPersistDigest) return;
+                if (digest === lastPersistDigest) {
+                    renderRescueBanner();
+                    return;
+                }
                 isApplyingRemote = true;
                 appState = normalized;
                 lastPersistDigest = digest;
@@ -2354,23 +2701,23 @@
 
             window.__onCloudReady = async (uid, hasRemoteDoc) => {
                 cloudReady = true;
-                setCloudStatus('synced', '雲端即時同步', `已連線 Firebase（專案 shenguon-inn），所有玩家即時共用同一份排行榜。`);
+                cloudDocLoaded = true;
+                setCloudStatus('synced', '雲端即時同步', '已連線 Firebase（專案 shenguon-inn），採用安全合併模式即時同步。');
                 try {
                     const savedToken = localStorage.getItem(ADMIN_TOKEN_KEY);
                     if (savedToken && appState.adminAuth?.adminUid && savedToken === appState.adminAuth.adminUid) {
                         isAdmin = true;
-                        refreshUI();
                     }
                 } catch (_) {}
-                if (!hasRemoteDoc && !isApplyingRemote) {
-                    try {
-                        await window.__fbApi.writeState(appState);
-                    } catch (_) {}
+                refreshUI();
+                if (!hasRemoteDoc && !isApplyingRemote && !usingInitialFallback && appState.players.length > 0) {
+                    try { await window.__fbApi.writeState(appState); } catch (_) {}
                 }
             };
 
             window.__onCloudError = (kind, message) => {
                 cloudReady = false;
+                cloudDocLoaded = false;
                 if (kind === 'permission') {
                     setCloudStatus('error', '雲端權限異常（本機）', message);
                 } else {
@@ -2389,7 +2736,7 @@
 
             function restoreSession() {
                 try {
-                    const pid = localStorage.getItem(PLAYER_SESSION_KEY);
+                    const pid = localStorage.getItem(PLAYER_SESSION_KEY) || localStorage.getItem('shenguon_inn_player_id_v4');
                     if (pid && appState.players.some(p => p.id === pid)) loggedInPlayerId = pid;
                     const savedAdminToken = localStorage.getItem(ADMIN_TOKEN_KEY);
                     if (savedAdminToken && appState.adminAuth?.adminUid && savedAdminToken === appState.adminAuth.adminUid) {
@@ -2456,9 +2803,9 @@
                     return;
                 }
                 if (p.passHash) {
-                    const hash = await sha256Hex(pass);
-                    if (hash !== p.passHash) {
-                        showToast('通行密碼錯誤', 'error');
+                    const ok = await verifyPasswordHash(pass, p.passHash);
+                    if (!ok) {
+                        showToast('通行密碼／暗號錯誤', 'error');
                         return;
                     }
                 }
@@ -2489,7 +2836,7 @@
                 const passHash = pass ? await sha256Hex(pass) : '';
                 const newPlayer = {
                     id: 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5),
-                    name,
+                    name: safeSliceText(name, 30),
                     passHash,
                     sectId,
                     hasXiexiuStamp: false,
@@ -2497,6 +2844,7 @@
                 };
                 appState.players.push(newPlayer);
                 saveLoggedInPlayerSession(newPlayer.id);
+                usingInitialFallback = false;
                 await persistState();
                 closeModal('login-modal');
                 refreshUI();
@@ -2509,7 +2857,7 @@
                 showToast('已登出俠客通行證', 'info');
             }
 
-            // 隱藏式掌櫃入口：1.8 秒內連續點擊頁首「邪修萬歲」5 次開啟登入彈窗（未滿 5 次不顯示任何提示）
+            // 隱藏式掌櫃入口：1.8 秒內連續點擊頁首「邪修萬歲」5 次開啟登入彈窗
             function handleSecretAdminTap() {
                 if (isAdmin) {
                     showToast('您目前已處於客棧掌櫃管理模式', 'info');
@@ -2532,9 +2880,11 @@
             function openAdminModal() {
                 const isFirstSetup = !appState.adminAuth?.passwordHash;
                 document.getElementById('admin-modal-title').textContent = isFirstSetup ? '首次設定掌櫃密碼' : '客棧掌櫃登入';
-                document.getElementById('admin-modal-desc').textContent = isFirstSetup
-                    ? '尚未設定管理員密碼。請立即設定一組只有您知道的專屬密碼並鎖定管理權限（後續可於任何裝置憑密碼登入）。'
-                    : '請輸入客棧掌櫃專屬密碼以解鎖印章發行、名冊、門派、規則與賽季管理後台。';
+                document.getElementById('admin-modal-desc').textContent = pendingRescueAfterAdmin
+                    ? '請先驗證掌櫃密碼，登入後將自動開啟舊版資料還原視窗（不會覆蓋任何資料）。'
+                    : isFirstSetup
+                        ? '尚未設定管理員密碼。請立即設定一組只有您知道的專屬密碼並鎖定管理權限（後續可於任何裝置憑密碼登入）。'
+                        : '請輸入客棧掌櫃專屬密碼以解鎖印章發行、名冊、門派、規則與賽季管理後台（相容舊版密碼）。';
                 document.getElementById('admin-modal-submit').textContent = isFirstSetup ? '設定密碼並啟用掌櫃權限' : '驗證並登入掌櫃';
                 document.getElementById('admin-pass-input').value = '';
                 openModal('admin-modal');
@@ -2548,18 +2898,20 @@
                     showToast('密碼至少需要 4 碼', 'error');
                     return;
                 }
-                const hash = await sha256Hex(pass);
                 if (!appState.adminAuth?.passwordHash) {
+                    const hash = await sha256Hex(pass);
                     const tok = bind ? generateToken() : '';
                     appState.adminAuth = { passwordHash: hash, adminUid: tok };
                     if (tok) try { localStorage.setItem(ADMIN_TOKEN_KEY, tok); } catch (_) {}
                     isAdmin = true;
-                    await persistState();
+                    // 只局部寫入 adminAuth，絕不覆蓋 players / matches！
+                    await patchCloudField({ adminAuth: appState.adminAuth });
                     closeModal('admin-modal');
                     refreshUI();
                     showToast('掌櫃密碼已鎖定！已解鎖「客棧掌櫃」管理後台', 'success');
                 } else {
-                    if (hash !== appState.adminAuth.passwordHash) {
+                    const ok = await verifyPasswordHash(pass, appState.adminAuth.passwordHash);
+                    if (!ok) {
                         showToast('掌櫃密碼錯誤', 'error');
                         return;
                     }
@@ -2567,12 +2919,16 @@
                         const tok = appState.adminAuth.adminUid || generateToken();
                         appState.adminAuth.adminUid = tok;
                         try { localStorage.setItem(ADMIN_TOKEN_KEY, tok); } catch (_) {}
-                        await persistState();
+                        await patchCloudField({ adminAuth: appState.adminAuth });
                     }
                     isAdmin = true;
                     closeModal('admin-modal');
                     refreshUI();
                     showToast('掌櫃登入成功！', 'success');
+                }
+                if (pendingRescueAfterAdmin) {
+                    pendingRescueAfterAdmin = false;
+                    openRescueModal();
                 }
             }
 
@@ -2584,7 +2940,7 @@
                 showToast('已退出掌櫃管理模式', 'info');
             }
 
-            // ---------------- 掌櫃專屬「邪修」印章發行 / 收回（僅掌櫃可操作） ----------------
+            // ---------------- 掌櫃專屬「邪修」印章發行 / 收回 ----------------
             async function togglePlayerXiexiuStamp(pid, forceState) {
                 if (!requireAdmin()) return;
                 const p = appState.players.find(x => x.id === pid);
@@ -2820,8 +3176,8 @@
                     return;
                 }
                 const editId = document.getElementById('edit-sect-id').value;
-                const name = document.getElementById('sect-form-name').value.trim().slice(0, 6);
-                const motto = document.getElementById('sect-form-motto').value.trim().slice(0, 30);
+                const name = safeSliceText(document.getElementById('sect-form-name').value, 6);
+                const motto = safeSliceText(document.getElementById('sect-form-motto').value, 30);
                 const adminOnly = isAdmin ? document.getElementById('sect-form-admin-only').checked : false;
 
                 if (!name) {
@@ -3059,6 +3415,7 @@
             // ---------------- UI 渲染 ----------------
             function refreshUI() {
                 recalculateStats();
+                renderRescueBanner();
                 renderHeaderAndPass();
                 renderLeaderboard();
                 renderSectLeaderboard();
@@ -3132,7 +3489,6 @@
                 }
             }
 
-            // 個人榜 / 門派榜 切換
             function switchLeaderboardMode(mode) {
                 currentLeaderboardMode = mode === 'sect' ? 'sect' : 'player';
                 const isSect = currentLeaderboardMode === 'sect';
@@ -3179,10 +3535,8 @@
                 document.getElementById('stat-top-rating').textContent = statsList[0] ? String(statsList[0].rating) : String(appState.settings.initialRating || 1000);
                 document.getElementById('stat-total-sects').textContent = String(sectCount);
 
-                // 確保篩選值不包含已移除的公開印章選項
                 if (leaderboardSectFilter === '__xiexiu__') leaderboardSectFilter = 'all';
 
-                // 三甲獎金頒獎台
                 const podium = document.getElementById('podium-grid');
                 const prizes = [
                     { title: '榜首・第一名', prize: '1,000 萬', net: '實領 800 萬', border: 'border-zinc-200/80' },
@@ -3211,7 +3565,6 @@
                     `;
                 }).join('');
 
-                // 門派分組篩選膠囊列（不公開列出邪修印章項目）
                 const filterBar = document.getElementById('leaderboard-sect-filters');
                 if (filterBar) {
                     const noneCount = statsList.filter(p => !p.sectId).length;
@@ -3237,7 +3590,6 @@
                     filterBar.innerHTML = pills.join('');
                 }
 
-                // 排行表格
                 const q = (document.getElementById('lb-search')?.value || '').trim().toLowerCase();
                 const filtered = statsList.filter(p => {
                     if (leaderboardSectFilter === 'none' && p.sectId) return false;
@@ -3273,7 +3625,6 @@
                 }).join('');
             }
 
-            // 門派積分排行榜渲染
             function renderSectLeaderboard() {
                 const topCard = document.getElementById('sect-top-card');
                 const listBox = document.getElementById('sect-ranking-list');
@@ -3386,12 +3737,10 @@
                                         </div>
                                     </div>
                                 </div>
-
                                 <div class="flex flex-wrap items-center gap-1.5 pl-0 sm:pl-11">
                                     <span class="text-[11px] text-zinc-500 mr-0.5">${st.qualified ? '鎮派三傑：' : '現有成員：'}</span>
                                     ${top3Html}
                                 </div>
-
                                 <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-800/80 text-[11px] text-zinc-400 tabular-nums">
                                     <div><i class="fa-solid fa-swords mr-1 opacity-70"></i>${extTxt}${civilTxt}</div>
                                     <span class="text-zinc-300 font-bold">查看本派成員 <i class="fa-solid fa-angle-right ml-0.5"></i></span>
@@ -3997,7 +4346,7 @@
                 );
             }
 
-            // ---------------- 江湖戰報渲染（不公開列出邪修印章篩選） ----------------
+            // ---------------- 江湖戰報渲染 ----------------
             function renderHistory() {
                 const sectFilterEl = document.getElementById('history-filter-sect');
                 if (sectFilterEl) {
@@ -4131,7 +4480,7 @@
                 }
             }
 
-            // ---------------- 歷屆殿堂（含天下第一門派封存） ----------------
+            // ---------------- 歷屆殿堂 ----------------
             function renderHall() {
                 const box = document.getElementById('hall-list');
                 const past = [...(appState.pastSeasons || [])].sort((a, b) => (b.settledAt || 0) - (a.settledAt || 0));
@@ -4213,7 +4562,6 @@
                 if (!isAdmin) return;
                 const s = appState.settings || DEFAULT_SETTINGS;
 
-                // 邪修印章發行中心（僅掌櫃可見）
                 const holders = statsList.filter(p => p.hasXiexiuStamp);
                 const cntEl = document.getElementById('admin-stamp-count');
                 if (cntEl) cntEl.textContent = String(holders.length);
@@ -4232,7 +4580,6 @@
                         `).join('');
                 }
 
-                // 門派設定與清單
                 const acs = document.getElementById('set-allow-create-sect');
                 const ajs = document.getElementById('set-allow-join-sect');
                 const ssc = document.getElementById('set-show-sect-color');
@@ -4279,7 +4626,6 @@
                         }).join('');
                 }
 
-                // 名冊與表單下拉
                 document.getElementById('toggle-self-register').checked = s.allowSelfRegister !== false;
                 populateSectSelect(document.getElementById('new-player-sect'), '散修（無門派）', false);
                 const arf = document.getElementById('admin-roster-sect-filter');
@@ -4293,7 +4639,6 @@
                 }
                 renderAdminRoster();
 
-                // 配對與公告欄位
                 document.getElementById('set-restriction-mode').value = s.restrictionMode || 'tier';
                 document.getElementById('set-max-rating-gap').value = String(s.maxRatingGap || 250);
                 document.getElementById('set-out-of-range-action').value = s.outOfRangeAction || 'friendly';
@@ -4303,7 +4648,6 @@
                 document.getElementById('set-announcement-text').value = s.announcementText || DEFAULT_ANNOUNCEMENT;
                 onRestrictionModeChange();
 
-                // 計分與賽季
                 document.getElementById('set-score-mode').value = s.mode || 'elo';
                 document.getElementById('set-init-rating').value = String(s.initialRating || 1000);
                 document.getElementById('set-elo-k').value = String(s.eloK || 40);
@@ -4395,7 +4739,7 @@
                 const passHash = pass ? await sha256Hex(pass) : '';
                 appState.players.push({
                     id: 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5),
-                    name,
+                    name: safeSliceText(name, 30),
                     passHash,
                     sectId,
                     hasXiexiuStamp: giveStamp,
@@ -4405,6 +4749,7 @@
                 document.getElementById('new-player-pass').value = '';
                 const cb = document.getElementById('new-player-xiexiu-stamp');
                 if (cb) cb.checked = false;
+                usingInitialFallback = false;
                 await persistState();
                 refreshUI();
                 showToast(`已新增俠客「${name}」${giveStamp ? '並發行【邪修】印章' : ''}`, 'success');
@@ -4430,7 +4775,7 @@
                 const id = document.getElementById('edit-player-id').value;
                 const p = appState.players.find(x => x.id === id);
                 if (!p) return;
-                const newName = document.getElementById('edit-player-name').value.trim();
+                const newName = safeSliceText(document.getElementById('edit-player-name').value, 30);
                 if (!newName) return;
                 if (appState.players.some(x => x.id !== id && x.name.toLowerCase() === newName.toLowerCase())) {
                     showToast('已有同名俠客', 'error');
@@ -4484,7 +4829,7 @@
                         appState.matches = appState.matches.filter(m => m.playerAId !== id && m.playerBId !== id);
                         appState.pendingReports = (appState.pendingReports || []).filter(r => r.playerAId !== id && r.playerBId !== id);
                         if (loggedInPlayerId === id) saveLoggedInPlayerSession(null);
-                        await persistState();
+                        await persistState({ allowEmptyPlayers: appState.players.length === 0 });
                         refreshUI();
                         showToast(`已註銷並刪除俠客「${p.name}」`, 'success');
                     }
@@ -4570,23 +4915,14 @@
                     extLosses: topQ.extLosses,
                     extWinRate: topQ.extWinRate,
                     top3: topQ.top3.map(p => ({
-                        id: p.id,
-                        name: p.name,
-                        hasXiexiuStamp: Boolean(p.hasXiexiuStamp),
-                        rating: p.rating
+                        id: p.id, name: p.name, hasXiexiuStamp: Boolean(p.hasXiexiuStamp), rating: p.rating
                     }))
                 } : null;
 
                 const sectRankingSnapshot = qualifiedSects.slice(0, 3).map(st => ({
-                    id: st.id,
-                    name: st.name,
-                    color: st.color,
-                    avgRating: st.avgRating,
-                    tierName: st.tier ? st.tier.name : '',
-                    memberCount: st.memberCount,
-                    extWins: st.extWins,
-                    extLosses: st.extLosses,
-                    extWinRate: st.extWinRate
+                    id: st.id, name: st.name, color: st.color, avgRating: st.avgRating,
+                    tierName: st.tier ? st.tier.name : '', memberCount: st.memberCount,
+                    extWins: st.extWins, extLosses: st.extLosses, extWinRate: st.extWinRate
                 }));
 
                 const snapshot = {
@@ -4628,7 +4964,7 @@
                 const tok = generateToken();
                 appState.adminAuth.adminUid = tok;
                 try { localStorage.setItem(ADMIN_TOKEN_KEY, tok); } catch (_) {}
-                await persistState();
+                await patchCloudField({ adminAuth: appState.adminAuth });
                 showToast('已將掌櫃管理權限改綁至目前裝置', 'success');
             }
 
@@ -4639,7 +4975,7 @@
                 if (pass.length < 4) return;
                 appState.adminAuth.passwordHash = await sha256Hex(pass);
                 document.getElementById('new-admin-pass').value = '';
-                await persistState();
+                await patchCloudField({ adminAuth: appState.adminAuth });
                 showToast('已更新掌櫃管理員密碼', 'success');
             }
 
@@ -4663,10 +4999,14 @@
                 reader.onload = async () => {
                     try {
                         const parsed = JSON.parse(String(reader.result));
-                        appState = normalizeState(parsed);
-                        await persistState();
+                        const keepAdmin = appState.adminAuth?.passwordHash ? appState.adminAuth : undefined;
+                        const nextState = normalizeState(parsed);
+                        if (keepAdmin) nextState.adminAuth = keepAdmin;
+                        appState = nextState;
+                        usingInitialFallback = false;
+                        await persistState({ allowEmptyPlayers: appState.players.length === 0 });
                         refreshUI();
-                        showToast('已匯入並覆蓋帳簿備份', 'success');
+                        showToast(`已匯入備份（共 ${appState.players.length} 位俠客、${appState.matches.length} 場戰報）`, 'success');
                     } catch (_) {
                         showToast('JSON 檔案格式錯誤', 'error');
                     }
@@ -4677,24 +5017,29 @@
 
             function confirmWipeAll() {
                 if (!requireAdmin()) return;
-                openConfirm('一鍵清空帳簿', '確定要清空所有俠客、門派、印章發行紀錄、戰報與歷屆殿堂嗎？（將保留管理員密碼設定與規則）', async () => {
-                    const keepAdmin = appState.adminAuth;
-                    const keepSettings = { ...appState.settings };
-                    appState = {
-                        players: [],
-                        sects: [],
-                        matches: [],
-                        pendingReports: [],
-                        settings: keepSettings,
-                        season: createDefaultSeason(),
-                        pastSeasons: [],
-                        adminAuth: keepAdmin
-                    };
-                    saveLoggedInPlayerSession(null);
-                    await persistState();
-                    refreshUI();
-                    showToast('已清空帳簿並保留掌櫃密碼與規則設定', 'success');
-                });
+                openConfirm(
+                    '一鍵清空帳簿（不可復原）',
+                    '確定要清空所有俠客、門派、印章發行紀錄、戰報與歷屆殿堂嗎？（將保留管理員密碼設定與規則）\n\n建議先按「匯出 JSON 備份」留存！',
+                    async () => {
+                        const keepAdmin = appState.adminAuth;
+                        const keepSettings = { ...appState.settings };
+                        appState = {
+                            players: [],
+                            sects: [],
+                            matches: [],
+                            pendingReports: [],
+                            settings: keepSettings,
+                            season: createDefaultSeason(),
+                            pastSeasons: [],
+                            adminAuth: keepAdmin
+                        };
+                        saveLoggedInPlayerSession(null);
+                        await persistState({ allowEmptyPlayers: true });
+                        refreshUI();
+                        showToast('已清空帳簿並保留掌櫃密碼與規則設定', 'success');
+                    },
+                    { requireWord: '清空' }
+                );
             }
 
             // ---------------- 分頁切換 ----------------
@@ -4847,6 +5192,7 @@
             Object.assign(window, {
                 switchTab, openModal, closeModal, executeConfirm,
                 openSyncModal, retryCloudConnection,
+                openRescueModal, downloadLegacyBackupJson, dismissRescueBanner, rescanLegacyBackups, executeLegacyRestore,
                 openLoginModal, switchLoginTab, handlePlayerSignin, handlePlayerRegister, logoutPlayer,
                 openAdminModal, handleSecretAdminTap, handleAdminSubmit, logoutAdmin,
                 togglePlayerXiexiuStamp, openBatchStampModal, renderBatchStampList,
@@ -4873,10 +5219,17 @@
                 handleIconUpload, downloadAllAppIcons
             });
 
-            // ---------------- 初始化啟動 ----------------
-            appState = loadLocalState() || createInitialSampleState();
+            // ---------------- 初始化啟動（不自動寫入範例資料覆蓋雲端） ----------------
+            const loaded = loadLocalState();
+            if (loaded) {
+                appState = loaded;
+            } else {
+                appState = createEmptySafeState();
+                usingInitialFallback = true;
+            }
             lastPersistDigest = JSON.stringify(appState);
             restoreSession();
+            scanLegacyLocalBackups();
             initHeaderLogo();
             refreshUI();
             switchLeaderboardMode('player');
@@ -4885,7 +5238,7 @@
         })();
     </script>
 
-    <!-- Firebase 雲端即時同步模組（加入行動裝置長輪詢自動偵測） -->
+    <!-- Firebase 雲端即時同步模組（全改用安全 merge 合併寫入＋支援局部欄位更新） -->
     <script type="module">
         let activeUnsub = null;
 
@@ -4899,7 +5252,7 @@
             if (activeUnsub) { try { activeUnsub(); } catch (_) {} activeUnsub = null; }
 
             try {
-                const [{ initializeApp, getApps, getApp }, { getAuth, signInAnonymously }, { initializeFirestore, getFirestore, doc, getDoc, setDoc, onSnapshot }] = await Promise.all([
+                const [{ initializeApp, getApps, getApp }, { getAuth, signInAnonymously }, { initializeFirestore, getFirestore, doc, setDoc, onSnapshot }] = await Promise.all([
                     import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),
                     import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js'),
                     import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js')
@@ -4919,7 +5272,10 @@
 
                 window.__fbApi = {
                     writeState: async (stateObj) => {
-                        await setDoc(docRef, JSON.parse(JSON.stringify(stateObj)));
+                        await setDoc(docRef, JSON.parse(JSON.stringify(stateObj)), { merge: true });
+                    },
+                    patchField: async (partialObj) => {
+                        await setDoc(docRef, JSON.parse(JSON.stringify(partialObj)), { merge: true });
                     }
                 };
 
