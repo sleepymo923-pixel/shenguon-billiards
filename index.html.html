@@ -1,0 +1,3455 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>神棍客棧・經典8球武林排位賽系統</title>
+
+    <!-- Google Fonts: 水墨武林襯線與現代清晰無襯線字體 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome 6 圖示庫 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        // 若 Tailwind CDN 順利載入，註冊字型設定（純黑白水墨風格）
+        if (typeof tailwind !== 'undefined') {
+            tailwind.config = {
+                theme: {
+                    extend: {
+                        fontFamily: {
+                            serif: ['"Noto Serif TC"', 'serif'],
+                            sans: ['"Noto Sans TC"', '"Inter"', 'system-ui', 'sans-serif'],
+                            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace']
+                        }
+                    }
+                }
+            };
+        }
+    </script>
+
+    <!-- 核心水墨樣式與排版防護層（避免 CDN 延遲時退回白底純文字） -->
+    <style>
+        :root {
+            color-scheme: dark;
+            --ink-bg: #09090b;
+            --ink-surface: #121212;
+            --ink-surface-alt: #18181b;
+            --ink-border: #27272a;
+            --ink-text: #fafafa;
+            --ink-muted: #a1a1aa;
+        }
+
+        html, body {
+            background-color: #09090b;
+            color: #fafafa;
+            font-family: "Noto Sans TC", "Inter", system-ui, -apple-system, sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* 極簡水墨暈染背景紋理（純黑白灰） */
+        .ink-canvas {
+            background-color: #09090b;
+            background-image:
+                radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.045) 0%, transparent 42%),
+                radial-gradient(circle at 82% 88%, rgba(255, 255, 255, 0.03) 0%, transparent 45%),
+                linear-gradient(180deg, rgba(24, 24, 27, 0.45) 0%, rgba(9, 9, 9, 0.96) 100%);
+            background-attachment: fixed;
+        }
+
+        /* 卡片基礎質感 */
+        .ink-card {
+            background-color: #121212;
+            border: 1px solid #27272a;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55);
+        }
+
+        /* 排行榜榜首微光外框（純白水墨質感） */
+        .ink-card-champion {
+            background: linear-gradient(160deg, #1b1b1e 0%, #101012 100%);
+            border: 1px solid #71717a;
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+        }
+
+        /* 2:2 決勝局高亮脈動 */
+        @keyframes deciderPulse {
+            0%, 100% {
+                border-color: #fafafa;
+                box-shadow: 0 0 0 0 rgba(250, 250, 250, 0.35), 0 0 22px rgba(250, 250, 250, 0.12);
+            }
+            50% {
+                border-color: #a1a1aa;
+                box-shadow: 0 0 0 4px rgba(250, 250, 250, 0.08), 0 0 32px rgba(250, 250, 250, 0.24);
+            }
+        }
+        .decider-glow {
+            animation: deciderPulse 2s ease-in-out infinite;
+        }
+
+        /* 太極八卦抽籤旋轉動畫 */
+        @keyframes taijiSpin {
+            0% { transform: rotate(0deg) scale(1); }
+            50% { transform: rotate(540deg) scale(1.08); }
+            100% { transform: rotate(1080deg) scale(1); }
+        }
+        .taiji-spinning {
+            animation: taijiSpin 0.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+        }
+
+        /* 分頁切換淡入 */
+        @keyframes panelFade {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .tab-section:not(.hidden) {
+            animation: panelFade 0.22s ease-out;
+        }
+
+        /* 武林直書標語 */
+        .writing-vertical {
+            writing-mode: vertical-rl;
+            text-orientation: upright;
+            letter-spacing: 0.2em;
+        }
+
+        /* 自訂細長黑白捲軸 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #09090b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3f3f46;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #71717a;
+        }
+
+        /* 基礎 hidden 防護 */
+        .hidden {
+            display: none !important;
+        }
+
+        /* 彈窗層級保證 */
+        .modal-backdrop {
+            background-color: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(4px);
+        }
+
+        /* 表格等寬數字 */
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* 選取文字配色 */
+        ::selection {
+            background: #fafafa;
+            color: #09090b;
+        }
+
+        /* 讓手機觸控更流暢 */
+        button, select, input, textarea {
+            touch-action: manipulation;
+        }
+
+        /* 日期選擇器暗色圖示 */
+        input[type="date"]::-webkit-calendar-picker-indicator {
+            filter: invert(1) opacity(0.75);
+            cursor: pointer;
+        }
+    </style>
+
+    <!-- Firebase 雲端即時同步設定（神棍客棧專用） -->
+    <script>
+        window.__app_id = 'shenguon-inn-billiards';
+        window.__firebase_config = {
+            apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
+            authDomain: "shenguon-inn.firebaseapp.com",
+            projectId: "shenguon-inn",
+            storageBucket: "shenguon-inn.firebasestorage.app",
+            messagingSenderId: "760424608625",
+            appId: "1:760424608625:web:f98e66f09fe2d06972fcd0"
+        };
+    </script>
+</head>
+<body class="ink-canvas text-zinc-50 antialiased">
+
+    <!-- ==================== 頂部主框架 ==================== -->
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-5">
+
+        <!-- 頁首：神棍客棧八卦徽章與導覽列 -->
+        <header class="ink-card rounded-2xl p-4 sm:p-6">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                <!-- 品牌標誌區 -->
+                <div class="flex items-center gap-4 sm:gap-5">
+                    <!-- 神棍客棧專屬圓形八卦太極球桿 SVG 徽章 -->
+                    <div class="w-20 h-20 sm:w-24 sm:h-24 shrink-0">
+                        <svg viewBox="0 0 240 240" class="w-full h-full drop-shadow-[0_0_12px_rgba(255,255,255,0.08)]" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="神棍客棧八卦徽章">
+                            <defs>
+                                <!-- 上方弧形文字路徑 -->
+                                <path id="innTitleArc" d="M 48,118 A 72,72 0 0,1 192,118" fill="none" />
+                            </defs>
+                            <!-- 外圈雙墨環 -->
+                            <circle cx="120" cy="120" r="116" fill="#09090b" stroke="#fafafa" stroke-width="3"/>
+                            <circle cx="120" cy="120" r="108" fill="none" stroke="#fafafa" stroke-width="1.2"/>
+                            <circle cx="120" cy="120" r="80" fill="none" stroke="#fafafa" stroke-width="1.5"/>
+
+                            <!-- 八卦分割線（8 等分） -->
+                            <g stroke="#fafafa" stroke-width="1" opacity="0.85">
+                                <line x1="120" y1="12" x2="120" y2="40" transform="rotate(22.5 120 120)"/>
+                                <line x1="120" y1="12" x2="120" y2="40" transform="rotate(67.5 120 120)"/>
+                                <line x1="120" y1="12" x2="120" y2="40" transform="rotate(112.5 120 120)"/>
+                                <line x1="120" y1="12" x2="120" y2="40" transform="rotate(157.5 120 120)"/>
+                                <line x1="120" y1="12" x2="120" y2="40" transform="rotate(202.5 120 120)"/>
+                                <line x1="120" y1="12" x2="120" y2="40" transform="rotate(247.5 120 120)"/>
+                                <line x1="120" y1="12" x2="120" y2="40" transform="rotate(292.5 120 120)"/>
+                                <line x1="120" y1="12" x2="120" y2="40" transform="rotate(337.5 120 120)"/>
+                            </g>
+
+                            <!-- 八卦爻符（純白線條） -->
+                            <!-- 上：離 (101) -->
+                            <g transform="rotate(0 120 120)" fill="#fafafa">
+                                <rect x="108" y="19" width="24" height="3.2" rx="1"/>
+                                <rect x="108" y="25" width="10" height="3.2" rx="1"/>
+                                <rect x="122" y="25" width="10" height="3.2" rx="1"/>
+                                <rect x="108" y="31" width="24" height="3.2" rx="1"/>
+                            </g>
+                            <!-- 右上：坤 (000) -->
+                            <g transform="rotate(45 120 120)" fill="#fafafa">
+                                <rect x="108" y="19" width="10" height="3.2" rx="1"/><rect x="122" y="19" width="10" height="3.2" rx="1"/>
+                                <rect x="108" y="25" width="10" height="3.2" rx="1"/><rect x="122" y="25" width="10" height="3.2" rx="1"/>
+                                <rect x="108" y="31" width="10" height="3.2" rx="1"/><rect x="122" y="31" width="10" height="3.2" rx="1"/>
+                            </g>
+                            <!-- 右：兌 (011) -->
+                            <g transform="rotate(90 120 120)" fill="#fafafa">
+                                <rect x="108" y="19" width="10" height="3.2" rx="1"/><rect x="122" y="19" width="10" height="3.2" rx="1"/>
+                                <rect x="108" y="25" width="24" height="3.2" rx="1"/>
+                                <rect x="108" y="31" width="24" height="3.2" rx="1"/>
+                            </g>
+                            <!-- 右下：乾 (111) -->
+                            <g transform="rotate(135 120 120)" fill="#fafafa">
+                                <rect x="108" y="19" width="24" height="3.2" rx="1"/>
+                                <rect x="108" y="25" width="24" height="3.2" rx="1"/>
+                                <rect x="108" y="31" width="24" height="3.2" rx="1"/>
+                            </g>
+                            <!-- 下：坎 (010) -->
+                            <g transform="rotate(180 120 120)" fill="#fafafa">
+                                <rect x="108" y="19" width="10" height="3.2" rx="1"/><rect x="122" y="19" width="10" height="3.2" rx="1"/>
+                                <rect x="108" y="25" width="24" height="3.2" rx="1"/>
+                                <rect x="108" y="31" width="10" height="3.2" rx="1"/><rect x="122" y="31" width="10" height="3.2" rx="1"/>
+                            </g>
+                            <!-- 左下：艮 (100) -->
+                            <g transform="rotate(225 120 120)" fill="#fafafa">
+                                <rect x="108" y="19" width="24" height="3.2" rx="1"/>
+                                <rect x="108" y="25" width="10" height="3.2" rx="1"/><rect x="122" y="25" width="10" height="3.2" rx="1"/>
+                                <rect x="108" y="31" width="10" height="3.2" rx="1"/><rect x="122" y="31" width="10" height="3.2" rx="1"/>
+                            </g>
+                            <!-- 左：震 (001) -->
+                            <g transform="rotate(270 120 120)" fill="#fafafa">
+                                <rect x="108" y="19" width="10" height="3.2" rx="1"/><rect x="122" y="19" width="10" height="3.2" rx="1"/>
+                                <rect x="108" y="25" width="10" height="3.2" rx="1"/><rect x="122" y="25" width="10" height="3.2" rx="1"/>
+                                <rect x="108" y="31" width="24" height="3.2" rx="1"/>
+                            </g>
+                            <!-- 左上：巽 (110) -->
+                            <g transform="rotate(315 120 120)" fill="#fafafa">
+                                <rect x="108" y="19" width="24" height="3.2" rx="1"/>
+                                <rect x="108" y="25" width="24" height="3.2" rx="1"/>
+                                <rect x="108" y="31" width="10" height="3.2" rx="1"/><rect x="122" y="31" width="10" height="3.2" rx="1"/>
+                            </g>
+
+                            <!-- 中央太極雙魚圖 -->
+                            <circle cx="120" cy="118" r="34" fill="#09090b" stroke="#fafafa" stroke-width="1.3"/>
+                            <path d="M 120,84 A 34,34 0 0,1 120,152 A 17,17 0 0,1 120,118 A 17,17 0 0,0 120,84 Z" fill="#fafafa" opacity="0.9"/>
+                            <circle cx="120" cy="101" r="4.5" fill="#09090b"/>
+                            <circle cx="120" cy="135" r="4.5" fill="#fafafa"/>
+
+                            <!-- 交叉撞球桿 -->
+                            <g stroke="#09090b" stroke-width="0.9">
+                                <line x1="76" y1="158" x2="156" y2="96" stroke="#fafafa" stroke-width="4" stroke-linecap="round"/>
+                                <line x1="76" y1="158" x2="156" y2="96" stroke="#09090b" stroke-width="1.1"/>
+                                <line x1="164" y1="158" x2="84" y2="96" stroke="#fafafa" stroke-width="4" stroke-linecap="round"/>
+                                <line x1="164" y1="158" x2="84" y2="96" stroke="#09090b" stroke-width="1.1"/>
+                            </g>
+
+                            <!-- 黑 8 球 -->
+                            <circle cx="120" cy="145" r="18" fill="#09090b" stroke="#fafafa" stroke-width="2"/>
+                            <path d="M 109,136 A 14,14 0 0,1 122,130" fill="none" stroke="#fafafa" stroke-width="1.4" stroke-linecap="round" opacity="0.8"/>
+                            <circle cx="120" cy="145" r="8.2" fill="#fafafa"/>
+                            <text x="120" y="149.2" text-anchor="middle" fill="#09090b" font-family="Inter, sans-serif" font-weight="900" font-size="12">8</text>
+
+                            <!-- 弧形客棧名稱 -->
+                            <text fill="#fafafa" font-family="'Noto Serif TC', serif" font-weight="900" font-size="22" letter-spacing="4">
+                                <textPath href="#innTitleArc" startOffset="50%" text-anchor="middle">神棍客棧</textPath>
+                            </text>
+
+                            <!-- 兩側直書題字 -->
+                            <text x="64" y="114" fill="#e4e4e7" font-family="'Noto Serif TC', serif" font-size="9.5" font-weight="700" text-anchor="middle">一</text>
+                            <text x="64" y="125" fill="#e4e4e7" font-family="'Noto Serif TC', serif" font-size="9.5" font-weight="700" text-anchor="middle">桿</text>
+                            <text x="64" y="136" fill="#e4e4e7" font-family="'Noto Serif TC', serif" font-size="9.5" font-weight="700" text-anchor="middle">清</text>
+                            <text x="64" y="147" fill="#e4e4e7" font-family="'Noto Serif TC', serif" font-size="9.5" font-weight="700" text-anchor="middle">檯</text>
+
+                            <text x="176" y="114" fill="#e4e4e7" font-family="'Noto Serif TC', serif" font-size="9.5" font-weight="700" text-anchor="middle">神</text>
+                            <text x="176" y="125" fill="#e4e4e7" font-family="'Noto Serif TC', serif" font-size="9.5" font-weight="700" text-anchor="middle">機</text>
+                            <text x="176" y="136" fill="#e4e4e7" font-family="'Noto Serif TC', serif" font-size="9.5" font-weight="700" text-anchor="middle">妙</text>
+                            <text x="176" y="147" fill="#e4e4e7" font-family="'Noto Serif TC', serif" font-size="9.5" font-weight="700" text-anchor="middle">算</text>
+
+                            <!-- 下方橫幅「以球會友 一桿神算」 -->
+                            <path d="M 74,173 Q 120,185 166,173 L 163,186 Q 120,197 77,186 Z" fill="#09090b" stroke="#fafafa" stroke-width="1.2"/>
+                            <text x="120" y="185" text-anchor="middle" fill="#fafafa" font-family="'Noto Serif TC', serif" font-size="8.2" font-weight="700" letter-spacing="1.2">以球會友 一桿神算</text>
+
+                            <!-- 唯一保留的低調暗紅硃砂印章：「邪修萬歲」 -->
+                            <g transform="rotate(11 161 153)">
+                                <rect x="148" y="141" width="24" height="24" rx="2.5" fill="rgba(127,29,29,0.2)" stroke="#b91c1c" stroke-width="1.4"/>
+                                <text x="160" y="151.5" text-anchor="middle" fill="#dc2626" font-family="'Noto Serif TC', serif" font-size="7.4" font-weight="900">邪修</text>
+                                <text x="160" y="161" text-anchor="middle" fill="#dc2626" font-family="'Noto Serif TC', serif" font-size="7.4" font-weight="900">萬歲</text>
+                            </g>
+                        </svg>
+                    </div>
+
+                    <div class="space-y-1.5 min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h1 class="font-serif text-2xl sm:text-3xl font-black tracking-widest text-zinc-50">神棍客棧</h1>
+                            <span class="px-2 py-0.5 rounded bg-zinc-50 text-zinc-950 text-[10px] font-black tracking-wider">經典 8 球・BO5</span>
+                        </div>
+                        <p class="text-xs sm:text-sm text-zinc-400 tracking-wide">武林排位積分賽系統・前四局輪流發球・2:2 八卦卜算決勝</p>
+                        <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                            <span id="header-mode-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#09090b] border border-zinc-700 text-[11px] font-bold text-zinc-300">
+                                Elo 動態積分制（淨勝加成）
+                            </span>
+                            <span id="sync-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#09090b] border border-zinc-800 text-[11px] text-zinc-400">
+                                <span class="w-1.5 h-1.5 rounded-full bg-zinc-400 animate-pulse"></span><span>雲端連線中...</span>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 主導覽列 -->
+                <nav class="flex flex-wrap items-center gap-2" aria-label="主要導覽">
+                    <button type="button" data-tab="leaderboard" onclick="switchTab('leaderboard')" class="nav-btn px-3.5 py-2 rounded-lg text-sm font-bold transition flex items-center gap-1.5 bg-zinc-50 text-zinc-950">
+                        <i class="fa-solid fa-crown text-xs"></i><span>江湖英雄榜</span>
+                    </button>
+                    <button type="button" data-tab="arena" onclick="switchTab('arena')" class="nav-btn px-3.5 py-2 rounded-lg text-sm font-bold transition flex items-center gap-1.5 bg-[#121212] text-zinc-400 hover:text-zinc-100 border border-zinc-800">
+                        <i class="fa-solid fa-crosshairs text-xs"></i><span>擂台開戰</span>
+                    </button>
+                    <button type="button" data-tab="history" onclick="switchTab('history')" class="nav-btn px-3.5 py-2 rounded-lg text-sm font-bold transition flex items-center gap-1.5 bg-[#121212] text-zinc-400 hover:text-zinc-100 border border-zinc-800">
+                        <i class="fa-solid fa-scroll text-xs"></i><span>江湖戰報</span>
+                    </button>
+                    <button type="button" data-tab="rules" onclick="switchTab('rules')" class="nav-btn px-3.5 py-2 rounded-lg text-sm font-bold transition flex items-center gap-1.5 bg-[#121212] text-zinc-400 hover:text-zinc-100 border border-zinc-800">
+                        <i class="fa-solid fa-book-open text-xs"></i><span>武林規矩</span>
+                    </button>
+                    <button type="button" data-tab="hall" onclick="switchTab('hall')" class="nav-btn px-3.5 py-2 rounded-lg text-sm font-bold transition flex items-center gap-1.5 bg-[#121212] text-zinc-400 hover:text-zinc-100 border border-zinc-800">
+                        <i class="fa-solid fa-trophy text-xs"></i><span>歷屆殿堂</span>
+                    </button>
+                    <button type="button" id="nav-btn-settings" data-tab="settings" onclick="switchTab('settings')" class="hidden nav-btn px-3.5 py-2 rounded-lg text-sm font-bold transition flex items-center gap-1.5 bg-[#121212] text-zinc-400 hover:text-zinc-100 border border-zinc-800">
+                        <i class="fa-solid fa-sliders text-xs"></i><span>客棧掌櫃</span>
+                    </button>
+                </nav>
+            </div>
+        </header>
+
+        <!-- 俠客通行證與掌櫃權限列 -->
+        <section class="ink-card rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div id="current-identity-display" class="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-zinc-300">
+                <span class="text-zinc-400">訪客瀏覽中（登入俠客身份後可登錄自己的戰報）</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <button type="button" id="btn-open-login" onclick="openLoginModal()"
+                    class="px-3.5 py-1.5 rounded-lg bg-zinc-50 hover:bg-zinc-200 text-zinc-950 font-bold text-xs transition whitespace-nowrap">
+                    <i class="fa-solid fa-right-to-bracket mr-1"></i> 俠客登入 / 報到
+                </button>
+                <button type="button" id="btn-logout-player" onclick="logoutPlayer()"
+                    class="hidden px-3 py-1.5 rounded-lg bg-[#09090b] hover:bg-zinc-800 border border-zinc-700 text-zinc-300 font-bold text-xs transition whitespace-nowrap">
+                    登出
+                </button>
+                <button type="button" id="btn-open-admin" onclick="openAdminModal()"
+                    class="px-3 py-1.5 rounded-lg bg-[#09090b] hover:bg-zinc-800 border border-zinc-700 text-zinc-300 font-bold text-xs transition whitespace-nowrap">
+                    <i class="fa-solid fa-shield-halved mr-1"></i> 掌櫃登入
+                </button>
+                <button type="button" id="btn-logout-admin" onclick="logoutAdmin()"
+                    class="hidden px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-400 text-zinc-100 font-bold text-xs transition whitespace-nowrap">
+                    <i class="fa-solid fa-lock-open mr-1"></i> 退出掌櫃
+                </button>
+            </div>
+        </section>
+
+        <!-- 三個月賽季橫幅與即時倒數 -->
+        <section class="ink-card rounded-2xl p-4 sm:p-5 space-y-3">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div class="space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[10px] font-bold text-zinc-300 tracking-wider">三個月一季</span>
+                        <h2 id="banner-season-name" class="font-serif font-bold text-lg sm:text-xl text-zinc-50 tracking-wider">第一季・江湖初啟</h2>
+                    </div>
+                    <p id="banner-season-dates" class="text-xs text-zinc-400 tabular-nums">賽季期間：載入中...</p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <div class="bg-[#09090b] border border-zinc-800 rounded-xl px-4 py-2 text-left sm:text-right">
+                        <div class="text-[10px] text-zinc-500 tracking-wider">距離本季結算倒數</div>
+                        <div id="banner-countdown" class="font-mono font-black text-sm sm:text-base text-zinc-100 tabular-nums mt-0.5">計算中...</div>
+                    </div>
+                    <button type="button" id="btn-banner-settle" onclick="openSettleSeasonModal()"
+                        class="hidden px-3.5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-600 text-zinc-100 text-xs font-bold transition whitespace-nowrap">
+                        <i class="fa-solid fa-flag-checkered mr-1.5"></i>結算本季
+                    </button>
+                </div>
+            </div>
+
+            <!-- 賽季進度條 -->
+            <div class="space-y-1.5">
+                <div class="w-full h-2 bg-[#09090b] border border-zinc-800 rounded-full overflow-hidden">
+                    <div id="banner-season-progress" class="h-full bg-zinc-100 rounded-full transition-all duration-500" style="width: 10%;"></div>
+                </div>
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px] text-zinc-400 tabular-nums">
+                    <span id="banner-progress-label">本季進度：0%</span>
+                    <span>本季獎池：<strong class="text-zinc-200">冠軍 1,000 萬</strong>(實領800萬) · <strong class="text-zinc-200">亞軍 500 萬</strong>(實領400萬) · <strong class="text-zinc-200">季軍 300 萬</strong>(實領240萬)</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 分頁一：江湖英雄榜 ==================== -->
+        <section id="tab-leaderboard" class="tab-section space-y-5">
+            <!-- 統計摘要列 -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="ink-card rounded-xl p-3.5 sm:p-4">
+                    <div class="text-[11px] text-zinc-500 tracking-wider">在冊俠客</div>
+                    <div id="stat-total-players" class="text-2xl font-black text-zinc-50 tabular-nums mt-1">0</div>
+                </div>
+                <div class="ink-card rounded-xl p-3.5 sm:p-4">
+                    <div class="text-[11px] text-zinc-500 tracking-wider">本季 BO5 場次</div>
+                    <div id="stat-total-matches" class="text-2xl font-black text-zinc-50 tabular-nums mt-1">0</div>
+                </div>
+                <div class="ink-card rounded-xl p-3.5 sm:p-4">
+                    <div class="text-[11px] text-zinc-500 tracking-wider">2:2 決勝局場次</div>
+                    <div id="stat-total-deciders" class="text-2xl font-black text-zinc-50 tabular-nums mt-1">0</div>
+                </div>
+                <div class="ink-card rounded-xl p-3.5 sm:p-4">
+                    <div class="text-[11px] text-zinc-500 tracking-wider">俠客平均修為</div>
+                    <div id="stat-avg-rating" class="text-2xl font-black text-zinc-50 tabular-nums mt-1">1000</div>
+                </div>
+            </div>
+
+            <!-- 榜首三甲榮譽卡片 -->
+            <div id="podium-container" class="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
+                <!-- 由 JavaScript 動態渲染 -->
+            </div>
+
+            <!-- 排行榜主表 -->
+            <div class="ink-card rounded-2xl overflow-hidden">
+                <div class="p-4 sm:p-5 border-b border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-serif font-bold text-xl text-zinc-50 tracking-wider">江湖英雄總榜</h2>
+                        <p class="text-xs text-zinc-400 mt-0.5">點擊任一俠客名號可檢視詳細戰績、完勝紀錄與勝負方式統計</p>
+                    </div>
+                    <div class="relative w-full sm:w-64">
+                        <i class="fa-solid fa-magnifying-glass text-zinc-500 text-xs absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="leaderboard-search" oninput="renderLeaderboard()" placeholder="搜尋俠客名號..."
+                            class="w-full pl-9 pr-3 py-2 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-zinc-300">
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse min-w-[680px]">
+                        <thead>
+                            <tr class="bg-[#09090b] border-b border-zinc-800 text-[11px] font-bold text-zinc-400 uppercase tracking-wider">
+                                <th class="py-3 px-4 text-center w-16">名次</th>
+                                <th class="py-3 px-4">俠客名號 / 境界</th>
+                                <th class="py-3 px-4 text-right cursor-pointer hover:text-zinc-100 select-none" onclick="sortLeaderboard('rating')">
+                                    修為積分 <span id="sort-ind-rating" class="ml-1 text-zinc-200">▼</span>
+                                </th>
+                                <th class="py-3 px-4 text-center cursor-pointer hover:text-zinc-100 select-none" onclick="sortLeaderboard('wins')">
+                                    勝 - 敗 <span id="sort-ind-wins" class="ml-1 text-zinc-600"></span>
+                                </th>
+                                <th class="py-3 px-4 text-center cursor-pointer hover:text-zinc-100 select-none" onclick="sortLeaderboard('winRate')">
+                                    勝率 <span id="sort-ind-winRate" class="ml-1 text-zinc-600"></span>
+                                </th>
+                                <th class="py-3 px-4 text-center">3:0 / 決勝</th>
+                                <th class="py-3 px-4 text-center">近 5 場</th>
+                            </tr>
+                        </thead>
+                        <tbody id="leaderboard-body" class="divide-y divide-zinc-800/80 text-sm">
+                            <!-- 由 JavaScript 動態渲染 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 分頁二：擂台開戰（BO5 即時記分＋快速補登） ==================== -->
+        <section id="tab-arena" class="tab-section hidden space-y-5">
+            <!-- 未登入訪客提示橫幅 -->
+            <div id="arena-auth-notice" class="hidden ink-card rounded-2xl p-4 sm:p-5 border-zinc-400 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-start gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-zinc-900 border border-zinc-600 text-zinc-100 flex items-center justify-center shrink-0 mt-0.5">
+                        <i class="fa-solid fa-lock text-xs"></i>
+                    </div>
+                    <div>
+                        <div class="font-serif font-bold text-zinc-50 text-base">請先登入俠客通行證</div>
+                        <p class="text-xs text-zinc-400 mt-0.5">一般選手登入後，甲方主位將自動鎖定本人，僅可自由挑選對手並登錄自己的勝負；管理員（掌櫃）則可代登任意對戰。</p>
+                    </div>
+                </div>
+                <button type="button" onclick="openLoginModal()" class="px-4 py-2 rounded-lg bg-zinc-50 hover:bg-zinc-200 text-zinc-950 font-black text-xs transition whitespace-nowrap shrink-0">
+                    <i class="fa-solid fa-right-to-bracket mr-1"></i> 立即登入 / 報到
+                </button>
+            </div>
+
+            <!-- 子模式切換器 -->
+            <div class="inline-flex bg-[#121212] border border-zinc-800 p-1 rounded-xl gap-1">
+                <button type="button" id="arena-mode-live" onclick="switchArenaMode('live')" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition bg-zinc-50 text-zinc-950">
+                    <i class="fa-solid fa-yin-yang mr-1.5"></i>BO5 即時記分台
+                </button>
+                <button type="button" id="arena-mode-quick" onclick="switchArenaMode('quick')" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition text-zinc-400 hover:text-zinc-100">
+                    <i class="fa-solid fa-bolt mr-1.5"></i>快速補登戰報
+                </button>
+            </div>
+
+            <!-- BO5 即時記分台 -->
+            <div id="arena-panel-live" class="ink-card rounded-2xl p-4 sm:p-6 space-y-5">
+                <div class="border-b border-zinc-800 pb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="font-serif font-bold text-xl text-zinc-50 tracking-wider">BO5 五局三勝・擂台即時記分</h2>
+                        <p class="text-xs text-zinc-400 mt-0.5">前 4 局嚴格輪流發球；若戰成 2:2 平手，將啟動八卦卜算由系統決定第 5 局發球方。</p>
+                    </div>
+                    <button type="button" onclick="resetLiveMatch()" class="px-3 py-1.5 rounded-lg bg-[#09090b] hover:bg-zinc-800 border border-zinc-700 text-zinc-300 text-xs font-bold transition">
+                        <i class="fa-solid fa-rotate-left mr-1"></i>重置擂台
+                    </button>
+                </div>
+
+                <!-- 選角區 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-[#09090b] border border-zinc-800 rounded-xl p-4 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label class="block text-xs font-bold text-zinc-200 tracking-wider">● 甲方俠客（主位）</label>
+                            <span id="live-me-badge" class="hidden px-2 py-0.5 rounded bg-zinc-100 text-zinc-950 text-[10px] font-black">本人鎖定</span>
+                        </div>
+                        <select id="live-player-a" onchange="onLivePlayerChange('A')"
+                            class="w-full px-3 py-2.5 bg-[#161618] border border-zinc-700 rounded-lg text-sm text-zinc-50 focus:outline-none focus:border-zinc-300 disabled:opacity-70 disabled:cursor-not-allowed">
+                            <option value="">請選擇甲方俠客</option>
+                        </select>
+                    </div>
+
+                    <div class="bg-[#09090b] border border-zinc-800 rounded-xl p-4 space-y-2">
+                        <label class="block text-xs font-bold text-zinc-200 tracking-wider">○ 乙方俠客（自由挑選對手）</label>
+                        <select id="live-player-b" onchange="onLivePlayerChange('B')"
+                            class="w-full px-3 py-2.5 bg-[#161618] border border-zinc-700 rounded-lg text-sm text-zinc-50 focus:outline-none focus:border-zinc-300 disabled:opacity-70 disabled:cursor-not-allowed">
+                            <option value="">請選擇乙方俠客</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 快速點選對手列 -->
+                <div class="bg-[#09090b] border border-zinc-800 rounded-xl p-3.5 space-y-2">
+                    <div class="text-[11px] font-bold text-zinc-400 tracking-wider">一鍵點選對手：</div>
+                    <div id="quick-opponent-chips" class="flex flex-wrap gap-2">
+                        <span class="text-xs text-zinc-500">載入對手中...</span>
+                    </div>
+                </div>
+
+                <!-- 第一局先發球選擇 -->
+                <div class="bg-[#09090b] border border-zinc-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="text-xs text-zinc-300">
+                        <span class="font-bold text-zinc-100">第 1 局開球方</span>
+                        <span class="text-zinc-500 ml-1">（後續第 2～4 局系統自動輪流）</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" id="btn-first-a" onclick="setFirstBreaker('A')" class="px-3 py-1.5 rounded-lg text-xs font-bold border transition bg-zinc-100 text-zinc-950 border-zinc-100">甲方先開</button>
+                        <button type="button" id="btn-first-b" onclick="setFirstBreaker('B')" class="px-3 py-1.5 rounded-lg text-xs font-bold border transition bg-[#161618] text-zinc-300 border-zinc-700 hover:border-zinc-400">乙方先開</button>
+                        <button type="button" id="btn-roll-first" onclick="rollFirstBreaker()" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-zinc-500 bg-zinc-900 hover:bg-zinc-800 text-zinc-100 transition">
+                            <i class="fa-solid fa-dice mr-1"></i>隨機擲幣
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 大比數看板 -->
+                <div class="bg-[#09090b] border border-zinc-800 rounded-2xl p-5 sm:p-6">
+                    <div class="grid grid-cols-3 items-center text-center gap-2">
+                        <div class="space-y-1 min-w-0">
+                            <div id="live-name-a" class="font-serif font-bold text-base sm:text-xl text-zinc-100 truncate">甲方</div>
+                            <div id="live-meta-a" class="text-[11px] text-zinc-500 tabular-nums">—</div>
+                        </div>
+                        <div class="space-y-1">
+                            <div class="flex items-center justify-center gap-3 sm:gap-5 font-mono font-black text-4xl sm:text-6xl tabular-nums text-zinc-50">
+                                <span id="live-score-a">0</span>
+                                <span class="text-zinc-600 text-2xl sm:text-4xl">:</span>
+                                <span id="live-score-b">0</span>
+                            </div>
+                            <div id="live-current-break-label" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-zinc-900 border border-zinc-700 text-[11px] text-zinc-200">
+                                等待選定對戰雙方
+                            </div>
+                        </div>
+                        <div class="space-y-1 min-w-0">
+                            <div id="live-name-b" class="font-serif font-bold text-base sm:text-xl text-zinc-100 truncate">乙方</div>
+                            <div id="live-meta-b" class="text-[11px] text-zinc-500 tabular-nums">—</div>
+                        </div>
+                    </div>
+
+                    <!-- 逐局五格軌道 -->
+                    <div id="live-games-track" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mt-5">
+                        <!-- 由 JavaScript 動態渲染 -->
+                    </div>
+
+                    <!-- 2:2 決勝局八卦卜算橫幅 -->
+                    <div id="live-decider-panel" class="hidden mt-5 rounded-xl bg-[#121212] border-2 border-zinc-100 p-4 text-center space-y-3 decider-glow">
+                        <div class="flex items-center justify-center gap-2 text-zinc-50 font-serif font-bold text-lg">
+                            <i id="decider-taiji-icon" class="fa-solid fa-yin-yang text-2xl"></i>
+                            <span>戰成 2 : 2！決勝局發球權尚未決定</span>
+                        </div>
+                        <p id="decider-status-text" class="text-xs text-zinc-300">依神棍客棧規矩，2:2 決勝第 5 局由系統八卦卜算隨機決定誰發球。</p>
+                        <button type="button" id="btn-roll-decider" onclick="rollDeciderBreaker()"
+                            class="px-5 py-2.5 rounded-xl bg-zinc-50 hover:bg-zinc-200 text-zinc-950 font-black text-sm transition">
+                            <i class="fa-solid fa-yin-yang mr-1.5"></i>八卦卜算決勝局發球方
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 記分操作區 -->
+                <div class="space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[#09090b] border border-zinc-800 rounded-xl p-3.5">
+                        <label for="live-win-method" class="text-xs font-bold text-zinc-300 whitespace-nowrap">本局勝負方式：</label>
+                        <select id="live-win-method" class="w-full sm:w-64 px-3 py-2 bg-[#161618] border border-zinc-700 rounded-lg text-xs sm:text-sm text-zinc-50 focus:outline-none focus:border-zinc-300">
+                            <option value="clear">正常清檯（打進 8 號黑球）</option>
+                            <option value="early8">對手判負：中途擊入黑球</option>
+                            <option value="scratch8">對手判負：黑球白球同時入袋</option>
+                            <option value="timeout">對手判負：未擊球超過 3 回合</option>
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <button type="button" id="btn-win-a" onclick="addLiveGameWin('A')"
+                            class="py-3.5 px-4 rounded-xl bg-zinc-50 hover:bg-zinc-200 disabled:opacity-35 disabled:cursor-not-allowed text-zinc-950 font-black text-sm transition">
+                            <i class="fa-solid fa-plus mr-1.5"></i><span id="btn-win-a-label">甲方勝出本局</span>
+                        </button>
+                        <button type="button" id="btn-win-b" onclick="addLiveGameWin('B')"
+                            class="py-3.5 px-4 rounded-xl bg-[#161618] hover:bg-zinc-800 disabled:opacity-35 disabled:cursor-not-allowed border border-zinc-400 text-zinc-50 font-black text-sm transition">
+                            <i class="fa-solid fa-plus mr-1.5"></i><span id="btn-win-b-label">乙方勝出本局</span>
+                        </button>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <input type="text" id="live-match-note" maxlength="80" placeholder="選填：備註（例如：翻袋絕殺、連續清檯）"
+                            class="flex-1 px-3.5 py-2.5 bg-[#09090b] border border-zinc-700 rounded-xl text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-zinc-300">
+                        <button type="button" id="btn-undo-game" onclick="undoLiveGame()"
+                            class="px-4 py-2.5 rounded-xl bg-[#09090b] hover:bg-zinc-800 disabled:opacity-35 border border-zinc-700 text-zinc-300 font-bold text-xs transition whitespace-nowrap">
+                            <i class="fa-solid fa-delete-left mr-1"></i>撤銷上一局
+                        </button>
+                    </div>
+
+                    <button type="button" id="btn-submit-live" onclick="submitLiveMatch()" disabled
+                        class="w-full py-3.5 rounded-xl bg-zinc-50 hover:bg-zinc-200 disabled:opacity-35 disabled:cursor-not-allowed text-zinc-950 font-black text-sm transition">
+                        <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i>確認送出戰報並同步更新全榜
+                    </button>
+                </div>
+            </div>
+
+            <!-- 快速補登面板 -->
+            <div id="arena-panel-quick" class="hidden ink-card rounded-2xl p-4 sm:p-6 space-y-5">
+                <div class="border-b border-zinc-800 pb-3">
+                    <h2 class="font-serif font-bold text-xl text-zinc-50 tracking-wider">快速補登 BO5 戰報</h2>
+                    <p class="text-xs text-zinc-400 mt-0.5">已完成比賽可直接填入最終局數比數，系統將即時重算積分排行榜。</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="block text-xs font-bold text-zinc-300">● 甲方俠客（本人／主位）</label>
+                            <span id="quick-me-badge" class="hidden px-2 py-0.5 rounded bg-zinc-100 text-zinc-950 text-[10px] font-black">本人鎖定</span>
+                        </div>
+                        <select id="quick-player-a" class="w-full px-3 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50 disabled:opacity-70 disabled:cursor-not-allowed"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-300 mb-1.5">○ 乙方俠客（自由挑選對手）</label>
+                        <select id="quick-player-b" class="w-full px-3 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50 disabled:opacity-70 disabled:cursor-not-allowed"></select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-300 mb-1.5">最終比數（甲 : 乙，3:x 為勝／x:3 為負）</label>
+                        <select id="quick-score" onchange="onQuickScoreChange()" class="w-full px-3 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50">
+                            <option value="3:0">3 : 0（甲方完勝）</option>
+                            <option value="3:1">3 : 1（甲方勝）</option>
+                            <option value="3:2">3 : 2（甲方決勝局勝）</option>
+                            <option value="2:3">2 : 3（乙方決勝局勝）</option>
+                            <option value="1:3">1 : 3（乙方勝）</option>
+                            <option value="0:3">0 : 3（乙方完勝）</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-300 mb-1.5">主要致勝方式</label>
+                        <select id="quick-win-method" class="w-full px-3 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50">
+                            <option value="clear">正常清檯（打進 8 號黑球）</option>
+                            <option value="early8">對手判負：中途擊入黑球</option>
+                            <option value="scratch8">對手判負：黑球白球同時入袋</option>
+                            <option value="timeout">對手判負：未擊球超過 3 回合</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 3:2 / 2:3 補登決勝局發球方 -->
+                <div id="quick-decider-row" class="hidden bg-[#09090b] border border-zinc-600 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <span class="text-xs font-bold text-zinc-200"><i class="fa-solid fa-yin-yang mr-1.5"></i>此場進入 2:2 決勝局，請標記第 5 局發球方：</span>
+                    <div class="flex items-center gap-2">
+                        <select id="quick-decider-breaker" class="px-3 py-1.5 bg-[#161618] border border-zinc-700 rounded-lg text-xs text-zinc-100">
+                            <option value="A">系統判定：甲方發球</option>
+                            <option value="B">系統判定：乙方發球</option>
+                        </select>
+                        <button type="button" onclick="rollQuickDecider()" class="px-3 py-1.5 rounded-lg bg-zinc-50 text-zinc-950 text-xs font-black">隨機抽</button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1.5">對戰備註（選填）</label>
+                    <input type="text" id="quick-note" maxlength="80" placeholder="例如：昨晚客棧約戰"
+                        class="w-full px-3.5 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-100 placeholder-zinc-500">
+                </div>
+
+                <button type="button" id="btn-submit-quick" onclick="submitQuickMatch()"
+                    class="w-full py-3 rounded-xl bg-zinc-50 hover:bg-zinc-200 disabled:opacity-35 disabled:cursor-not-allowed text-zinc-950 font-black text-sm transition">
+                    <i class="fa-solid fa-check mr-1.5"></i>補登並同步更新全榜
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== 分頁三：江湖戰報 ==================== -->
+        <section id="tab-history" class="tab-section hidden space-y-4">
+            <div class="ink-card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h2 class="font-serif font-bold text-xl text-zinc-50 tracking-wider">江湖戰報錄</h2>
+                    <p class="text-xs text-zinc-400 mt-0.5">每場 BO5 對戰皆詳記積分增減與決勝發球紀錄（僅掌櫃可刪除紀錄）</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="history-filter-player" onchange="renderHistory()" class="px-3 py-2 bg-[#09090b] border border-zinc-700 rounded-lg text-xs sm:text-sm text-zinc-100">
+                        <option value="">全部俠客</option>
+                    </select>
+                    <span id="history-count-badge" class="px-2.5 py-1.5 rounded-lg bg-[#09090b] border border-zinc-800 text-xs text-zinc-400 tabular-nums">共 0 場</span>
+                </div>
+            </div>
+
+            <div id="history-list" class="space-y-3">
+                <!-- 由 JavaScript 動態渲染 -->
+            </div>
+        </section>
+
+        <!-- ==================== 分頁四：武林規矩 ==================== -->
+        <section id="tab-rules" class="tab-section hidden space-y-5">
+            <!-- 排位賽制與獎金 -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <div class="ink-card rounded-2xl p-5 sm:p-6 space-y-4">
+                    <h2 class="font-serif font-bold text-xl text-zinc-50 border-b border-zinc-800 pb-3 tracking-wider">
+                        <i class="fa-solid fa-yin-yang mr-2"></i>排位賽制（BO5 五局三勝）
+                    </h2>
+                    <ul class="space-y-2.5 text-sm text-zinc-300 leading-relaxed">
+                        <li class="flex items-start gap-2.5"><span class="text-zinc-100 font-black">•</span><span><strong>賽制長度</strong>：採用 <strong>5 局 3 勝制（BO5）</strong>，先奪 3 局者獲勝。</span></li>
+                        <li class="flex items-start gap-2.5"><span class="text-zinc-100 font-black">•</span><span><strong>發球順序</strong>：第 1 局選定或隨機抽籤開球，前 4 局嚴格<strong>輪流發球</strong>。</span></li>
+                        <li class="flex items-start gap-2.5"><span class="text-zinc-100 font-black">•</span><span><strong>2:2 決勝局</strong>：戰成 2:2 平手時，由本系統啟動<strong>八卦卜算</strong>隨機判定第 5 局發球方。</span></li>
+                        <li class="flex items-start gap-2.5"><span class="text-zinc-100 font-black">•</span><span><strong>積分算法</strong>：預設採 <strong>Elo 動態積分制</strong>（初始底分 1000，K 值 32），高分勝低分加得少、爆冷贏高分加得多；開啟淨勝加成時，3:0 為 <strong class="text-zinc-100">1.2x</strong>、3:1 為 <strong class="text-zinc-100">1.1x</strong>、3:2 為 <strong class="text-zinc-100">1.0x</strong>。</span></li>
+                        <li class="flex items-start gap-2.5"><span class="text-zinc-100 font-black">•</span><span><strong>權限區隔</strong>：一般選手登入後僅能登錄<strong>自己的勝負</strong>；名冊管理、刪改戰報與賽季結算僅限<strong>客棧掌櫃</strong>操作。</span></li>
+                    </ul>
+                </div>
+
+                <div class="ink-card rounded-2xl p-5 sm:p-6 space-y-4">
+                    <h2 class="font-serif font-bold text-xl text-zinc-50 border-b border-zinc-800 pb-3 tracking-wider">
+                        <i class="fa-solid fa-trophy mr-2"></i>三個月賽季結算獎金
+                    </h2>
+                    <p class="text-xs text-zinc-400">每 <strong>3 個月</strong> 為一賽季，期滿結算並封存至「歷屆殿堂」。扣除遊戲平台 20% 服務費後實領金額如下：</p>
+                    <div class="space-y-2.5">
+                        <div class="bg-[#09090b] border border-zinc-400 rounded-xl p-3.5 flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-3">
+                                <span class="w-8 h-8 rounded-full bg-zinc-50 text-zinc-950 font-black text-sm flex items-center justify-center">1</span>
+                                <div>
+                                    <div class="font-serif font-bold text-zinc-50">第一名（武林盟主）</div>
+                                    <div class="text-[11px] text-zinc-400">帳面獎金 1,000 萬</div>
+                                </div>
+                            </div>
+                            <div class="text-right tabular-nums">
+                                <div class="text-[10px] text-zinc-400">實領金額</div>
+                                <div class="font-mono font-black text-lg text-zinc-50">800 萬</div>
+                            </div>
+                        </div>
+                        <div class="bg-[#09090b] border border-zinc-700 rounded-xl p-3.5 flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-3">
+                                <span class="w-8 h-8 rounded-full bg-zinc-300 text-zinc-950 font-black text-sm flex items-center justify-center">2</span>
+                                <div>
+                                    <div class="font-serif font-bold text-zinc-100">第二名（一代宗師）</div>
+                                    <div class="text-[11px] text-zinc-400">帳面獎金 500 萬</div>
+                                </div>
+                            </div>
+                            <div class="text-right tabular-nums">
+                                <div class="text-[10px] text-zinc-400">實領金額</div>
+                                <div class="font-mono font-black text-lg text-zinc-100">400 萬</div>
+                            </div>
+                        </div>
+                        <div class="bg-[#09090b] border border-zinc-800 rounded-xl p-3.5 flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-3">
+                                <span class="w-8 h-8 rounded-full bg-zinc-700 text-zinc-50 font-black text-sm flex items-center justify-center">3</span>
+                                <div>
+                                    <div class="font-serif font-bold text-zinc-200">第三名（江湖豪傑）</div>
+                                    <div class="text-[11px] text-zinc-400">帳面獎金 300 萬</div>
+                                </div>
+                            </div>
+                            <div class="text-right tabular-nums">
+                                <div class="text-[10px] text-zinc-400">實領金額</div>
+                                <div class="font-mono font-black text-lg text-zinc-200">240 萬</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 經典 8 球規則（取自遊戲官方截圖） -->
+            <div class="ink-card rounded-2xl p-5 sm:p-6 space-y-4">
+                <h2 class="font-serif font-bold text-xl text-zinc-50 border-b border-zinc-800 pb-3 tracking-wider">
+                    <i class="fa-solid fa-circle-dot mr-2"></i>經典 8 球遊戲規則
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-zinc-300">
+                    <div class="bg-[#09090b] border border-zinc-800 rounded-xl p-4 space-y-2">
+                        <div class="font-bold text-zinc-100">1. 開球定色與獲勝條件</div>
+                        <p class="text-xs leading-relaxed text-zinc-400">每局開始後隨機一方擊球，先擊入的球色（花色球／全色球）即為本方顏色。擊打完本方顏色球後，最後將<strong>黑球（8 號球）</strong>擊入袋即獲勝。</p>
+                    </div>
+                    <div class="bg-[#09090b] border border-zinc-800 rounded-xl p-4 space-y-2">
+                        <div class="font-bold text-zinc-100">2. 金幣結算與服務費</div>
+                        <p class="text-xs leading-relaxed text-zinc-400">雙方消耗入場費參賽，本輪結束時贏方獲得對方對應金幣獎勵，輸方損失入場費，遊戲平台會從中收取一定比例服務費。</p>
+                    </div>
+                    <div class="bg-[#09090b] border border-zinc-700 rounded-xl p-4 space-y-2">
+                        <div class="font-bold text-zinc-100">3. 直接判負（對方獲勝）</div>
+                        <ul class="text-xs leading-relaxed text-zinc-400 space-y-1">
+                            <li>• 一方回合內未擊球超過 <strong>3 回合</strong></li>
+                            <li>• 中途誤將<strong>黑球</strong>擊入袋</li>
+                            <li>• 只剩黑球時，<strong>黑球與白球同時入袋</strong></li>
+                        </ul>
+                    </div>
+                    <div class="bg-[#09090b] border border-zinc-800 rounded-xl p-4 space-y-2">
+                        <div class="font-bold text-zinc-100">4. 一般犯規（對方獲自由球）</div>
+                        <ul class="text-xs leading-relaxed text-zinc-400 space-y-1">
+                            <li>• 擊球時沒先打中本方顏色目標球</li>
+                            <li>• 白球（母球）洗袋入袋</li>
+                            <li>• 白球碰目標球後，未有任何球進袋或碰庫</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 七階武林境界一覽 -->
+            <div class="ink-card rounded-2xl p-5 sm:p-6 space-y-4">
+                <h2 class="font-serif font-bold text-xl text-zinc-50 border-b border-zinc-800 pb-3 tracking-wider">七階武林境界印章</h2>
+                <div id="rules-tiers-grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+                    <!-- 由 JavaScript 動態渲染 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 分頁五：歷屆殿堂 ==================== -->
+        <section id="tab-hall" class="tab-section hidden space-y-4">
+            <div class="ink-card rounded-2xl p-4 sm:p-5">
+                <h2 class="font-serif font-bold text-xl text-zinc-50 tracking-wider">歷屆殿堂</h2>
+                <p class="text-xs text-zinc-400 mt-0.5">每 3 個月結算後，當季三甲名次、最終修為與實領獎金將永久刻錄於此。</p>
+            </div>
+            <div id="hall-list" class="space-y-4">
+                <!-- 由 JavaScript 動態渲染 -->
+            </div>
+        </section>
+
+        <!-- ==================== 分頁六：客棧掌櫃（僅管理員可見） ==================== -->
+        <section id="tab-settings" class="tab-section hidden space-y-5">
+            <!-- 掌櫃權限與安全設定 -->
+            <div class="ink-card rounded-2xl p-5 sm:p-6 space-y-4 border-zinc-500">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+                    <div>
+                        <h2 class="font-serif font-bold text-xl text-zinc-50 tracking-wider">掌櫃權限與安全設定</h2>
+                        <p class="text-xs text-zinc-400 mt-0.5">管理員專屬控制區：可綁定本裝置自動登入或更換掌櫃密碼</p>
+                    </div>
+                    <span id="admin-binding-badge" class="px-2.5 py-1 rounded bg-[#09090b] border border-zinc-600 text-[11px] font-bold text-zinc-200">管理員模式已啟用</span>
+                </div>
+
+                <div class="bg-[#09090b] border border-zinc-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="space-y-1">
+                        <div class="text-xs font-bold text-zinc-200">裝置自動辨識（綁定目前通行碼）</div>
+                        <p id="admin-binding-desc" class="text-[11px] text-zinc-400">綁定後，您使用本裝置開啟網址時將自動取得掌櫃管理權限。</p>
+                    </div>
+                    <button type="button" id="btn-bind-admin-device" onclick="toggleBindAdminDevice()"
+                        class="px-3.5 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-600 text-zinc-100 text-xs font-bold transition whitespace-nowrap shrink-0">
+                        綁定本裝置
+                    </button>
+                </div>
+
+                <form onsubmit="handleChangeAdminPassword(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-300 mb-1.5">新掌櫃密碼（至少 4 碼）</label>
+                        <input type="password" id="set-admin-new-pin" minlength="4" maxlength="24" required placeholder="輸入新密碼"
+                            class="w-full px-3.5 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50 focus:outline-none focus:border-zinc-300">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-300 mb-1.5">確認新密碼</label>
+                        <input type="password" id="set-admin-confirm-pin" minlength="4" maxlength="24" required placeholder="再次輸入新密碼"
+                            class="w-full px-3.5 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50 focus:outline-none focus:border-zinc-300">
+                    </div>
+                    <button type="submit" class="py-2.5 px-4 rounded-lg bg-zinc-50 hover:bg-zinc-200 text-zinc-950 font-black text-sm transition">
+                        更新掌櫃密碼
+                    </button>
+                </form>
+            </div>
+
+            <!-- 賽季設定 -->
+            <div class="ink-card rounded-2xl p-5 sm:p-6 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+                    <h2 class="font-serif font-bold text-xl text-zinc-50 tracking-wider">賽季期間設定（自動加 3 個月）</h2>
+                    <button type="button" onclick="openSettleSeasonModal()" class="px-3.5 py-2 rounded-lg bg-zinc-50 hover:bg-zinc-200 text-zinc-950 font-black text-xs transition">
+                        <i class="fa-solid fa-flag-checkered mr-1"></i>結算並封存本季
+                    </button>
+                </div>
+                <form onsubmit="handleSaveSeasonSettings(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-300 mb-1.5">當前賽季名稱</label>
+                        <input type="text" id="set-season-name" maxlength="32" required
+                            class="w-full px-3.5 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-300 mb-1.5">開始日期（自動順延 3 個月結算）</label>
+                        <input type="date" id="set-season-start" required
+                            class="w-full px-3.5 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50">
+                    </div>
+                    <button type="submit" class="py-2.5 px-4 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-500 text-zinc-100 font-bold text-sm transition">
+                        儲存賽季設定
+                    </button>
+                </form>
+            </div>
+
+            <!-- 計分制度設定 -->
+            <div class="ink-card rounded-2xl p-5 sm:p-6 space-y-4">
+                <h2 class="font-serif font-bold text-xl text-zinc-50 border-b border-zinc-800 pb-3 tracking-wider">計分制度設定</h2>
+                <form onsubmit="handleSaveSettings(event)" class="space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <label class="bg-[#09090b] border border-zinc-700 rounded-xl p-3.5 flex items-start gap-2.5 cursor-pointer">
+                            <input type="radio" name="scoringMode" value="elo" class="mt-1 accent-zinc-100">
+                            <div>
+                                <div class="text-sm font-bold text-zinc-100">Elo 動態積分制（推薦）</div>
+                                <div class="text-[11px] text-zinc-400">根據雙方實力差距浮動加減分，勝率平衡、實力天梯精準。</div>
+                            </div>
+                        </label>
+                        <label class="bg-[#09090b] border border-zinc-700 rounded-xl p-3.5 flex items-start gap-2.5 cursor-pointer">
+                            <input type="radio" name="scoringMode" value="fixed" class="mt-1 accent-zinc-100">
+                            <div>
+                                <div class="text-sm font-bold text-zinc-100">固定積分制</div>
+                                <div class="text-[11px] text-zinc-400">每場贏固定加分、輸固定扣分，可另設 3:0 完勝額外加分。</div>
+                            </div>
+                        </label>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                        <div>
+                            <label class="block text-[11px] text-zinc-400 mb-1">初始底分</label>
+                            <input type="number" id="set-initial-rating" min="0" max="9999" class="w-full px-3 py-2 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50 tabular-nums">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-zinc-400 mb-1">Elo K 值</label>
+                            <input type="number" id="set-elo-k" min="8" max="128" class="w-full px-3 py-2 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50 tabular-nums">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-zinc-400 mb-1">固定勝場 +</label>
+                            <input type="number" id="set-fixed-win" min="0" max="500" class="w-full px-3 py-2 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50 tabular-nums">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-zinc-400 mb-1">固定敗場（負數）</label>
+                            <input type="number" id="set-fixed-loss" min="-500" max="500" class="w-full px-3 py-2 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50 tabular-nums">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-zinc-400 mb-1">3:0 完勝額外 +</label>
+                            <input type="number" id="set-fixed-sweep" min="0" max="200" class="w-full px-3 py-2 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50 tabular-nums">
+                        </div>
+                    </div>
+
+                    <label class="inline-flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+                        <input type="checkbox" id="set-elo-margin" class="accent-zinc-100 w-4 h-4">
+                        <span>Elo 模式啟用淨勝局加成（3:0 為 1.2x、3:1 為 1.1x、3:2 為 1.0x）</span>
+                    </label>
+
+                    <div>
+                        <button type="submit" class="px-5 py-2.5 rounded-lg bg-zinc-50 hover:bg-zinc-200 text-zinc-950 font-black text-sm transition">
+                            儲存並重算所有歷史戰報
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- 俠客名冊管理 -->
+            <div class="ink-card rounded-2xl p-5 sm:p-6 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+                    <h2 class="font-serif font-bold text-xl text-zinc-50 tracking-wider">俠客名冊管理</h2>
+                    <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+                        <input type="checkbox" id="set-allow-self-register" onchange="handleToggleSelfRegister(this.checked)" class="accent-zinc-100 w-4 h-4">
+                        <span>開放選手自行註冊新名號</span>
+                    </label>
+                </div>
+                <form onsubmit="handleAddPlayer(event)" class="flex flex-col sm:flex-row gap-2.5">
+                    <input type="text" id="new-player-name" maxlength="20" required placeholder="輸入新俠客名號（例如：孤星一桿）"
+                        class="flex-1 px-3.5 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50 placeholder-zinc-500">
+                    <input type="text" id="new-player-pin" maxlength="12" placeholder="選填：預設暗號（留空則由選手自認）"
+                        class="sm:w-64 px-3.5 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50 placeholder-zinc-500">
+                    <button type="submit" class="px-4 py-2.5 rounded-lg bg-zinc-50 hover:bg-zinc-200 text-zinc-950 font-black text-sm whitespace-nowrap transition">
+                        <i class="fa-solid fa-user-plus mr-1"></i>新增俠客
+                    </button>
+                </form>
+                <div id="players-manage-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    <!-- 由 JavaScript 動態渲染 -->
+                </div>
+            </div>
+
+            <!-- 備份還原與重置 -->
+            <div class="ink-card rounded-2xl p-5 sm:p-6 space-y-4">
+                <h2 class="font-serif font-bold text-xl text-zinc-50 border-b border-zinc-800 pb-3 tracking-wider">帳簿備份與資料管理</h2>
+                <div class="flex flex-wrap gap-2.5">
+                    <button type="button" onclick="exportJSON()" class="px-4 py-2.5 rounded-lg bg-zinc-50 hover:bg-zinc-200 text-zinc-950 font-bold text-xs transition">
+                        <i class="fa-solid fa-download mr-1.5"></i>匯出 JSON 備份
+                    </button>
+                    <label class="px-4 py-2.5 rounded-lg bg-[#09090b] hover:bg-zinc-800 border border-zinc-600 text-zinc-100 font-bold text-xs transition cursor-pointer">
+                        <i class="fa-solid fa-upload mr-1.5"></i>匯入 JSON 還原
+                        <input type="file" accept=".json,application/json" onchange="importJSON(event)" class="hidden">
+                    </label>
+                    <button type="button" onclick="confirmResetSample()" class="px-4 py-2.5 rounded-lg bg-[#09090b] hover:bg-zinc-800 border border-zinc-700 text-zinc-300 font-bold text-xs transition">
+                        <i class="fa-solid fa-rotate mr-1.5"></i>還原預設範例
+                    </button>
+                    <button type="button" onclick="confirmClearAll()" class="px-4 py-2.5 rounded-lg bg-[#09090b] hover:bg-zinc-800 border border-zinc-700 text-zinc-400 hover:text-zinc-100 font-bold text-xs transition">
+                        <i class="fa-solid fa-trash mr-1.5"></i>一鍵清空帳簿
+                    </button>
+                </div>
+                <p class="text-[11px] text-zinc-500 leading-relaxed">
+                    提示：本版已嵌入「神棍客棧」專屬 Firebase 雲端即時同步設定（專案：<code class="px-1 py-0.5 rounded bg-zinc-900 text-zinc-300">shenguon-inn</code>）。若頁首顯示「雲端即時同步」，所有對戰與設定異動皆會即時同步至每一位選手畫面；建議仍可定期匯出 JSON 留存備份。
+                </p>
+            </div>
+        </section>
+
+        <!-- 頁尾 -->
+        <footer class="text-center text-[11px] text-zinc-600 pt-2 pb-4 tracking-wider">
+            神棍客棧・經典 8 球 BO5 武林排位賽系統・以球會友 一桿神算
+        </footer>
+    </div>
+
+    <!-- ==================== 彈窗：俠客登入 / 報到 ==================== -->
+    <div id="login-modal" class="fixed inset-0 z-50 hidden items-center justify-center modal-backdrop p-4">
+        <div class="ink-card rounded-2xl max-w-md w-full p-6 border-zinc-600 space-y-4">
+            <div class="flex items-start justify-between gap-2 border-b border-zinc-800 pb-3">
+                <div>
+                    <h3 class="font-serif font-bold text-2xl text-zinc-50 tracking-wider">俠客通行證</h3>
+                    <p class="text-xs text-zinc-400 mt-0.5">登入後甲方主位將自動鎖定為本人，自由挑選對手登錄戰報。</p>
+                </div>
+                <button type="button" onclick="closeModal('login-modal')" class="w-8 h-8 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- 登入 / 註冊切換 -->
+            <div class="grid grid-cols-2 gap-1.5 bg-[#09090b] border border-zinc-800 p-1 rounded-xl">
+                <button type="button" id="login-tab-existing" onclick="switchLoginTab('existing')" class="py-2 rounded-lg text-xs font-bold transition bg-zinc-50 text-zinc-950">
+                    老俠客登入
+                </button>
+                <button type="button" id="login-tab-register" onclick="switchLoginTab('register')" class="py-2 rounded-lg text-xs font-bold transition text-zinc-400 hover:text-zinc-100 disabled:opacity-40 disabled:cursor-not-allowed">
+                    新俠客報到
+                </button>
+            </div>
+            <div id="register-disabled-note" class="hidden text-xs text-zinc-400 bg-[#09090b] border border-zinc-700 rounded-xl px-3.5 py-2.5">
+                <i class="fa-solid fa-circle-info mr-1.5 text-zinc-300"></i>目前掌櫃已關閉自助報到，新俠客請洽管理員新增名號。
+            </div>
+
+            <!-- 老俠客登入 -->
+            <form id="login-form-existing" onsubmit="handlePlayerLogin(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1.5">選擇名號</label>
+                    <select id="login-select-player" required class="w-full px-3.5 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50"></select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1.5">4 位數以上暗號（未設暗號者本次輸入即認領綁定）</label>
+                    <input type="password" id="login-pin-input" minlength="4" maxlength="16" required placeholder="請輸入暗號"
+                        class="w-full px-3.5 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50">
+                </div>
+                <button type="submit" class="w-full py-3 rounded-xl bg-zinc-50 hover:bg-zinc-200 text-zinc-950 font-black text-sm transition">
+                    踏入客棧
+                </button>
+            </form>
+
+            <!-- 新俠客報到 -->
+            <form id="login-form-register" onsubmit="handlePlayerRegister(event)" class="hidden space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1.5">江湖名號</label>
+                    <input type="text" id="reg-name-input" maxlength="20" required placeholder="例如：月下白鶴"
+                        class="w-full px-3.5 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1.5">設定專屬暗號（至少 4 碼）</label>
+                    <input type="password" id="reg-pin-input" minlength="4" maxlength="16" required placeholder="日後登入使用"
+                        class="w-full px-3.5 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50">
+                </div>
+                <button type="submit" class="w-full py-3 rounded-xl bg-zinc-50 hover:bg-zinc-200 text-zinc-950 font-black text-sm transition">
+                    註冊並立即登入
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗：掌櫃（管理員）設定與登入 ==================== -->
+    <div id="admin-modal" class="fixed inset-0 z-50 hidden items-center justify-center modal-backdrop p-4">
+        <div class="ink-card rounded-2xl max-w-md w-full p-6 border-zinc-500 space-y-5">
+            <div class="flex items-start justify-between gap-2 border-b border-zinc-800 pb-3">
+                <div>
+                    <h3 id="admin-modal-title" class="font-serif font-bold text-2xl text-zinc-50 tracking-wider">掌櫃身份驗證</h3>
+                    <p id="admin-modal-desc" class="text-xs text-zinc-400 mt-0.5 leading-relaxed">請輸入管理員密碼以解鎖全站管理權限。</p>
+                </div>
+                <button type="button" onclick="closeModal('admin-modal')" class="w-8 h-8 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- 初次啟用：設定掌櫃密碼 -->
+            <form id="admin-form-setup" onsubmit="handleAdminSetup(event)" class="hidden space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1.5">設定掌櫃專屬密碼（至少 4 碼）</label>
+                    <input type="password" id="admin-setup-pin" minlength="4" maxlength="24" required placeholder="請設定管理員密碼"
+                        class="w-full px-3.5 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50 focus:outline-none focus:border-zinc-300">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1.5">再次確認密碼</label>
+                    <input type="password" id="admin-setup-confirm" minlength="4" maxlength="24" required placeholder="請再次輸入相同密碼"
+                        class="w-full px-3.5 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50 focus:outline-none focus:border-zinc-300">
+                </div>
+                <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+                    <input type="checkbox" id="admin-setup-bind" checked class="accent-zinc-100 w-4 h-4">
+                    <span>綁定目前裝置通行碼，日後開啟自動進入掌櫃模式</span>
+                </label>
+                <button type="submit" class="w-full py-3 rounded-xl bg-zinc-50 hover:bg-zinc-200 text-zinc-950 font-black text-sm transition">
+                    <i class="fa-solid fa-shield-halved mr-1.5"></i> 啟用掌櫃管理權限
+                </button>
+            </form>
+
+            <!-- 日常登入：驗證掌櫃密碼 -->
+            <form id="admin-form-login" onsubmit="handleAdminLogin(event)" class="hidden space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1.5">管理員密碼</label>
+                    <input type="password" id="admin-login-pin" maxlength="24" required placeholder="請輸入掌櫃密碼"
+                        class="w-full px-3.5 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50 focus:outline-none focus:border-zinc-300">
+                </div>
+                <button type="submit" class="w-full py-3 rounded-xl bg-zinc-50 hover:bg-zinc-200 text-zinc-950 font-black text-sm transition">
+                    <i class="fa-solid fa-lock-open mr-1.5"></i> 驗證並解鎖管理模式
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗：俠客個人戰績詳情 ==================== -->
+    <div id="player-modal" class="fixed inset-0 z-50 hidden items-center justify-center modal-backdrop p-4">
+        <div class="ink-card rounded-2xl max-w-lg w-full p-5 sm:p-6 border-zinc-600 max-h-[88vh] overflow-y-auto space-y-4">
+            <div class="flex items-start justify-between gap-2 border-b border-zinc-800 pb-3">
+                <div id="player-modal-header" class="space-y-1"></div>
+                <button type="button" onclick="closeModal('player-modal')" class="w-8 h-8 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div id="player-modal-body" class="space-y-4"></div>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗：編輯俠客（管理員） ==================== -->
+    <div id="edit-player-modal" class="fixed inset-0 z-50 hidden items-center justify-center modal-backdrop p-4">
+        <div class="ink-card rounded-2xl max-w-sm w-full p-6 border-zinc-600 space-y-4">
+            <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+                <h3 class="font-serif font-bold text-xl text-zinc-50">編輯俠客資料</h3>
+                <button type="button" onclick="closeModal('edit-player-modal')" class="w-8 h-8 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1.5">俠客名號</label>
+                    <input type="text" id="edit-player-name" maxlength="20" class="w-full px-3.5 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1.5">重設登入暗號（留空則不變更）</label>
+                    <input type="text" id="edit-player-pin" maxlength="16" placeholder="輸入新暗號或輸入 CLEAR 清除"
+                        class="w-full px-3.5 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50 placeholder-zinc-500">
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-1">
+                <button type="button" onclick="closeModal('edit-player-modal')" class="px-4 py-2 rounded-lg bg-[#09090b] border border-zinc-700 text-zinc-300 text-xs font-bold">取消</button>
+                <button type="button" onclick="saveEditPlayer()" class="px-4 py-2 rounded-lg bg-zinc-50 text-zinc-950 text-xs font-black">儲存變更</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗：賽季結算（管理員） ==================== -->
+    <div id="settle-season-modal" class="fixed inset-0 z-50 hidden items-center justify-center modal-backdrop p-4">
+        <div class="ink-card rounded-2xl max-w-md w-full p-6 border-zinc-500 space-y-4">
+            <div class="flex items-start justify-between gap-2 border-b border-zinc-800 pb-3">
+                <div>
+                    <h3 class="font-serif font-bold text-2xl text-zinc-50">賽季結算封存</h3>
+                    <p id="settle-modal-subtitle" class="text-xs text-zinc-400 mt-0.5"></p>
+                </div>
+                <button type="button" onclick="closeModal('settle-season-modal')" class="w-8 h-8 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div id="settle-podium-preview" class="space-y-2"></div>
+            <div>
+                <label class="block text-xs font-bold text-zinc-300 mb-1.5">下一賽季名稱</label>
+                <input type="text" id="settle-next-name" maxlength="32" class="w-full px-3.5 py-2 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50">
+            </div>
+            <label class="flex items-start gap-2 text-xs text-zinc-300 cursor-pointer bg-[#09090b] border border-zinc-800 rounded-xl p-3">
+                <input type="checkbox" id="settle-reset-ratings" checked class="mt-0.5 accent-zinc-100 w-4 h-4">
+                <span>結算後清空本季戰報並重置全體積分為初始底分（<span id="settle-base-rating">1000</span> 分），重新開季。</span>
+            </label>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeModal('settle-season-modal')" class="px-4 py-2 rounded-lg bg-[#09090b] border border-zinc-700 text-zinc-300 text-xs font-bold">取消</button>
+                <button type="button" onclick="confirmSettleSeason()" class="px-4 py-2 rounded-lg bg-zinc-50 hover:bg-zinc-200 text-zinc-950 text-xs font-black">確認結算並封存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 彈窗：通用確認框（取代 alert / confirm） ==================== -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center modal-backdrop p-4">
+        <div class="ink-card rounded-2xl max-w-sm w-full p-6 border-zinc-500 space-y-4">
+            <h3 id="confirm-title" class="font-serif font-bold text-xl text-zinc-50">確認操作</h3>
+            <p id="confirm-message" class="text-sm text-zinc-300 leading-relaxed"></p>
+            <div class="flex justify-end gap-2 pt-1">
+                <button type="button" onclick="closeModal('confirm-modal')" class="px-4 py-2 rounded-lg bg-[#09090b] hover:bg-zinc-800 border border-zinc-700 text-zinc-300 text-xs font-bold">取消</button>
+                <button type="button" id="confirm-ok-btn" class="px-4 py-2 rounded-lg bg-zinc-50 hover:bg-zinc-200 text-zinc-950 text-xs font-black">確定</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== Toast 通知容器 ==================== -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-xs w-[calc(100vw-2rem)] pointer-events-none"></div>
+
+    <!-- ==================== 核心應用程式邏輯 ==================== -->
+    <script>
+        (function () {
+            'use strict';
+
+            /**
+             * 常數與預設資料定義
+             */
+            const STORAGE_KEY = 'shenguon_inn_billiards_v4';
+            const SESSION_PLAYER_KEY = 'shenguon_inn_player_id_v4';
+            const DEVICE_UID_KEY = 'shenguon_inn_device_uid_v4';
+
+            const PRIZES = [
+                { rank: 1, title: '武林盟主', gross: '1,000 萬', net: '800 萬' },
+                { rank: 2, title: '一代宗師', gross: '500 萬', net: '400 萬' },
+                { rank: 3, title: '江湖豪傑', gross: '300 萬', net: '240 萬' }
+            ];
+
+            // 七階武林境界（純黑白灰不同框線層次）
+            const TIERS = [
+                { name: '飛昇球聖', min: 1400, cls: 'bg-zinc-50 text-zinc-950 border-zinc-50 font-black' },
+                { name: '渡劫掌門', min: 1300, cls: 'bg-zinc-200 text-zinc-950 border-zinc-200 font-black' },
+                { name: '化神宗師', min: 1200, cls: 'bg-zinc-900 text-zinc-50 border-zinc-200 font-bold' },
+                { name: '元嬰大成', min: 1100, cls: 'bg-zinc-900 text-zinc-100 border-zinc-400 font-bold' },
+                { name: '金丹中階', min: 1000, cls: 'bg-[#09090b] text-zinc-200 border-zinc-500 font-bold' },
+                { name: '築基小成', min: 900, cls: 'bg-[#09090b] text-zinc-400 border-zinc-700 font-medium' },
+                { name: '煉氣初階', min: -9999, cls: 'bg-[#09090b] text-zinc-500 border-zinc-800 font-medium' }
+            ];
+
+            const WIN_METHOD_LABELS = {
+                clear: '正常清檯',
+                early8: '中途入黑球',
+                scratch8: '黑白同袋',
+                timeout: '超時3回合'
+            };
+
+            const DEFAULT_SETTINGS = {
+                mode: 'elo',
+                initialRating: 1000,
+                eloK: 32,
+                eloMarginBonus: true,
+                fixedWin: 30,
+                fixedLoss: -20,
+                fixedSweepBonus: 10,
+                allowSelfRegister: true
+            };
+
+            // 全域狀態
+            let deviceUid = getOrCreateDeviceUid();
+            let loggedInPlayerId = null;
+            let isAdmin = false;
+            let adminSessionUnlocked = false;
+            let adminManuallySignedOut = false;
+            let editingPlayerId = null;
+            let confirmCallback = null;
+            let sortField = 'rating';
+            let sortDir = 'desc';
+            let countdownTimer = null;
+            let cloudBridgeActive = false;
+            let cloudSaveFn = null;
+            let lastSyncedPayload = '';
+            let hasNotifiedCloudErr = false;
+
+            let computedStats = [];
+            let statsById = {};
+            let computedMatches = [];
+
+            let liveMatch = {
+                playerAId: '',
+                playerBId: '',
+                firstBreaker: 'A',
+                deciderBreaker: null,
+                isRollingDecider: false,
+                games: [] // [{ winner: 'A'|'B', breaker: 'A'|'B', method: 'clear'|... }]
+            };
+
+            let appState = createSampleState();
+
+            /**
+             * 工具函式
+             */
+            function getOrCreateDeviceUid() {
+                try {
+                    let uid = localStorage.getItem(DEVICE_UID_KEY);
+                    if (!uid) {
+                        uid = 'dev_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+                        localStorage.setItem(DEVICE_UID_KEY, uid);
+                    }
+                    return uid;
+                } catch (err) {
+                    return 'dev_temp_' + Math.random().toString(36).slice(2, 10);
+                }
+            }
+
+            function escapeHtml(str) {
+                return String(str == null ? '' : str)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function toISODate(date) {
+                const y = date.getFullYear();
+                const m = String(date.getMonth() + 1).padStart(2, '0');
+                const d = String(date.getDate()).padStart(2, '0');
+                return `${y}-${m}-${d}`;
+            }
+
+            function addMonthsISO(isoStr, months) {
+                const parts = String(isoStr || '').split('-').map(Number);
+                if (parts.length !== 3 || parts.some(isNaN)) {
+                    const fallback = new Date();
+                    fallback.setMonth(fallback.getMonth() + months);
+                    return toISODate(fallback);
+                }
+                const targetMonth = (parts[1] - 1) + months;
+                const d = new Date(parts[0], targetMonth, 1);
+                const maxDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+                d.setDate(Math.min(parts[2], maxDay));
+                return toISODate(d);
+            }
+
+            function createDefaultSeason(name = '第一季・江湖初啟', startISO) {
+                const startDate = startISO || toISODate(new Date());
+                return {
+                    name,
+                    startDate,
+                    endDate: addMonthsISO(startDate, 3)
+                };
+            }
+
+            function normalizeState(parsed, fallbackAdminAuth) {
+                const safeAdmin = parsed.adminAuth && typeof parsed.adminAuth === 'object'
+                    ? {
+                        passwordHash: String(parsed.adminAuth.passwordHash || ''),
+                        adminUid: String(parsed.adminAuth.adminUid || '')
+                    }
+                    : (fallbackAdminAuth ? { ...fallbackAdminAuth } : { passwordHash: '', adminUid: '' });
+
+                return {
+                    players: Array.isArray(parsed.players) ? parsed.players : [],
+                    matches: Array.isArray(parsed.matches) ? parsed.matches : [],
+                    settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) },
+                    season: parsed.season && parsed.season.startDate
+                        ? {
+                            name: parsed.season.name || '第一季・江湖初啟',
+                            startDate: parsed.season.startDate,
+                            endDate: parsed.season.endDate || addMonthsISO(parsed.season.startDate, 3)
+                        }
+                        : createDefaultSeason(),
+                    pastSeasons: Array.isArray(parsed.pastSeasons) ? parsed.pastSeasons : [],
+                    adminAuth: safeAdmin
+                };
+            }
+
+            function createSampleState() {
+                const now = Date.now();
+                const day = 86400000;
+                const players = [
+                    { id: 'p1', name: '一桿破軍', pin: '' },
+                    { id: 'p2', name: '紫禁白玉', pin: '' },
+                    { id: 'p3', name: '太極老道', pin: '' },
+                    { id: 'p4', name: '無影飛桿', pin: '' },
+                    { id: 'p5', name: '赤霄九娘', pin: '' },
+                    { id: 'p6', name: '玄鐵書生', pin: '' }
+                ];
+                const matches = [
+                    {
+                        id: 'm1', timestamp: now - day * 12,
+                        playerAId: 'p1', playerBId: 'p2', scoreA: 3, scoreB: 2,
+                        firstBreaker: 'A', deciderBreaker: 'B',
+                        games: [
+                            { winner: 'A', breaker: 'A', method: 'clear' },
+                            { winner: 'B', breaker: 'B', method: 'clear' },
+                            { winner: 'A', breaker: 'A', method: 'early8' },
+                            { winner: 'B', breaker: 'B', method: 'clear' },
+                            { winner: 'A', breaker: 'B', method: 'clear' }
+                        ],
+                        note: '開季首戰・決勝局反打清檯', recordedBy: '客棧掌櫃'
+                    },
+                    {
+                        id: 'm2', timestamp: now - day * 10,
+                        playerAId: 'p3', playerBId: 'p4', scoreA: 3, scoreB: 0,
+                        firstBreaker: 'A', deciderBreaker: null,
+                        games: [
+                            { winner: 'A', breaker: 'A', method: 'clear' },
+                            { winner: 'A', breaker: 'B', method: 'clear' },
+                            { winner: 'A', breaker: 'A', method: 'clear' }
+                        ],
+                        note: '三連清檯完勝', recordedBy: '客棧掌櫃'
+                    },
+                    {
+                        id: 'm3', timestamp: now - day * 8,
+                        playerAId: 'p5', playerBId: 'p6', scoreA: 3, scoreB: 1,
+                        firstBreaker: 'B', deciderBreaker: null,
+                        games: [
+                            { winner: 'A', breaker: 'B', method: 'clear' },
+                            { winner: 'B', breaker: 'A', method: 'clear' },
+                            { winner: 'A', breaker: 'B', method: 'scratch8' },
+                            { winner: 'A', breaker: 'A', method: 'clear' }
+                        ],
+                        note: '第 3 局對手黑白同袋自爆', recordedBy: '客棧掌櫃'
+                    },
+                    {
+                        id: 'm4', timestamp: now - day * 6,
+                        playerAId: 'p1', playerBId: 'p3', scoreA: 3, scoreB: 1,
+                        firstBreaker: 'A', deciderBreaker: null,
+                        games: [
+                            { winner: 'A', breaker: 'A', method: 'clear' },
+                            { winner: 'B', breaker: 'B', method: 'clear' },
+                            { winner: 'A', breaker: 'A', method: 'clear' },
+                            { winner: 'A', breaker: 'B', method: 'clear' }
+                        ],
+                        note: '雙雄對決精彩翻盤', recordedBy: '一桿破軍'
+                    },
+                    {
+                        id: 'm5', timestamp: now - day * 4,
+                        playerAId: 'p2', playerBId: 'p5', scoreA: 3, scoreB: 2,
+                        firstBreaker: 'B', deciderBreaker: 'A',
+                        games: [
+                            { winner: 'B', breaker: 'B', method: 'clear' },
+                            { winner: 'A', breaker: 'A', method: 'clear' },
+                            { winner: 'A', breaker: 'B', method: 'timeout' },
+                            { winner: 'B', breaker: 'A', method: 'clear' },
+                            { winner: 'A', breaker: 'A', method: 'clear' }
+                        ],
+                        note: '八卦卜算甲方決勝發球拿下', recordedBy: '紫禁白玉'
+                    },
+                    {
+                        id: 'm6', timestamp: now - day * 2,
+                        playerAId: 'p4', playerBId: 'p6', scoreA: 3, scoreB: 2,
+                        firstBreaker: 'A', deciderBreaker: 'B',
+                        games: [
+                            { winner: 'A', breaker: 'A', method: 'clear' },
+                            { winner: 'B', breaker: 'B', method: 'clear' },
+                            { winner: 'B', breaker: 'A', method: 'early8' },
+                            { winner: 'A', breaker: 'B', method: 'clear' },
+                            { winner: 'A', breaker: 'B', method: 'clear' }
+                        ],
+                        note: '逆轉搶五險勝', recordedBy: '無影飛桿'
+                    },
+                    {
+                        id: 'm7', timestamp: now - day * 1,
+                        playerAId: 'p2', playerBId: 'p3', scoreA: 3, scoreB: 1,
+                        firstBreaker: 'A', deciderBreaker: null,
+                        games: [
+                            { winner: 'A', breaker: 'A', method: 'clear' },
+                            { winner: 'A', breaker: 'B', method: 'clear' },
+                            { winner: 'B', breaker: 'A', method: 'clear' },
+                            { winner: 'A', breaker: 'B', method: 'clear' }
+                        ],
+                        note: '穩紮穩打取勝', recordedBy: '紫禁白玉'
+                    }
+                ];
+                return {
+                    players,
+                    matches,
+                    settings: { ...DEFAULT_SETTINGS },
+                    season: createDefaultSeason(),
+                    pastSeasons: [],
+                    adminAuth: { passwordHash: '', adminUid: '' }
+                };
+            }
+
+            function getTier(rating) {
+                for (let i = 0; i < TIERS.length; i++) {
+                    if (rating >= TIERS[i].min) return TIERS[i];
+                }
+                return TIERS[TIERS.length - 1];
+            }
+
+            function renderTierSeal(rating) {
+                const t = getTier(rating);
+                return `<span class="inline-flex items-center px-2 py-0.5 rounded border text-[10px] tracking-wider whitespace-nowrap ${t.cls}">${escapeHtml(t.name)}</span>`;
+            }
+
+            function formatDateTime(ts) {
+                const d = new Date(ts);
+                if (isNaN(d.getTime())) return '—';
+                const mm = String(d.getMonth() + 1).padStart(2, '0');
+                const dd = String(d.getDate()).padStart(2, '0');
+                const hh = String(d.getHours()).padStart(2, '0');
+                const mi = String(d.getMinutes()).padStart(2, '0');
+                return `${d.getFullYear()}/${mm}/${dd} ${hh}:${mi}`;
+            }
+
+            function setSyncBadge(text, mode = 'local') {
+                const badge = document.getElementById('sync-status-badge');
+                if (!badge) return;
+                const dotCls = mode === 'cloud'
+                    ? 'w-1.5 h-1.5 rounded-full bg-zinc-50 shadow-[0_0_8px_rgba(255,255,255,0.85)]'
+                    : mode === 'connecting'
+                        ? 'w-1.5 h-1.5 rounded-full bg-zinc-300 animate-pulse'
+                        : mode === 'error'
+                            ? 'w-1.5 h-1.5 rounded-full bg-zinc-500'
+                            : 'w-1.5 h-1.5 rounded-full bg-zinc-400';
+                const borderCls = mode === 'cloud'
+                    ? 'border-zinc-400 text-zinc-100'
+                    : 'border-zinc-800 text-zinc-400';
+                badge.className = `inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#09090b] border text-[11px] ${borderCls}`;
+                badge.innerHTML = `<span class="${dotCls}"></span><span>${escapeHtml(text)}</span>`;
+            }
+
+            async function hashPassword(str) {
+                const value = String(str || '');
+                try {
+                    if (window.crypto && window.crypto.subtle) {
+                        const encoder = new TextEncoder();
+                        const data = encoder.encode('shenguon-inn::' + value);
+                        const buf = await window.crypto.subtle.digest('SHA-256', data);
+                        return Array.from(new Uint8Array(buf))
+                            .map(b => b.toString(16).padStart(2, '0'))
+                            .join('');
+                    }
+                } catch (e) {
+                    // fallback below
+                }
+                let h = 2166136261;
+                for (let i = 0; i < value.length; i++) {
+                    h ^= value.charCodeAt(i);
+                    h += (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24);
+                }
+                return 'fb_' + (h >>> 0).toString(16);
+            }
+
+            /**
+             * 儲存與讀取（本機 + Firebase 雲端即時同步）
+             */
+            function loadStateFromLocal() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (parsed && Array.isArray(parsed.players) && Array.isArray(parsed.matches)) {
+                            appState = normalizeState(parsed);
+                        }
+                    }
+                    const savedPlayerId = localStorage.getItem(SESSION_PLAYER_KEY);
+                    if (savedPlayerId && appState.players.some(p => p.id === savedPlayerId)) {
+                        loggedInPlayerId = savedPlayerId;
+                    }
+                } catch (err) {
+                    console.warn('讀取本機資料失敗，使用預設範例：', err);
+                }
+            }
+
+            async function persistState() {
+                const serialized = JSON.stringify(appState);
+                try {
+                    localStorage.setItem(STORAGE_KEY, serialized);
+                } catch (err) {
+                    console.warn('寫入 localStorage 失敗：', err);
+                }
+                if (cloudBridgeActive && typeof cloudSaveFn === 'function') {
+                    const prevPayload = lastSyncedPayload;
+                    lastSyncedPayload = serialized;
+                    try {
+                        await cloudSaveFn(serialized);
+                    } catch (err) {
+                        lastSyncedPayload = prevPayload;
+                        console.error('雲端同步失敗：', err);
+                        const msg = err && err.code === 'permission-denied'
+                            ? '雲端權限被拒，請確認 Firestore 規則已發布且已啟用匿名登入'
+                            : '已儲存於本機，但雲端同步暫時失敗';
+                        showToast(msg, 'error');
+                    }
+                }
+            }
+
+            function saveLoggedInPlayerSession(id) {
+                loggedInPlayerId = id || null;
+                try {
+                    if (loggedInPlayerId) localStorage.setItem(SESSION_PLAYER_KEY, loggedInPlayerId);
+                    else localStorage.removeItem(SESSION_PLAYER_KEY);
+                } catch (err) {
+                    // ignore
+                }
+            }
+
+            /**
+             * Toast 與彈窗工具
+             */
+            function showToast(message, type = 'info') {
+                const container = document.getElementById('toast-container');
+                if (!container) return;
+                const el = document.createElement('div');
+                const borderCls = type === 'success'
+                    ? 'border-zinc-200 bg-zinc-50 text-zinc-950'
+                    : type === 'error'
+                        ? 'border-zinc-400 bg-zinc-900 text-zinc-100'
+                        : 'border-zinc-700 bg-[#121212] text-zinc-100';
+                const icon = type === 'success'
+                    ? 'fa-circle-check'
+                    : type === 'error'
+                        ? 'fa-triangle-exclamation'
+                        : 'fa-circle-info';
+                el.className = `pointer-events-auto border rounded-xl px-4 py-3 text-xs font-bold shadow-2xl flex items-center gap-2.5 transition-all duration-300 ${borderCls}`;
+                el.innerHTML = `<i class="fa-solid ${icon} shrink-0"></i><span>${escapeHtml(message)}</span>`;
+                container.appendChild(el);
+                setTimeout(() => {
+                    el.style.opacity = '0';
+                    el.style.transform = 'translateY(8px)';
+                    setTimeout(() => el.remove(), 260);
+                }, 3200);
+            }
+
+            function openModal(id) {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.classList.remove('hidden');
+                el.classList.add('flex');
+            }
+
+            function closeModal(id) {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.classList.add('hidden');
+                el.classList.remove('flex');
+            }
+
+            function openConfirm(title, message, onConfirm) {
+                const tEl = document.getElementById('confirm-title');
+                const mEl = document.getElementById('confirm-message');
+                if (tEl) tEl.textContent = title;
+                if (mEl) mEl.textContent = message;
+                confirmCallback = typeof onConfirm === 'function' ? onConfirm : null;
+                openModal('confirm-modal');
+            }
+
+            /**
+             * 核心積分重算引擎
+             */
+            function recalculateAll() {
+                const s = appState.settings || DEFAULT_SETTINGS;
+                const initRating = Number(s.initialRating) || 1000;
+                const eloK = Number(s.eloK) || 32;
+                const fixedWin = Number(s.fixedWin) || 0;
+                const fixedLoss = Number(s.fixedLoss) || 0;
+                const fixedSweepBonus = Number(s.fixedSweepBonus) || 0;
+
+                const map = {};
+                appState.players.forEach(p => {
+                    map[p.id] = {
+                        id: p.id,
+                        name: p.name,
+                        pin: p.pin || '',
+                        rating: initRating,
+                        peakRating: initRating,
+                        wins: 0,
+                        losses: 0,
+                        matches: 0,
+                        gamesWon: 0,
+                        gamesLost: 0,
+                        sweeps: 0,
+                        deciderWins: 0,
+                        deciderLosses: 0,
+                        foulWins: 0,
+                        selfFouls: 0,
+                        clearWins: 0,
+                        recent: [],
+                        winRate: 0,
+                        rank: 1
+                    };
+                });
+
+                const sortedMatches = [...appState.matches].sort((a, b) => {
+                    const diff = (Number(a.timestamp) || 0) - (Number(b.timestamp) || 0);
+                    return diff !== 0 ? diff : String(a.id).localeCompare(String(b.id));
+                });
+
+                computedMatches = [];
+                sortedMatches.forEach(m => {
+                    const pA = map[m.playerAId];
+                    const pB = map[m.playerBId];
+                    if (!pA || !pB) return;
+
+                    const scoreA = Number(m.scoreA) || 0;
+                    const scoreB = Number(m.scoreB) || 0;
+                    const aWon = scoreA > scoreB;
+                    const isSweep = (scoreA === 3 && scoreB === 0) || (scoreB === 3 && scoreA === 0);
+                    const isDecider = (scoreA === 3 && scoreB === 2) || (scoreB === 3 && scoreA === 2);
+
+                    let deltaA = 0;
+                    let deltaB = 0;
+
+                    if (s.mode === 'elo') {
+                        const expectedA = 1 / (1 + Math.pow(10, (pB.rating - pA.rating) / 400));
+                        const actualA = aWon ? 1 : 0;
+                        let mult = 1.0;
+                        if (s.eloMarginBonus) {
+                            const gap = Math.abs(scoreA - scoreB);
+                            if (gap >= 3) mult = 1.2;
+                            else if (gap === 2) mult = 1.1;
+                        }
+                        deltaA = Math.round(eloK * mult * (actualA - expectedA));
+                        if (deltaA === 0) deltaA = aWon ? 1 : -1;
+                        deltaB = -deltaA;
+                    } else {
+                        const winAmt = fixedWin + (isSweep ? fixedSweepBonus : 0);
+                        if (aWon) {
+                            deltaA = winAmt;
+                            deltaB = fixedLoss;
+                        } else {
+                            deltaA = fixedLoss;
+                            deltaB = winAmt;
+                        }
+                    }
+
+                    pA.rating += deltaA;
+                    pB.rating += deltaB;
+                    if (pA.rating > pA.peakRating) pA.peakRating = pA.rating;
+                    if (pB.rating > pB.peakRating) pB.peakRating = pB.rating;
+
+                    pA.matches += 1;
+                    pB.matches += 1;
+                    pA.gamesWon += scoreA;
+                    pA.gamesLost += scoreB;
+                    pB.gamesWon += scoreB;
+                    pB.gamesLost += scoreA;
+
+                    if (aWon) {
+                        pA.wins += 1;
+                        pB.losses += 1;
+                        if (isSweep) pA.sweeps += 1;
+                        if (isDecider) { pA.deciderWins += 1; pB.deciderLosses += 1; }
+                        pA.recent.push('W');
+                        pB.recent.push('L');
+                    } else {
+                        pB.wins += 1;
+                        pA.losses += 1;
+                        if (isSweep) pB.sweeps += 1;
+                        if (isDecider) { pB.deciderWins += 1; pA.deciderLosses += 1; }
+                        pB.recent.push('W');
+                        pA.recent.push('L');
+                    }
+
+                    // 統計逐局勝負方式
+                    if (Array.isArray(m.games)) {
+                        m.games.forEach(g => {
+                            const w = g.winner === 'A' ? pA : pB;
+                            const l = g.winner === 'A' ? pB : pA;
+                            if (g.method === 'clear') w.clearWins += 1;
+                            else {
+                                w.foulWins += 1;
+                                l.selfFouls += 1;
+                            }
+                        });
+                    }
+
+                    computedMatches.push({
+                        ...m,
+                        playerAName: pA.name,
+                        playerBName: pB.name,
+                        aWon,
+                        isSweep,
+                        isDecider,
+                        deltaA,
+                        deltaB,
+                        ratingAAfter: pA.rating,
+                        ratingBAfter: pB.rating
+                    });
+                });
+
+                computedStats = Object.values(map).map(p => ({
+                    ...p,
+                    winRate: p.matches > 0 ? Math.round((p.wins / p.matches) * 100) : 0,
+                    recent: p.recent.slice(-5)
+                }));
+
+                // 依官方排名（積分 > 勝率 > 勝場 > 淨勝局）賦予名次
+                computedStats.sort((a, b) => {
+                    if (b.rating !== a.rating) return b.rating - a.rating;
+                    if (b.winRate !== a.winRate) return b.winRate - a.winRate;
+                    if (b.wins !== a.wins) return b.wins - a.wins;
+                    return (b.gamesWon - b.gamesLost) - (a.gamesWon - a.gamesLost);
+                });
+
+                statsById = {};
+                computedStats.forEach((p, idx) => {
+                    p.rank = idx + 1;
+                    statsById[p.id] = p;
+                });
+            }
+
+            /**
+             * 管理員（掌櫃）權限系統
+             */
+            function syncAdminStatus() {
+                if (adminManuallySignedOut) {
+                    isAdmin = false;
+                    return;
+                }
+                const uidMatched = Boolean(
+                    appState.adminAuth &&
+                    appState.adminAuth.adminUid &&
+                    appState.adminAuth.adminUid === deviceUid
+                );
+                isAdmin = adminSessionUnlocked || uidMatched;
+            }
+
+            function requireAdmin() {
+                if (!isAdmin) {
+                    showToast('此操作僅限客棧掌櫃（管理員）執行', 'error');
+                    openAdminModal();
+                    return false;
+                }
+                return true;
+            }
+
+            function renderAdminUI() {
+                const navSettings = document.getElementById('nav-btn-settings');
+                const btnSettle = document.getElementById('btn-banner-settle');
+                const btnOpenAdmin = document.getElementById('btn-open-admin');
+                const btnLogoutAdmin = document.getElementById('btn-logout-admin');
+                const settingsSec = document.getElementById('tab-settings');
+
+                if (navSettings) navSettings.classList.toggle('hidden', !isAdmin);
+                if (btnSettle) btnSettle.classList.toggle('hidden', !isAdmin);
+                if (btnOpenAdmin) btnOpenAdmin.classList.toggle('hidden', isAdmin);
+                if (btnLogoutAdmin) btnLogoutAdmin.classList.toggle('hidden', !isAdmin);
+
+                if (!isAdmin && settingsSec && !settingsSec.classList.contains('hidden')) {
+                    switchTab('leaderboard');
+                }
+
+                const bindBadge = document.getElementById('admin-binding-badge');
+                const bindDesc = document.getElementById('admin-binding-desc');
+                const bindBtn = document.getElementById('btn-bind-admin-device');
+                const isBoundHere = Boolean(appState.adminAuth && appState.adminAuth.adminUid === deviceUid);
+                if (bindBadge && bindDesc && bindBtn) {
+                    if (isBoundHere) {
+                        bindBadge.textContent = '已綁定本裝置・管理員';
+                        bindDesc.textContent = '目前裝置通行碼已綁定為唯一掌櫃，日後開啟網址將自動擁有管理權限。';
+                        bindBtn.textContent = '解除本裝置綁定';
+                    } else if (appState.adminAuth && appState.adminAuth.adminUid) {
+                        bindBadge.textContent = '密碼驗證登入中';
+                        bindDesc.textContent = '目前管理員權限綁定於其他裝置，點擊右側可改綁至本裝置。';
+                        bindBtn.textContent = '改綁至本裝置';
+                    } else {
+                        bindBadge.textContent = '密碼驗證登入中（未綁裝置）';
+                        bindDesc.textContent = '尚未綁定任何裝置通行碼，綁定後本裝置開啟即自動登入管理模式。';
+                        bindBtn.textContent = '綁定本裝置';
+                    }
+                }
+            }
+
+            function openAdminModal() {
+                const hasPass = Boolean(appState.adminAuth && appState.adminAuth.passwordHash);
+                const title = document.getElementById('admin-modal-title');
+                const desc = document.getElementById('admin-modal-desc');
+                const setupForm = document.getElementById('admin-form-setup');
+                const loginForm = document.getElementById('admin-form-login');
+
+                document.getElementById('admin-setup-pin').value = '';
+                document.getElementById('admin-setup-confirm').value = '';
+                document.getElementById('admin-login-pin').value = '';
+
+                if (!hasPass) {
+                    title.textContent = '初次啟用・設定掌櫃密碼';
+                    desc.textContent = '目前尚未設定管理員。請由群主立即設定專屬密碼，完成後僅您可管理俠客、設定、結算與刪除戰報。';
+                    setupForm.classList.remove('hidden');
+                    loginForm.classList.add('hidden');
+                } else {
+                    title.textContent = '掌櫃身份驗證';
+                    desc.textContent = '請輸入管理員專屬密碼，以解鎖「客棧掌櫃」、刪除戰報、編輯俠客與賽季結算權限。';
+                    setupForm.classList.add('hidden');
+                    loginForm.classList.remove('hidden');
+                }
+                openModal('admin-modal');
+            }
+
+            async function handleAdminSetup(e) {
+                e.preventDefault();
+                if (appState.adminAuth && appState.adminAuth.passwordHash) {
+                    showToast('管理員密碼已設定，請直接驗證登入', 'error');
+                    openAdminModal();
+                    return;
+                }
+                const pin = document.getElementById('admin-setup-pin').value.trim();
+                const confirmPin = document.getElementById('admin-setup-confirm').value.trim();
+                const shouldBind = document.getElementById('admin-setup-bind').checked;
+
+                if (pin.length < 4) {
+                    showToast('掌櫃密碼至少需要 4 個字元', 'error');
+                    return;
+                }
+                if (pin !== confirmPin) {
+                    showToast('兩次輸入的密碼不一致', 'error');
+                    return;
+                }
+                const passwordHash = await hashPassword(pin);
+                appState.adminAuth = {
+                    passwordHash,
+                    adminUid: shouldBind ? deviceUid : ''
+                };
+                adminSessionUnlocked = true;
+                adminManuallySignedOut = false;
+                await persistState();
+                closeModal('admin-modal');
+                refreshUI();
+                showToast('掌櫃管理權限已啟用！', 'success');
+            }
+
+            async function handleAdminLogin(e) {
+                e.preventDefault();
+                const pin = document.getElementById('admin-login-pin').value.trim();
+                if (!pin) return;
+                const inputHash = await hashPassword(pin);
+                if (inputHash !== appState.adminAuth.passwordHash) {
+                    showToast('掌櫃密碼錯誤，無法進入管理模式', 'error');
+                    return;
+                }
+                adminSessionUnlocked = true;
+                adminManuallySignedOut = false;
+                closeModal('admin-modal');
+                refreshUI();
+                showToast('掌櫃驗證成功，已解鎖全部管理功能！', 'success');
+            }
+
+            function logoutAdmin() {
+                adminSessionUnlocked = false;
+                adminManuallySignedOut = true;
+                isAdmin = false;
+                resetLiveMatch();
+                refreshUI();
+                switchTab('leaderboard');
+                showToast('已退出掌櫃管理模式', 'success');
+            }
+
+            async function toggleBindAdminDevice() {
+                if (!requireAdmin()) return;
+                const isBoundHere = appState.adminAuth.adminUid === deviceUid;
+                appState.adminAuth = {
+                    passwordHash: appState.adminAuth.passwordHash,
+                    adminUid: isBoundHere ? '' : deviceUid
+                };
+                await persistState();
+                refreshUI();
+                showToast(isBoundHere ? '已解除本裝置自動管理綁定' : '已將本裝置綁定為管理員', 'success');
+            }
+
+            async function handleChangeAdminPassword(e) {
+                e.preventDefault();
+                if (!requireAdmin()) return;
+                const pin = document.getElementById('set-admin-new-pin').value.trim();
+                const confirmPin = document.getElementById('set-admin-confirm-pin').value.trim();
+                if (pin.length < 4) {
+                    showToast('新密碼至少需要 4 個字元', 'error');
+                    return;
+                }
+                if (pin !== confirmPin) {
+                    showToast('兩次輸入的新密碼不一致', 'error');
+                    return;
+                }
+                const passwordHash = await hashPassword(pin);
+                appState.adminAuth = {
+                    passwordHash,
+                    adminUid: appState.adminAuth.adminUid || ''
+                };
+                await persistState();
+                document.getElementById('set-admin-new-pin').value = '';
+                document.getElementById('set-admin-confirm-pin').value = '';
+                showToast('掌櫃密碼已更新！', 'success');
+            }
+
+            /**
+             * 俠客登入 / 報到系統
+             */
+            function renderIdentityBar() {
+                const display = document.getElementById('current-identity-display');
+                const btnLogin = document.getElementById('btn-open-login');
+                const btnLogout = document.getElementById('btn-logout-player');
+                if (!display || !btnLogin || !btnLogout) return;
+
+                const me = loggedInPlayerId ? statsById[loggedInPlayerId] : null;
+                const adminTag = isAdmin
+                    ? '<span class="px-2 py-0.5 rounded bg-zinc-50 text-zinc-950 text-[11px] font-black"><i class="fa-solid fa-shield-halved mr-1"></i>掌櫃管理員</span>'
+                    : '';
+
+                if (me) {
+                    display.innerHTML = `
+                        ${adminTag}
+                        <span class="text-zinc-400">已登入：</span>
+                        <span class="font-serif font-bold text-zinc-50 text-base">${escapeHtml(me.name)}</span>
+                        ${renderTierSeal(me.rating)}
+                        <span class="text-xs text-zinc-300 font-bold tabular-nums">${me.rating} 分</span>
+                    `;
+                    btnLogin.innerHTML = '<i class="fa-solid fa-repeat mr-1"></i> 切換俠客';
+                    btnLogin.className = 'px-3 py-1.5 rounded-lg bg-[#09090b] hover:bg-zinc-800 border border-zinc-600 text-zinc-200 font-bold text-xs transition whitespace-nowrap';
+                    btnLogout.classList.remove('hidden');
+                } else if (isAdmin) {
+                    display.innerHTML = `
+                        ${adminTag}
+                        <span class="text-zinc-400 text-xs">可管理全站設定與代登任意對戰</span>
+                    `;
+                    btnLogin.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-1"></i> 俠客登入 / 報到';
+                    btnLogin.className = 'px-3 py-1.5 rounded-lg bg-[#09090b] hover:bg-zinc-800 border border-zinc-600 text-zinc-200 font-bold text-xs transition whitespace-nowrap';
+                    btnLogout.classList.add('hidden');
+                } else {
+                    display.innerHTML = '<span class="text-zinc-400">訪客瀏覽中（登入俠客身份後可登錄自己的戰報）</span>';
+                    btnLogin.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-1"></i> 俠客登入 / 報到';
+                    btnLogin.className = 'px-3.5 py-1.5 rounded-lg bg-zinc-50 hover:bg-zinc-200 text-zinc-950 font-bold text-xs transition whitespace-nowrap';
+                    btnLogout.classList.add('hidden');
+                }
+            }
+
+            function openLoginModal() {
+                const sel = document.getElementById('login-select-player');
+                sel.innerHTML = '<option value="">請選擇俠客名號</option>' + appState.players.map(p =>
+                    `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}${p.pin ? '（已設暗號）' : '（首次認領）'}</option>`
+                ).join('');
+                document.getElementById('login-pin-input').value = '';
+                document.getElementById('reg-name-input').value = '';
+                document.getElementById('reg-pin-input').value = '';
+
+                const canRegister = isAdmin || appState.settings.allowSelfRegister !== false;
+                document.getElementById('login-tab-register').disabled = !canRegister;
+                document.getElementById('register-disabled-note').classList.toggle('hidden', canRegister);
+                switchLoginTab('existing');
+                openModal('login-modal');
+            }
+
+            function switchLoginTab(tab) {
+                if (tab === 'register' && !isAdmin && appState.settings.allowSelfRegister === false) {
+                    showToast('目前掌櫃已關閉自助註冊，請洽管理員新增', 'error');
+                    return;
+                }
+                const isExisting = tab === 'existing';
+                document.getElementById('login-form-existing').classList.toggle('hidden', !isExisting);
+                document.getElementById('login-form-register').classList.toggle('hidden', isExisting);
+                document.getElementById('login-tab-existing').className = isExisting
+                    ? 'py-2 rounded-lg text-xs font-bold transition bg-zinc-50 text-zinc-950'
+                    : 'py-2 rounded-lg text-xs font-bold transition text-zinc-400 hover:text-zinc-100';
+                document.getElementById('login-tab-register').className = !isExisting
+                    ? 'py-2 rounded-lg text-xs font-bold transition bg-zinc-50 text-zinc-950 disabled:opacity-40 disabled:cursor-not-allowed'
+                    : 'py-2 rounded-lg text-xs font-bold transition text-zinc-400 hover:text-zinc-100 disabled:opacity-40 disabled:cursor-not-allowed';
+            }
+
+            async function handlePlayerLogin(e) {
+                e.preventDefault();
+                const playerId = document.getElementById('login-select-player').value;
+                const pin = document.getElementById('login-pin-input').value.trim();
+                const player = appState.players.find(p => p.id === playerId);
+                if (!player) return;
+
+                const hashed = await hashPassword(pin);
+                if (!player.pin) {
+                    player.pin = hashed;
+                    await persistState();
+                } else if (player.pin !== hashed && player.pin !== pin) {
+                    showToast('暗號錯誤，請重新輸入', 'error');
+                    return;
+                }
+
+                saveLoggedInPlayerSession(playerId);
+                if (!isAdmin) {
+                    liveMatch.games = [];
+                    liveMatch.deciderBreaker = null;
+                }
+                liveMatch.playerAId = playerId;
+                if (liveMatch.playerBId === playerId) liveMatch.playerBId = '';
+                closeModal('login-modal');
+                refreshUI();
+                showToast(`歡迎回到神棍客棧，「${player.name}」！`, 'success');
+            }
+
+            async function handlePlayerRegister(e) {
+                e.preventDefault();
+                if (!isAdmin && appState.settings.allowSelfRegister === false) {
+                    showToast('目前掌櫃已關閉自助註冊，請洽管理員新增', 'error');
+                    return;
+                }
+                const name = document.getElementById('reg-name-input').value.trim();
+                const pin = document.getElementById('reg-pin-input').value.trim();
+                if (!name || pin.length < 4) {
+                    showToast('請輸入有效名號與至少 4 碼暗號', 'error');
+                    return;
+                }
+                if (appState.players.some(p => p.name === name)) {
+                    showToast('此名號已被使用，請換一個', 'error');
+                    return;
+                }
+                const newId = 'p_' + Date.now().toString(36);
+                const hashed = await hashPassword(pin);
+                appState.players.push({ id: newId, name, pin: hashed });
+                saveLoggedInPlayerSession(newId);
+                liveMatch.playerAId = newId;
+                liveMatch.playerBId = '';
+                liveMatch.games = [];
+                liveMatch.deciderBreaker = null;
+                await persistState();
+                closeModal('login-modal');
+                refreshUI();
+                showToast(`歡迎新俠客「${name}」加入神棍客棧！`, 'success');
+            }
+
+            function logoutPlayer() {
+                saveLoggedInPlayerSession(null);
+                resetLiveMatch();
+                refreshUI();
+                showToast('已登出俠客身份', 'success');
+            }
+
+            /**
+             * 分頁切換與整體重新渲染
+             */
+            function switchTab(tabName) {
+                if (tabName === 'settings' && !isAdmin) {
+                    showToast('「客棧掌櫃」僅限管理員進入', 'error');
+                    openAdminModal();
+                    return;
+                }
+                document.querySelectorAll('.tab-section').forEach(sec => {
+                    sec.classList.toggle('hidden', sec.id !== `tab-${tabName}`);
+                });
+                document.querySelectorAll('.nav-btn').forEach(btn => {
+                    const active = btn.dataset.tab === tabName;
+                    const hideSettings = btn.dataset.tab === 'settings' && !isAdmin;
+                    if (hideSettings) {
+                        btn.className = 'hidden nav-btn px-3.5 py-2 rounded-lg text-sm font-bold transition flex items-center gap-1.5 bg-[#121212] text-zinc-400 hover:text-zinc-100 border border-zinc-800';
+                    } else {
+                        btn.className = active
+                            ? 'nav-btn px-3.5 py-2 rounded-lg text-sm font-bold transition flex items-center gap-1.5 bg-zinc-50 text-zinc-950'
+                            : 'nav-btn px-3.5 py-2 rounded-lg text-sm font-bold transition flex items-center gap-1.5 bg-[#121212] text-zinc-400 hover:text-zinc-100 border border-zinc-800';
+                    }
+                });
+            }
+
+            function refreshUI() {
+                syncAdminStatus();
+                if (loggedInPlayerId && !appState.players.some(p => p.id === loggedInPlayerId)) {
+                    saveLoggedInPlayerSession(null);
+                }
+                recalculateAll();
+
+                const modeBadge = document.getElementById('header-mode-badge');
+                if (modeBadge) {
+                    modeBadge.textContent = appState.settings.mode === 'elo'
+                        ? `Elo 動態積分制${appState.settings.eloMarginBonus ? '（淨勝加成）' : ''}`
+                        : '固定積分制';
+                }
+
+                renderAdminUI();
+                renderIdentityBar();
+                renderSeasonBanner();
+                renderLeaderboard();
+                renderPlayerSelects();
+                renderLiveBoard();
+                renderHistory();
+                renderRulesTiers();
+                renderHallOfFame();
+                renderPlayersManage();
+                renderSettingsForm();
+            }
+
+            /**
+             * 三個月賽季橫幅與倒數計時器
+             */
+            function renderSeasonBanner() {
+                const sn = appState.season;
+                document.getElementById('banner-season-name').textContent = sn.name;
+                document.getElementById('banner-season-dates').textContent = `賽季期間：${sn.startDate} ～ ${sn.endDate}（每 3 個月結算一次）`;
+                updateSeasonCountdown();
+            }
+
+            function updateSeasonCountdown() {
+                const sn = appState.season;
+                const startMs = new Date(`${sn.startDate}T00:00:00`).getTime();
+                const endMs = new Date(`${sn.endDate}T23:59:59`).getTime();
+                const nowMs = Date.now();
+                const cdEl = document.getElementById('banner-countdown');
+                const barEl = document.getElementById('banner-season-progress');
+                const lblEl = document.getElementById('banner-progress-label');
+                if (!cdEl || !barEl || !lblEl) return;
+
+                const total = Math.max(1, endMs - startMs);
+                const elapsed = Math.min(total, Math.max(0, nowMs - startMs));
+                const pct = Math.round((elapsed / total) * 100);
+                barEl.style.width = `${Math.max(2, pct)}%`;
+                lblEl.textContent = `本季進度：${pct}%`;
+
+                const remain = endMs - nowMs;
+                if (remain <= 0) {
+                    cdEl.textContent = '已屆結算日（請掌櫃封存）';
+                    return;
+                }
+                const days = Math.floor(remain / 86400000);
+                const hours = Math.floor((remain % 86400000) / 3600000);
+                const mins = Math.floor((remain % 3600000) / 60000);
+                const secs = Math.floor((remain % 60000) / 1000);
+                cdEl.textContent = `${days} 天 ${String(hours).padStart(2, '0')} 時 ${String(mins).padStart(2, '0')} 分 ${String(secs).padStart(2, '0')} 秒`;
+            }
+
+            /**
+             * 分頁一：江湖英雄榜
+             */
+            function sortLeaderboard(field) {
+                if (sortField === field) {
+                    sortDir = sortDir === 'desc' ? 'asc' : 'desc';
+                } else {
+                    sortField = field;
+                    sortDir = 'desc';
+                }
+                renderLeaderboard();
+            }
+
+            function renderLeaderboard() {
+                document.getElementById('stat-total-players').textContent = computedStats.length;
+                document.getElementById('stat-total-matches').textContent = computedMatches.length;
+                document.getElementById('stat-total-deciders').textContent = computedMatches.filter(m => m.isDecider).length;
+                const avg = computedStats.length > 0
+                    ? Math.round(computedStats.reduce((sum, p) => sum + p.rating, 0) / computedStats.length)
+                    : (Number(appState.settings.initialRating) || 1000);
+                document.getElementById('stat-avg-rating').textContent = avg;
+
+                // 榜首三甲榮譽卡片
+                const podiumEl = document.getElementById('podium-container');
+                if (computedStats.length === 0) {
+                    podiumEl.innerHTML = '';
+                } else {
+                    const top3 = computedStats.slice(0, 3);
+                    const orderMap = { 0: 'md:order-2', 1: 'md:order-1', 2: 'md:order-3' };
+                    podiumEl.innerHTML = top3.map((p, idx) => {
+                        const prize = PRIZES[idx];
+                        const isFirst = idx === 0;
+                        return `
+                            <div onclick="openPlayerModal('${escapeHtml(p.id)}')" class="${orderMap[idx]} ${isFirst ? 'ink-card-champion' : 'ink-card'} rounded-2xl p-5 cursor-pointer hover:border-zinc-300 transition flex flex-col justify-between gap-3">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="flex items-center gap-2.5 min-w-0">
+                                        <span class="w-9 h-9 rounded-full shrink-0 flex items-center justify-center font-mono font-black text-sm ${isFirst ? 'bg-zinc-50 text-zinc-950' : idx === 1 ? 'bg-zinc-300 text-zinc-950' : 'bg-zinc-700 text-zinc-100'}">
+                                            ${idx + 1}
+                                        </span>
+                                        <div class="min-w-0">
+                                            <div class="text-[10px] text-zinc-400 tracking-wider">${prize.title}</div>
+                                            <div class="font-serif font-bold text-lg sm:text-xl text-zinc-50 truncate">${escapeHtml(p.name)}</div>
+                                        </div>
+                                    </div>
+                                    ${renderTierSeal(p.rating)}
+                                </div>
+                                <div class="flex items-end justify-between border-t border-zinc-800/90 pt-3">
+                                    <div>
+                                        <div class="text-[10px] text-zinc-500">修為積分</div>
+                                        <div class="font-mono font-black text-2xl text-zinc-50 tabular-nums">${p.rating}</div>
+                                    </div>
+                                    <div class="text-right tabular-nums">
+                                        <div class="text-[10px] text-zinc-500">獎金 ${prize.gross}</div>
+                                        <div class="text-xs font-bold text-zinc-200">實領 ${prize.net}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+
+                ['rating', 'wins', 'winRate'].forEach(f => {
+                    const ind = document.getElementById(`sort-ind-${f}`);
+                    if (!ind) return;
+                    if (sortField === f) {
+                        ind.textContent = sortDir === 'desc' ? '▼' : '▲';
+                        ind.className = 'ml-1 text-zinc-100';
+                    } else {
+                        ind.textContent = '';
+                    }
+                });
+
+                const kw = (document.getElementById('leaderboard-search')?.value || '').trim().toLowerCase();
+                let list = computedStats.filter(p => !kw || p.name.toLowerCase().includes(kw));
+                list.sort((a, b) => {
+                    const va = a[sortField];
+                    const vb = b[sortField];
+                    return sortDir === 'desc' ? vb - va : va - vb;
+                });
+
+                const tbody = document.getElementById('leaderboard-body');
+                if (list.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-zinc-500 text-sm">尚無符合條件的俠客資料</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = list.map(p => {
+                    const rankBadge = p.rank <= 3
+                        ? `<span class="inline-flex w-7 h-7 rounded-full items-center justify-center font-mono font-black text-xs ${p.rank === 1 ? 'bg-zinc-50 text-zinc-950' : p.rank === 2 ? 'bg-zinc-300 text-zinc-950' : 'bg-zinc-700 text-zinc-100'}">${p.rank}</span>`
+                        : `<span class="font-mono text-zinc-400 font-bold text-sm tabular-nums">${p.rank}</span>`;
+
+                    const recentDots = p.recent.length === 0
+                        ? '<span class="text-zinc-600 text-xs">—</span>'
+                        : p.recent.map(r => r === 'W'
+                            ? '<span title="勝" class="inline-block w-2.5 h-2.5 rounded-full bg-zinc-50"></span>'
+                            : '<span title="敗" class="inline-block w-2.5 h-2.5 rounded-full border border-zinc-500 bg-transparent"></span>'
+                        ).join(' ');
+
+                    return `
+                        <tr onclick="openPlayerModal('${escapeHtml(p.id)}')" class="hover:bg-zinc-900/70 transition cursor-pointer">
+                            <td class="py-3.5 px-4 text-center">${rankBadge}</td>
+                            <td class="py-3.5 px-4">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="font-serif font-bold text-zinc-50 text-base">${escapeHtml(p.name)}</span>
+                                    ${renderTierSeal(p.rating)}
+                                </div>
+                            </td>
+                            <td class="py-3.5 px-4 text-right font-mono font-black text-base text-zinc-50 tabular-nums">${p.rating}</td>
+                            <td class="py-3.5 px-4 text-center tabular-nums text-zinc-200 font-bold">${p.wins} - ${p.losses}</td>
+                            <td class="py-3.5 px-4 text-center tabular-nums text-zinc-300">${p.winRate}%</td>
+                            <td class="py-3.5 px-4 text-center tabular-nums text-xs text-zinc-400">${p.sweeps} / ${p.deciderWins}-${p.deciderLosses}</td>
+                            <td class="py-3.5 px-4 text-center"><div class="inline-flex items-center gap-1.5">${recentDots}</div></td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            function openPlayerModal(id) {
+                const p = statsById[id];
+                if (!p) return;
+
+                document.getElementById('player-modal-header').innerHTML = `
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="font-mono text-xs text-zinc-400">#${p.rank}</span>
+                        <h3 class="font-serif font-bold text-2xl text-zinc-50">${escapeHtml(p.name)}</h3>
+                        ${renderTierSeal(p.rating)}
+                    </div>
+                    <p class="text-xs text-zinc-400 tabular-nums">最高修為：${p.peakRating} 分 · 淨勝局：${p.gamesWon - p.gamesLost >= 0 ? '+' : ''}${p.gamesWon - p.gamesLost}</p>
+                `;
+
+                const myMatches = computedMatches.filter(m => m.playerAId === id || m.playerBId === id).reverse().slice(0, 8);
+                const matchesHtml = myMatches.length === 0
+                    ? '<div class="text-xs text-zinc-500 text-center py-4">尚無出戰紀錄</div>'
+                    : myMatches.map(m => {
+                        const isA = m.playerAId === id;
+                        const opp = isA ? m.playerBName : m.playerAName;
+                        const myS = isA ? m.scoreA : m.scoreB;
+                        const opS = isA ? m.scoreB : m.scoreA;
+                        const won = isA ? m.aWon : !m.aWon;
+                        const delta = isA ? m.deltaA : m.deltaB;
+                        return `
+                            <div class="bg-[#09090b] border border-zinc-800 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <span class="w-5 h-5 rounded-full flex items-center justify-center font-black text-[10px] shrink-0 ${won ? 'bg-zinc-50 text-zinc-950' : 'border border-zinc-600 text-zinc-400'}">${won ? '勝' : '敗'}</span>
+                                    <span class="text-zinc-200 truncate">vs ${escapeHtml(opp)}</span>
+                                    <span class="font-mono font-bold text-zinc-100 tabular-nums">${myS}:${opS}</span>
+                                </div>
+                                <span class="font-mono font-bold tabular-nums ${delta >= 0 ? 'text-zinc-50' : 'text-zinc-500'}">${delta >= 0 ? '+' : ''}${delta}</span>
+                            </div>
+                        `;
+                    }).join('');
+
+                document.getElementById('player-modal-body').innerHTML = `
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <div class="bg-[#09090b] border border-zinc-800 rounded-xl p-3 text-center">
+                            <div class="text-[10px] text-zinc-500">當前修為</div>
+                            <div class="font-mono font-black text-lg text-zinc-50 tabular-nums">${p.rating}</div>
+                        </div>
+                        <div class="bg-[#09090b] border border-zinc-800 rounded-xl p-3 text-center">
+                            <div class="text-[10px] text-zinc-500">勝率</div>
+                            <div class="font-mono font-black text-lg text-zinc-50 tabular-nums">${p.winRate}%</div>
+                        </div>
+                        <div class="bg-[#09090b] border border-zinc-800 rounded-xl p-3 text-center">
+                            <div class="text-[10px] text-zinc-500">3:0 完勝</div>
+                            <div class="font-mono font-black text-lg text-zinc-50 tabular-nums">${p.sweeps}</div>
+                        </div>
+                        <div class="bg-[#09090b] border border-zinc-800 rounded-xl p-3 text-center">
+                            <div class="text-[10px] text-zinc-500">決勝局戰績</div>
+                            <div class="font-mono font-black text-lg text-zinc-50 tabular-nums">${p.deciderWins}-${p.deciderLosses}</div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2.5 text-center text-xs">
+                        <div class="bg-[#09090b] border border-zinc-800 rounded-xl p-2.5">
+                            <div class="text-[10px] text-zinc-500">清檯局數</div>
+                            <div class="font-bold text-zinc-100 tabular-nums mt-0.5">${p.clearWins} 局</div>
+                        </div>
+                        <div class="bg-[#09090b] border border-zinc-800 rounded-xl p-2.5">
+                            <div class="text-[10px] text-zinc-500">對方判負得分</div>
+                            <div class="font-bold text-zinc-100 tabular-nums mt-0.5">${p.foulWins} 局</div>
+                        </div>
+                        <div class="bg-[#09090b] border border-zinc-800 rounded-xl p-2.5">
+                            <div class="text-[10px] text-zinc-500">己方判負次數</div>
+                            <div class="font-bold text-zinc-400 tabular-nums mt-0.5">${p.selfFouls} 局</div>
+                        </div>
+                    </div>
+                    <div class="space-y-2">
+                        <div class="text-xs font-bold text-zinc-300">近期對戰紀錄</div>
+                        <div class="space-y-1.5">${matchesHtml}</div>
+                    </div>
+                `;
+                openModal('player-modal');
+            }
+
+            /**
+             * 分頁二：擂台開戰（BO5 即時記分＋快速補登）
+             */
+            function switchArenaMode(mode) {
+                const isLive = mode === 'live';
+                document.getElementById('arena-panel-live').classList.toggle('hidden', !isLive);
+                document.getElementById('arena-panel-quick').classList.toggle('hidden', isLive);
+                document.getElementById('arena-mode-live').className = isLive
+                    ? 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition bg-zinc-50 text-zinc-950'
+                    : 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition text-zinc-400 hover:text-zinc-100';
+                document.getElementById('arena-mode-quick').className = !isLive
+                    ? 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition bg-zinc-50 text-zinc-950'
+                    : 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition text-zinc-400 hover:text-zinc-100';
+            }
+
+            function renderPlayerSelects() {
+                const isLockedPlayer = !isAdmin && Boolean(loggedInPlayerId);
+                const isGuest = !isAdmin && !loggedInPlayerId;
+
+                if (isLockedPlayer) {
+                    liveMatch.playerAId = loggedInPlayerId;
+                    if (liveMatch.playerBId === loggedInPlayerId) liveMatch.playerBId = '';
+                } else if (isGuest) {
+                    liveMatch.playerAId = '';
+                    liveMatch.playerBId = '';
+                    liveMatch.games = [];
+                    liveMatch.deciderBreaker = null;
+                }
+
+                const optionsAll = computedStats.map(p =>
+                    `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (#${p.rank} · ${p.rating}分)</option>`
+                ).join('');
+                const optionsOpponents = computedStats
+                    .filter(p => !isLockedPlayer || p.id !== loggedInPlayerId)
+                    .map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (#${p.rank} · ${p.rating}分)</option>`)
+                    .join('');
+
+                const fillSelect = (id, placeholder, keepValue, htmlOpts = optionsAll) => {
+                    const sel = document.getElementById(id);
+                    if (!sel) return;
+                    const prev = keepValue !== undefined ? keepValue : sel.value;
+                    sel.innerHTML = `<option value="">${placeholder}</option>` + htmlOpts;
+                    if (prev && appState.players.some(p => p.id === prev)) sel.value = prev;
+                };
+
+                fillSelect('live-player-a', '請選擇甲方俠客', liveMatch.playerAId, optionsAll);
+                fillSelect('live-player-b', '請選擇乙方俠客', liveMatch.playerBId, optionsOpponents);
+                fillSelect('quick-player-a', '請選擇甲方俠客', isLockedPlayer ? loggedInPlayerId : (loggedInPlayerId || undefined), optionsAll);
+                fillSelect('quick-player-b', '請選擇乙方俠客', undefined, optionsOpponents);
+                fillSelect('history-filter-player', '全部俠客', undefined, optionsAll);
+
+                const notice = document.getElementById('arena-auth-notice');
+                const liveA = document.getElementById('live-player-a');
+                const liveB = document.getElementById('live-player-b');
+                const quickA = document.getElementById('quick-player-a');
+                const quickB = document.getElementById('quick-player-b');
+                const btnQuick = document.getElementById('btn-submit-quick');
+                const quickMeBadge = document.getElementById('quick-me-badge');
+
+                if (notice) notice.classList.toggle('hidden', !isGuest);
+                if (liveA) liveA.disabled = isLockedPlayer || isGuest || liveMatch.games.length > 0;
+                if (liveB) liveB.disabled = isGuest || liveMatch.games.length > 0;
+                if (quickA) quickA.disabled = isLockedPlayer || isGuest;
+                if (quickB) quickB.disabled = isGuest;
+                if (btnQuick) btnQuick.disabled = isGuest;
+                if (quickMeBadge) {
+                    quickMeBadge.classList.toggle('hidden', !isLockedPlayer && !(isAdmin && loggedInPlayerId));
+                    quickMeBadge.textContent = isLockedPlayer ? '本人鎖定' : '本人已登入';
+                }
+
+                // 一鍵對手按鈕
+                const chipsEl = document.getElementById('quick-opponent-chips');
+                const excludeId = liveMatch.playerAId || loggedInPlayerId;
+                const opps = computedStats.filter(p => p.id !== excludeId);
+                if (isGuest) {
+                    chipsEl.innerHTML = '<span class="text-xs text-zinc-500">請先登入俠客通行證後點選對手</span>';
+                } else if (opps.length === 0) {
+                    chipsEl.innerHTML = '<span class="text-xs text-zinc-500">尚無其他可挑選對手</span>';
+                } else {
+                    chipsEl.innerHTML = opps.map(p => {
+                        const selected = liveMatch.playerBId === p.id;
+                        return `
+                            <button type="button" onclick="selectQuickOpponent('${escapeHtml(p.id)}')"
+                                class="px-3 py-1.5 rounded-lg text-xs font-bold transition tabular-nums border ${selected
+                                    ? 'bg-zinc-100 text-zinc-950 border-zinc-100'
+                                    : 'bg-[#161618] hover:bg-zinc-800 text-zinc-200 border-zinc-700'}">
+                                ${escapeHtml(p.name)} <span class="opacity-70 ml-1">${p.rating}</span>
+                            </button>
+                        `;
+                    }).join('');
+                }
+            }
+
+            function selectQuickOpponent(oppId) {
+                if (!isAdmin && !loggedInPlayerId) {
+                    showToast('請先登入俠客通行證後再挑選對手', 'error');
+                    openLoginModal();
+                    return;
+                }
+                if (liveMatch.games.length > 0) {
+                    showToast('對戰進行中，如需更換對手請先重置擂台', 'error');
+                    return;
+                }
+                if (!isAdmin && loggedInPlayerId) liveMatch.playerAId = loggedInPlayerId;
+                if (liveMatch.playerAId === oppId) {
+                    showToast('不可選擇自己為對手', 'error');
+                    return;
+                }
+                liveMatch.playerBId = oppId;
+                renderPlayerSelects();
+                renderLiveBoard();
+                showToast(`已選定對手「${statsById[oppId]?.name || ''}」`, 'success');
+            }
+
+            function onLivePlayerChange(side) {
+                if (!isAdmin && !loggedInPlayerId) {
+                    showToast('請先登入俠客通行證', 'error');
+                    openLoginModal();
+                    return;
+                }
+                if (!isAdmin && side === 'A') {
+                    liveMatch.playerAId = loggedInPlayerId;
+                    document.getElementById('live-player-a').value = loggedInPlayerId;
+                    showToast('一般選手僅可登錄自己的對戰，甲方已鎖定本人', 'error');
+                    return;
+                }
+                const val = document.getElementById(side === 'A' ? 'live-player-a' : 'live-player-b').value;
+                if (side === 'A') liveMatch.playerAId = val;
+                else liveMatch.playerBId = val;
+                if (liveMatch.playerAId && liveMatch.playerAId === liveMatch.playerBId) {
+                    showToast('甲乙雙方不可為同一位俠客', 'error');
+                    if (side === 'B') liveMatch.playerBId = '';
+                    else liveMatch.playerAId = '';
+                }
+                renderPlayerSelects();
+                renderLiveBoard();
+            }
+
+            function getBreakerForGame(gameIndex) {
+                if (gameIndex === 4) return liveMatch.deciderBreaker;
+                const alt = liveMatch.firstBreaker === 'A' ? 'B' : 'A';
+                return gameIndex % 2 === 0 ? liveMatch.firstBreaker : alt;
+            }
+
+            function setFirstBreaker(side) {
+                if (liveMatch.games.length > 0) {
+                    showToast('比賽進行中無法變更第 1 局先發球方', 'error');
+                    return;
+                }
+                liveMatch.firstBreaker = side;
+                renderLiveBoard();
+            }
+
+            function rollFirstBreaker() {
+                if (liveMatch.games.length > 0) {
+                    showToast('比賽進行中無法重新擲幣', 'error');
+                    return;
+                }
+                const side = Math.random() < 0.5 ? 'A' : 'B';
+                liveMatch.firstBreaker = side;
+                renderLiveBoard();
+                const name = side === 'A' ? (statsById[liveMatch.playerAId]?.name || '甲方') : (statsById[liveMatch.playerBId]?.name || '乙方');
+                showToast(`擲幣結果：由「${name}」先開第 1 局！`, 'success');
+            }
+
+            function rollDeciderBreaker() {
+                if (liveMatch.isRollingDecider) return;
+                const scoreA = liveMatch.games.filter(g => g.winner === 'A').length;
+                const scoreB = liveMatch.games.filter(g => g.winner === 'B').length;
+                if (scoreA !== 2 || scoreB !== 2) return;
+
+                liveMatch.isRollingDecider = true;
+                const icon = document.getElementById('decider-taiji-icon');
+                const txt = document.getElementById('decider-status-text');
+                const btn = document.getElementById('btn-roll-decider');
+                if (icon) icon.classList.add('taiji-spinning');
+                if (btn) btn.disabled = true;
+                if (txt) txt.textContent = '八卦卜算旋轉中，天意將定...';
+
+                setTimeout(() => {
+                    const result = Math.random() < 0.5 ? 'A' : 'B';
+                    liveMatch.deciderBreaker = result;
+                    liveMatch.isRollingDecider = false;
+                    if (icon) icon.classList.remove('taiji-spinning');
+                    if (btn) btn.disabled = false;
+                    renderLiveBoard();
+                    const pName = result === 'A' ? (statsById[liveMatch.playerAId]?.name || '甲方') : (statsById[liveMatch.playerBId]?.name || '乙方');
+                    showToast(`八卦定音！決勝第 5 局由「${pName}」發球！`, 'success');
+                }, 950);
+            }
+
+            function addLiveGameWin(winnerSide) {
+                if (!isAdmin && !loggedInPlayerId) {
+                    showToast('請先登入俠客通行證後再記分', 'error');
+                    openLoginModal();
+                    return;
+                }
+                if (!liveMatch.playerAId || !liveMatch.playerBId) {
+                    showToast('請先選擇甲乙雙方俠客', 'error');
+                    return;
+                }
+                const scoreA = liveMatch.games.filter(g => g.winner === 'A').length;
+                const scoreB = liveMatch.games.filter(g => g.winner === 'B').length;
+                if (scoreA >= 3 || scoreB >= 3) {
+                    showToast('本場 BO5 已分勝負，請送出戰報', 'info');
+                    return;
+                }
+                const gIdx = liveMatch.games.length;
+                if (gIdx === 4 && !liveMatch.deciderBreaker) {
+                    showToast('戰成 2:2！請先點擊「八卦卜算決勝局發球方」', 'error');
+                    return;
+                }
+                const method = document.getElementById('live-win-method').value || 'clear';
+                const breaker = getBreakerForGame(gIdx) || 'A';
+                liveMatch.games.push({ winner: winnerSide, breaker, method });
+                document.getElementById('live-win-method').value = 'clear';
+                renderPlayerSelects();
+                renderLiveBoard();
+            }
+
+            function undoLiveGame() {
+                if (liveMatch.games.length === 0) return;
+                liveMatch.games.pop();
+                if (liveMatch.games.length < 4) {
+                    liveMatch.deciderBreaker = null;
+                }
+                renderPlayerSelects();
+                renderLiveBoard();
+            }
+
+            function resetLiveMatch() {
+                liveMatch = {
+                    playerAId: loggedInPlayerId || (isAdmin ? liveMatch.playerAId : ''),
+                    playerBId: '',
+                    firstBreaker: 'A',
+                    deciderBreaker: null,
+                    isRollingDecider: false,
+                    games: []
+                };
+                const noteEl = document.getElementById('live-match-note');
+                if (noteEl) noteEl.value = '';
+                renderPlayerSelects();
+                renderLiveBoard();
+            }
+
+            function renderLiveBoard() {
+                const pA = statsById[liveMatch.playerAId];
+                const pB = statsById[liveMatch.playerBId];
+                const scoreA = liveMatch.games.filter(g => g.winner === 'A').length;
+                const scoreB = liveMatch.games.filter(g => g.winner === 'B').length;
+                const finished = scoreA >= 3 || scoreB >= 3;
+                const ready = Boolean(pA && pB && pA.id !== pB.id);
+                const needDeciderRoll = ready && !finished && scoreA === 2 && scoreB === 2 && !liveMatch.deciderBreaker;
+
+                const liveMeBadge = document.getElementById('live-me-badge');
+                if (liveMeBadge) {
+                    if (!isAdmin && loggedInPlayerId) {
+                        liveMeBadge.textContent = '本人鎖定';
+                        liveMeBadge.classList.remove('hidden');
+                    } else if (isAdmin && loggedInPlayerId && liveMatch.playerAId === loggedInPlayerId) {
+                        liveMeBadge.textContent = '本人已登入';
+                        liveMeBadge.classList.remove('hidden');
+                    } else if (isAdmin) {
+                        liveMeBadge.textContent = '掌櫃可代登';
+                        liveMeBadge.classList.remove('hidden');
+                    } else {
+                        liveMeBadge.classList.add('hidden');
+                    }
+                }
+
+                document.getElementById('live-name-a').textContent = pA ? pA.name : '甲方';
+                document.getElementById('live-meta-a').textContent = pA ? `#${pA.rank} · ${pA.rating} 分` : '未選擇';
+                document.getElementById('live-name-b').textContent = pB ? pB.name : '乙方';
+                document.getElementById('live-meta-b').textContent = pB ? `#${pB.rank} · ${pB.rating} 分` : '未選擇';
+                document.getElementById('live-score-a').textContent = scoreA;
+                document.getElementById('live-score-b').textContent = scoreB;
+
+                document.getElementById('btn-win-a-label').textContent = `${pA ? pA.name : '甲方'} 勝出本局`;
+                document.getElementById('btn-win-b-label').textContent = `${pB ? pB.name : '乙方'} 勝出本局`;
+
+                document.getElementById('btn-first-a').className = liveMatch.firstBreaker === 'A'
+                    ? 'px-3 py-1.5 rounded-lg text-xs font-bold border transition bg-zinc-100 text-zinc-950 border-zinc-100'
+                    : 'px-3 py-1.5 rounded-lg text-xs font-bold border transition bg-[#161618] text-zinc-300 border-zinc-700 hover:border-zinc-400';
+                document.getElementById('btn-first-b').className = liveMatch.firstBreaker === 'B'
+                    ? 'px-3 py-1.5 rounded-lg text-xs font-bold border transition bg-zinc-100 text-zinc-950 border-zinc-100'
+                    : 'px-3 py-1.5 rounded-lg text-xs font-bold border transition bg-[#161618] text-zinc-300 border-zinc-700 hover:border-zinc-400';
+
+                const breakLbl = document.getElementById('live-current-break-label');
+                if (!ready) {
+                    breakLbl.textContent = '請先選定甲乙雙方';
+                } else if (finished) {
+                    const winnerName = scoreA > scoreB ? pA.name : pB.name;
+                    breakLbl.textContent = `比賽結束・勝者：${winnerName}`;
+                } else if (needDeciderRoll) {
+                    breakLbl.textContent = '2:2 平手・待八卦卜算決勝發球';
+                } else {
+                    const gNum = liveMatch.games.length + 1;
+                    const br = getBreakerForGame(liveMatch.games.length);
+                    const brName = br === 'A' ? pA.name : pB.name;
+                    breakLbl.textContent = `第 ${gNum} 局發球：${brName}${gNum === 5 ? '（八卦判定）' : ''}`;
+                }
+
+                const track = document.getElementById('live-games-track');
+                track.innerHTML = [0, 1, 2, 3, 4].map(i => {
+                    const g = liveMatch.games[i];
+                    const isDeciderSlot = i === 4;
+                    const isCurrent = ready && !finished && i === liveMatch.games.length;
+                    const breaker = getBreakerForGame(i);
+                    const brText = breaker
+                        ? `${breaker === 'A' ? (pA ? pA.name : '甲') : (pB ? pB.name : '乙')}發`
+                        : (isDeciderSlot ? '待卜算' : '—');
+
+                    if (g) {
+                        const wName = g.winner === 'A' ? (pA ? pA.name : '甲') : (pB ? pB.name : '乙');
+                        return `
+                            <div class="rounded-xl p-2.5 bg-zinc-900 border border-zinc-500 text-center space-y-1">
+                                <div class="text-[10px] text-zinc-400">第 ${i + 1} 局 · ${escapeHtml(brText)}</div>
+                                <div class="font-bold text-xs text-zinc-50 truncate">${escapeHtml(wName)} 勝</div>
+                                <div class="text-[10px] text-zinc-400">${escapeHtml(WIN_METHOD_LABELS[g.method] || '正常清檯')}</div>
+                            </div>
+                        `;
+                    }
+                    return `
+                        <div class="rounded-xl p-2.5 text-center space-y-1 border ${isCurrent && isDeciderSlot && needDeciderRoll ? 'bg-[#18181b] border-zinc-100' : isCurrent ? 'bg-[#161618] border-zinc-400' : 'bg-[#09090b] border-zinc-800/90 opacity-75'}">
+                            <div class="text-[10px] text-zinc-500">${isDeciderSlot ? '決勝第 5 局' : `第 ${i + 1} 局`}</div>
+                            <div class="text-xs font-bold text-zinc-300 truncate">${escapeHtml(brText)}</div>
+                            <div class="text-[10px] text-zinc-500">${isCurrent ? '進行中' : '未開始'}</div>
+                        </div>
+                    `;
+                }).join('');
+
+                const deciderPanel = document.getElementById('live-decider-panel');
+                deciderPanel.classList.toggle('hidden', !needDeciderRoll);
+
+                document.getElementById('btn-win-a').disabled = !ready || finished || needDeciderRoll;
+                document.getElementById('btn-win-b').disabled = !ready || finished || needDeciderRoll;
+                document.getElementById('btn-undo-game').disabled = liveMatch.games.length === 0;
+                document.getElementById('btn-submit-live').disabled = !ready || !finished;
+            }
+
+            async function submitLiveMatch() {
+                if (!isAdmin && !loggedInPlayerId) {
+                    showToast('請先登入俠客通行證後再送出戰報', 'error');
+                    openLoginModal();
+                    return;
+                }
+                if (!isAdmin) liveMatch.playerAId = loggedInPlayerId;
+
+                const scoreA = liveMatch.games.filter(g => g.winner === 'A').length;
+                const scoreB = liveMatch.games.filter(g => g.winner === 'B').length;
+                if (!liveMatch.playerAId || !liveMatch.playerBId || liveMatch.playerAId === liveMatch.playerBId || (scoreA !== 3 && scoreB !== 3)) return;
+
+                const recorder = loggedInPlayerId && statsById[loggedInPlayerId]
+                    ? `${statsById[loggedInPlayerId].name}${isAdmin ? '（掌櫃）' : ''}`
+                    : '客棧掌櫃';
+
+                appState.matches.push({
+                    id: 'm_' + Date.now().toString(36),
+                    timestamp: Date.now(),
+                    playerAId: liveMatch.playerAId,
+                    playerBId: liveMatch.playerBId,
+                    scoreA,
+                    scoreB,
+                    firstBreaker: liveMatch.firstBreaker,
+                    deciderBreaker: liveMatch.deciderBreaker || null,
+                    games: [...liveMatch.games],
+                    note: document.getElementById('live-match-note').value.trim(),
+                    recordedBy: recorder
+                });
+
+                await persistState();
+                resetLiveMatch();
+                refreshUI();
+                switchTab('history');
+                showToast('戰報已登錄，英雄榜積分已更新！', 'success');
+            }
+
+            function onQuickScoreChange() {
+                const val = document.getElementById('quick-score').value;
+                const isDec = val === '3:2' || val === '2:3';
+                document.getElementById('quick-decider-row').classList.toggle('hidden', !isDec);
+            }
+
+            function rollQuickDecider() {
+                const side = Math.random() < 0.5 ? 'A' : 'B';
+                document.getElementById('quick-decider-breaker').value = side;
+                showToast(`八卦抽籤結果：${side === 'A' ? '甲方' : '乙方'}發球`, 'success');
+            }
+
+            async function submitQuickMatch() {
+                if (!isAdmin && !loggedInPlayerId) {
+                    showToast('請先登入俠客通行證後再補登戰報', 'error');
+                    openLoginModal();
+                    return;
+                }
+                const playerAId = isAdmin ? document.getElementById('quick-player-a').value : loggedInPlayerId;
+                const playerBId = document.getElementById('quick-player-b').value;
+                if (!playerAId || !playerBId) {
+                    showToast('請選擇甲乙雙方俠客', 'error');
+                    return;
+                }
+                if (playerAId === playerBId) {
+                    showToast('甲乙雙方不可為同一位俠客', 'error');
+                    return;
+                }
+                const [scoreA, scoreB] = document.getElementById('quick-score').value.split(':').map(Number);
+                const method = document.getElementById('quick-win-method').value || 'clear';
+                const isDec = (scoreA === 3 && scoreB === 2) || (scoreB === 3 && scoreA === 2);
+                const deciderBreaker = isDec ? document.getElementById('quick-decider-breaker').value : null;
+
+                const games = [];
+                for (let i = 0; i < scoreA; i++) games.push({ winner: 'A', breaker: i % 2 === 0 ? 'A' : 'B', method: i === scoreA - 1 ? method : 'clear' });
+                for (let i = 0; i < scoreB; i++) games.push({ winner: 'B', breaker: i % 2 === 0 ? 'B' : 'A', method: scoreB > scoreA && i === scoreB - 1 ? method : 'clear' });
+
+                const recorder = loggedInPlayerId && statsById[loggedInPlayerId]
+                    ? `${statsById[loggedInPlayerId].name}${isAdmin ? '（掌櫃）' : ''}`
+                    : '客棧掌櫃';
+
+                appState.matches.push({
+                    id: 'm_' + Date.now().toString(36),
+                    timestamp: Date.now(),
+                    playerAId,
+                    playerBId,
+                    scoreA,
+                    scoreB,
+                    firstBreaker: 'A',
+                    deciderBreaker,
+                    games,
+                    note: document.getElementById('quick-note').value.trim(),
+                    recordedBy: recorder
+                });
+
+                document.getElementById('quick-note').value = '';
+                await persistState();
+                refreshUI();
+                switchTab('history');
+                showToast('補登戰報成功，排行榜已即時重算！', 'success');
+            }
+
+            /**
+             * 分頁三：江湖戰報
+             */
+            function renderHistory() {
+                const filterId = document.getElementById('history-filter-player')?.value || '';
+                const list = [...computedMatches].reverse().filter(m => !filterId || m.playerAId === filterId || m.playerBId === filterId);
+
+                document.getElementById('history-count-badge').textContent = `共 ${list.length} 場`;
+                const el = document.getElementById('history-list');
+                if (list.length === 0) {
+                    el.innerHTML = `<div class="ink-card rounded-2xl p-10 text-center text-sm text-zinc-500">尚無江湖戰報紀錄</div>`;
+                    return;
+                }
+
+                el.innerHTML = list.map(m => {
+                    const lastMethod = Array.isArray(m.games) && m.games.length > 0
+                        ? WIN_METHOD_LABELS[m.games[m.games.length - 1].method] || '正常清檯'
+                        : '正常清檯';
+                    return `
+                        <article class="ink-card rounded-2xl p-4 sm:p-5 space-y-3">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-zinc-800/80 pb-2.5">
+                                <div class="flex flex-wrap items-center gap-2 text-xs text-zinc-400 tabular-nums">
+                                    <span><i class="fa-regular fa-clock mr-1"></i>${formatDateTime(m.timestamp)}</span>
+                                    ${m.recordedBy ? `<span class="text-zinc-500">• 登錄者：${escapeHtml(m.recordedBy)}</span>` : ''}
+                                    ${m.deciderBreaker ? `<span class="px-2 py-0.5 rounded bg-zinc-100 text-zinc-950 font-bold text-[10px]">2:2 八卦定${m.deciderBreaker === 'A' ? '甲' : '乙'}發球</span>` : ''}
+                                    ${m.isSweep ? `<span class="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-600 text-zinc-200 font-bold text-[10px]">3:0 完勝</span>` : ''}
+                                </div>
+                                ${isAdmin ? `<button type="button" onclick="confirmDeleteMatch('${escapeHtml(m.id)}')" class="self-end sm:self-auto text-xs text-zinc-500 hover:text-zinc-100 transition">
+                                    <i class="fa-solid fa-trash-can mr-1"></i>刪除
+                                </button>` : ''}
+                            </div>
+                            <div class="grid grid-cols-3 items-center gap-2">
+                                <div class="text-left space-y-0.5 min-w-0">
+                                    <div class="font-serif font-bold text-base sm:text-lg ${m.aWon ? 'text-zinc-50' : 'text-zinc-400'} truncate">${escapeHtml(m.playerAName)}</div>
+                                    <div class="font-mono text-xs font-bold tabular-nums ${m.deltaA >= 0 ? 'text-zinc-100' : 'text-zinc-500'}">${m.deltaA >= 0 ? '+' : ''}${m.deltaA} 分</div>
+                                </div>
+                                <div class="text-center">
+                                    <div class="font-mono font-black text-2xl sm:text-3xl text-zinc-50 tabular-nums">${m.scoreA} : ${m.scoreB}</div>
+                                    <div class="text-[10px] text-zinc-500">${escapeHtml(lastMethod)}</div>
+                                </div>
+                                <div class="text-right space-y-0.5 min-w-0">
+                                    <div class="font-serif font-bold text-base sm:text-lg ${!m.aWon ? 'text-zinc-50' : 'text-zinc-400'} truncate">${escapeHtml(m.playerBName)}</div>
+                                    <div class="font-mono text-xs font-bold tabular-nums ${m.deltaB >= 0 ? 'text-zinc-100' : 'text-zinc-500'}">${m.deltaB >= 0 ? '+' : ''}${m.deltaB} 分</div>
+                                </div>
+                            </div>
+                            ${m.note ? `<div class="text-xs text-zinc-400 bg-[#09090b] border border-zinc-800/80 rounded-lg px-3 py-1.5"><i class="fa-regular fa-comment-dots mr-1.5"></i>${escapeHtml(m.note)}</div>` : ''}
+                        </article>
+                    `;
+                }).join('');
+            }
+
+            function confirmDeleteMatch(matchId) {
+                if (!requireAdmin()) return;
+                openConfirm('刪除戰報確認', '確定要刪除此場江湖戰報嗎？系統將自動重算全體俠客積分。', async () => {
+                    appState.matches = appState.matches.filter(m => m.id !== matchId);
+                    await persistState();
+                    refreshUI();
+                    showToast('已刪除戰報並重算排行榜', 'success');
+                });
+            }
+
+            /**
+             * 分頁四：境界印章一覽
+             */
+            function renderRulesTiers() {
+                const el = document.getElementById('rules-tiers-grid');
+                if (!el) return;
+                el.innerHTML = [...TIERS].reverse().map(t => `
+                    <div class="bg-[#09090b] border border-zinc-800 rounded-xl p-3 text-center space-y-2">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded border text-[11px] ${t.cls}">${escapeHtml(t.name)}</span>
+                        <div class="text-[10px] text-zinc-500 tabular-nums">${t.min < 0 ? '低於 900' : `${t.min}+`} 分</div>
+                    </div>
+                `).join('');
+            }
+
+            /**
+             * 分頁五：歷屆殿堂
+             */
+            function renderHallOfFame() {
+                const el = document.getElementById('hall-list');
+                if (!el) return;
+                if (!appState.pastSeasons || appState.pastSeasons.length === 0) {
+                    el.innerHTML = `
+                        <div class="ink-card rounded-2xl p-10 text-center space-y-2">
+                            <i class="fa-solid fa-trophy text-3xl text-zinc-700"></i>
+                            <div class="font-serif text-zinc-300 text-base">尚無封存賽季</div>
+                            <p class="text-xs text-zinc-500">待當前賽季滿 3 個月由掌櫃結算封存後，前三名榮耀與實領獎金將刻錄於此。</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                el.innerHTML = [...appState.pastSeasons].reverse().map(s => `
+                    <div class="ink-card rounded-2xl p-5 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+                            <div>
+                                <h3 class="font-serif font-bold text-xl text-zinc-50">${escapeHtml(s.name)}</h3>
+                                <div class="text-xs text-zinc-400 tabular-nums">${escapeHtml(s.startDate)} ～ ${escapeHtml(s.endDate)} · 共 ${s.totalMatches || 0} 場</div>
+                            </div>
+                            <span class="px-2.5 py-1 rounded bg-[#09090b] border border-zinc-700 text-[10px] text-zinc-400">已結算封存</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            ${(s.podium || []).map((w, idx) => {
+                                const pz = PRIZES[idx] || PRIZES[2];
+                                return `
+                                    <div class="bg-[#09090b] border ${idx === 0 ? 'border-zinc-400' : 'border-zinc-800'} rounded-xl p-4 space-y-2">
+                                        <div class="flex items-center justify-between">
+                                            <span class="px-2 py-0.5 rounded text-[10px] font-black ${idx === 0 ? 'bg-zinc-50 text-zinc-950' : idx === 1 ? 'bg-zinc-300 text-zinc-950' : 'bg-zinc-700 text-zinc-100'}">第 ${idx + 1} 名</span>
+                                            <span class="font-mono text-xs text-zinc-300 tabular-nums">${w.rating} 分</span>
+                                        </div>
+                                        <div class="font-serif font-bold text-lg text-zinc-50">${escapeHtml(w.name)}</div>
+                                        <div class="text-[11px] text-zinc-400">獎金 ${pz.gross}（實領 <strong class="text-zinc-200">${pz.net}</strong>）</div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            /**
+             * 分頁六：客棧掌櫃管理功能
+             */
+            function renderSettingsForm() {
+                const s = appState.settings;
+                document.getElementById('set-season-name').value = appState.season.name;
+                document.getElementById('set-season-start').value = appState.season.startDate;
+                const allowReg = document.getElementById('set-allow-self-register');
+                if (allowReg) allowReg.checked = s.allowSelfRegister !== false;
+                const radio = document.querySelector(`input[name="scoringMode"][value="${s.mode}"]`);
+                if (radio) radio.checked = true;
+                document.getElementById('set-initial-rating').value = s.initialRating;
+                document.getElementById('set-elo-k').value = s.eloK;
+                document.getElementById('set-elo-margin').checked = Boolean(s.eloMarginBonus);
+                document.getElementById('set-fixed-win').value = s.fixedWin;
+                document.getElementById('set-fixed-loss').value = s.fixedLoss;
+                document.getElementById('set-fixed-sweep').value = s.fixedSweepBonus;
+            }
+
+            function renderPlayersManage() {
+                const el = document.getElementById('players-manage-list');
+                if (!el) return;
+                if (appState.players.length === 0) {
+                    el.innerHTML = '<div class="text-xs text-zinc-500 col-span-full py-2">尚無俠客名冊</div>';
+                    return;
+                }
+                el.innerHTML = appState.players.map(p => {
+                    const st = statsById[p.id];
+                    return `
+                        <div class="bg-[#09090b] border border-zinc-800 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="font-serif font-bold text-sm text-zinc-100 truncate">${escapeHtml(p.name)}</div>
+                                <div class="text-[10px] text-zinc-500 tabular-nums">${st ? `${st.rating} 分 · ${st.wins}勝${st.losses}敗` : '—'} ${p.pin ? '· 已設暗號' : '· 未設暗號'}</div>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" onclick="openEditPlayerModal('${escapeHtml(p.id)}')" class="w-7 h-7 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 text-xs flex items-center justify-center" title="編輯">
+                                    <i class="fa-solid fa-pen"></i>
+                                </button>
+                                <button type="button" onclick="confirmDeletePlayer('${escapeHtml(p.id)}')" class="w-7 h-7 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-400 hover:text-zinc-100 text-xs flex items-center justify-center" title="移出">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            async function handleToggleSelfRegister(checked) {
+                if (!requireAdmin()) return;
+                appState.settings.allowSelfRegister = Boolean(checked);
+                await persistState();
+                showToast(checked ? '已開放選手自行註冊新名號' : '已關閉自助註冊，僅掌櫃可新增俠客', 'success');
+            }
+
+            async function handleAddPlayer(e) {
+                e.preventDefault();
+                if (!requireAdmin()) return;
+                const name = document.getElementById('new-player-name').value.trim();
+                const pinRaw = document.getElementById('new-player-pin').value.trim();
+                if (!name) return;
+                if (appState.players.some(p => p.name === name)) {
+                    showToast('此名號已存在', 'error');
+                    return;
+                }
+                const pin = pinRaw ? await hashPassword(pinRaw) : '';
+                appState.players.push({ id: 'p_' + Date.now().toString(36), name, pin });
+                document.getElementById('new-player-name').value = '';
+                document.getElementById('new-player-pin').value = '';
+                await persistState();
+                refreshUI();
+                showToast(`已新增俠客「${name}」`, 'success');
+            }
+
+            function openEditPlayerModal(id) {
+                if (!requireAdmin()) return;
+                const p = appState.players.find(x => x.id === id);
+                if (!p) return;
+                editingPlayerId = id;
+                document.getElementById('edit-player-name').value = p.name;
+                document.getElementById('edit-player-pin').value = '';
+                openModal('edit-player-modal');
+            }
+
+            async function saveEditPlayer() {
+                if (!requireAdmin() || !editingPlayerId) return;
+                const p = appState.players.find(x => x.id === editingPlayerId);
+                if (!p) return;
+                const newName = document.getElementById('edit-player-name').value.trim();
+                const pinRaw = document.getElementById('edit-player-pin').value.trim();
+                if (!newName) {
+                    showToast('名號不可為空', 'error');
+                    return;
+                }
+                p.name = newName;
+                if (pinRaw.toUpperCase() === 'CLEAR') p.pin = '';
+                else if (pinRaw.length >= 4) p.pin = await hashPassword(pinRaw);
+                else if (pinRaw.length > 0) {
+                    showToast('新暗號至少需要 4 碼（或輸入 CLEAR 清除）', 'error');
+                    return;
+                }
+                await persistState();
+                closeModal('edit-player-modal');
+                editingPlayerId = null;
+                refreshUI();
+                showToast('俠客資料已更新', 'success');
+            }
+
+            function confirmDeletePlayer(id) {
+                if (!requireAdmin()) return;
+                const p = appState.players.find(x => x.id === id);
+                if (!p) return;
+                openConfirm('移出俠客確認', `確定要將「${p.name}」移出名冊嗎？（相關歷史戰報將一併略過重算）`, async () => {
+                    appState.players = appState.players.filter(x => x.id !== id);
+                    appState.matches = appState.matches.filter(m => m.playerAId !== id && m.playerBId !== id);
+                    if (loggedInPlayerId === id) saveLoggedInPlayerSession(null);
+                    await persistState();
+                    refreshUI();
+                    showToast(`已移出俠客「${p.name}」`, 'success');
+                });
+            }
+
+            async function handleSaveSeasonSettings(e) {
+                e.preventDefault();
+                if (!requireAdmin()) return;
+                const name = document.getElementById('set-season-name').value.trim();
+                const startDate = document.getElementById('set-season-start').value;
+                if (!name || !startDate) return;
+                appState.season = {
+                    name,
+                    startDate,
+                    endDate: addMonthsISO(startDate, 3)
+                };
+                await persistState();
+                refreshUI();
+                showToast(`賽季已更新：${startDate} ～ ${appState.season.endDate}`, 'success');
+            }
+
+            function openSettleSeasonModal() {
+                if (!requireAdmin()) return;
+                const sn = appState.season;
+                document.getElementById('settle-modal-subtitle').textContent = `即將封存「${sn.name}」（${sn.startDate} ～ ${sn.endDate}）`;
+                document.getElementById('settle-base-rating').textContent = appState.settings.initialRating || 1000;
+                const nextNum = (appState.pastSeasons?.length || 0) + 2;
+                document.getElementById('settle-next-name').value = `第 ${nextNum} 季・風雲再起`;
+
+                const top3 = computedStats.slice(0, 3);
+                document.getElementById('settle-podium-preview').innerHTML = top3.length === 0
+                    ? '<div class="text-xs text-zinc-500 text-center py-3">尚無俠客可結算</div>'
+                    : top3.map((p, idx) => `
+                        <div class="bg-[#09090b] border border-zinc-800 rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs">
+                            <span class="font-bold text-zinc-100">第 ${idx + 1} 名：${escapeHtml(p.name)}（${p.rating} 分）</span>
+                            <span class="text-zinc-300 tabular-nums">實領 ${PRIZES[idx].net}</span>
+                        </div>
+                    `).join('');
+                openModal('settle-season-modal');
+            }
+
+            async function confirmSettleSeason() {
+                if (!requireAdmin()) return;
+                const sn = appState.season;
+                const nextName = document.getElementById('settle-next-name').value.trim() || '新賽季';
+                const resetRatings = document.getElementById('settle-reset-ratings').checked;
+                const snapshot = {
+                    id: 'sn_' + Date.now().toString(36),
+                    name: sn.name,
+                    startDate: sn.startDate,
+                    endDate: sn.endDate,
+                    settledAt: Date.now(),
+                    totalMatches: computedMatches.length,
+                    podium: computedStats.slice(0, 3).map(p => ({
+                        id: p.id,
+                        name: p.name,
+                        rating: p.rating,
+                        wins: p.wins,
+                        losses: p.losses
+                    }))
+                };
+
+                appState.pastSeasons.push(snapshot);
+                if (resetRatings) appState.matches = [];
+                appState.season = createDefaultSeason(nextName, toISODate(new Date()));
+                await persistState();
+                closeModal('settle-season-modal');
+                refreshUI();
+                switchTab('hall');
+                showToast(`已封存「${snapshot.name}」並開啟新賽季！`, 'success');
+            }
+
+            async function handleSaveSettings(e) {
+                e.preventDefault();
+                if (!requireAdmin()) return;
+                const mode = document.querySelector('input[name="scoringMode"]:checked')?.value || 'elo';
+                appState.settings = {
+                    mode,
+                    initialRating: Number(document.getElementById('set-initial-rating').value) || 1000,
+                    eloK: Number(document.getElementById('set-elo-k').value) || 32,
+                    eloMarginBonus: document.getElementById('set-elo-margin').checked,
+                    fixedWin: Number(document.getElementById('set-fixed-win').value) || 0,
+                    fixedLoss: Number(document.getElementById('set-fixed-loss').value) || 0,
+                    fixedSweepBonus: Number(document.getElementById('set-fixed-sweep').value) || 0,
+                    allowSelfRegister: document.getElementById('set-allow-self-register')?.checked !== false
+                };
+                await persistState();
+                refreshUI();
+                showToast('計分制度已儲存並完成全榜重算！', 'success');
+            }
+
+            function exportJSON() {
+                if (!requireAdmin()) return;
+                const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `神棍客棧排位賽備份_${toISODate(new Date())}.json`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+                showToast('已匯出 JSON 備份檔', 'success');
+            }
+
+            function importJSON(e) {
+                if (!requireAdmin()) {
+                    e.target.value = '';
+                    return;
+                }
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = async (ev) => {
+                    try {
+                        const parsed = JSON.parse(String(ev.target.result || '{}'));
+                        if (!Array.isArray(parsed.players) || !Array.isArray(parsed.matches)) {
+                            throw new Error('格式錯誤');
+                        }
+                        const keepAdmin = appState.adminAuth;
+                        appState = normalizeState(parsed, keepAdmin);
+                        await persistState();
+                        refreshUI();
+                        showToast('已成功匯入還原備份資料！', 'success');
+                    } catch (err) {
+                        showToast('匯入失敗，請確認檔案為有效 JSON 備份', 'error');
+                    } finally {
+                        e.target.value = '';
+                    }
+                };
+                reader.readAsText(file);
+            }
+
+            function confirmResetSample() {
+                if (!requireAdmin()) return;
+                openConfirm('還原預設範例', '確定要覆蓋目前戰報並還原為神棍客棧預設範例嗎？', async () => {
+                    const keepAdmin = appState.adminAuth;
+                    appState = createSampleState();
+                    appState.adminAuth = keepAdmin;
+                    await persistState();
+                    refreshUI();
+                    showToast('已還原預設範例資料', 'success');
+                });
+            }
+
+            function confirmClearAll() {
+                if (!requireAdmin()) return;
+                openConfirm('一鍵清空帳簿', '確定要清空所有俠客、戰報與歷屆殿堂紀錄嗎？（將保留管理員密碼設定）', async () => {
+                    const keepAdmin = appState.adminAuth;
+                    appState = {
+                        players: [],
+                        matches: [],
+                        settings: { ...DEFAULT_SETTINGS },
+                        season: createDefaultSeason(),
+                        pastSeasons: [],
+                        adminAuth: keepAdmin
+                    };
+                    saveLoggedInPlayerSession(null);
+                    await persistState();
+                    refreshUI();
+                    showToast('帳簿已清空', 'success');
+                });
+            }
+
+            /**
+             * Firebase 雲端即時同步橋接（已嵌入 shenguon-inn 設定）
+             */
+            async function tryInitOptionalCloudSync() {
+                const rawCfg = window.__firebase_config;
+                if (!rawCfg) {
+                    setSyncBadge('本機帳簿模式', 'local');
+                    return;
+                }
+                setSyncBadge('雲端連線中...', 'connecting');
+                try {
+                    const cfg = typeof rawCfg === 'string' ? JSON.parse(rawCfg) : rawCfg;
+                    const appId = window.__app_id || 'shenguon-inn-billiards';
+                    const [{ initializeApp }, authMod, fsMod] = await Promise.all([
+                        import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),
+                        import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js'),
+                        import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js')
+                    ]);
+                    const fbApp = initializeApp(cfg);
+                    const fbAuth = authMod.getAuth(fbApp);
+                    const fbDb = fsMod.getFirestore(fbApp);
+                    const docRef = fsMod.doc(fbDb, 'artifacts', appId, 'public', 'data', 'innState', 'main');
+
+                    if (window.__initial_auth_token) {
+                        await authMod.signInWithCustomToken(fbAuth, window.__initial_auth_token);
+                    } else {
+                        await authMod.signInAnonymously(fbAuth);
+                    }
+                    if (fbAuth.currentUser?.uid) {
+                        deviceUid = fbAuth.currentUser.uid;
+                    }
+
+                    cloudSaveFn = async (serializedPayload) => {
+                        await fsMod.setDoc(docRef, {
+                            payload: serializedPayload,
+                            updatedAt: Date.now()
+                        });
+                    };
+
+                    fsMod.onSnapshot(
+                        docRef,
+                        async (snap) => {
+                            if (snap.exists()) {
+                                const rawPayload = snap.data()?.payload;
+                                cloudBridgeActive = true;
+                                hasNotifiedCloudErr = false;
+                                setSyncBadge('雲端即時同步', 'cloud');
+                                if (rawPayload && rawPayload !== lastSyncedPayload) {
+                                    try {
+                                        const parsed = JSON.parse(rawPayload);
+                                        if (parsed && Array.isArray(parsed.players) && Array.isArray(parsed.matches)) {
+                                            appState = normalizeState(parsed);
+                                            lastSyncedPayload = rawPayload;
+                                            try { localStorage.setItem(STORAGE_KEY, rawPayload); } catch (e) {}
+                                            refreshUI();
+                                        }
+                                    } catch (parseErr) {
+                                        console.warn('雲端資料解析失敗：', parseErr);
+                                    }
+                                } else {
+                                    refreshUI();
+                                }
+                            } else {
+                                try {
+                                    const serialized = JSON.stringify(appState);
+                                    lastSyncedPayload = serialized;
+                                    await cloudSaveFn(serialized);
+                                    cloudBridgeActive = true;
+                                    hasNotifiedCloudErr = false;
+                                    setSyncBadge('雲端即時同步', 'cloud');
+                                    refreshUI();
+                                } catch (writeErr) {
+                                    lastSyncedPayload = '';
+                                    cloudBridgeActive = false;
+                                    console.error('初始化雲端帳簿失敗：', writeErr);
+                                    setSyncBadge('雲端權限異常（本機）', 'error');
+                                    if (!hasNotifiedCloudErr) {
+                                        hasNotifiedCloudErr = true;
+                                        showToast('無法寫入雲端帳簿，請確認 Firestore 規則已發布', 'error');
+                                    }
+                                }
+                            }
+                        },
+                        (err) => {
+                            cloudBridgeActive = false;
+                            console.error('雲端監聽錯誤：', err);
+                            setSyncBadge('雲端未連線（本機）', 'error');
+                            if (!hasNotifiedCloudErr) {
+                                hasNotifiedCloudErr = true;
+                                const hint = err && err.code === 'permission-denied'
+                                    ? '雲端讀取被拒，請檢查匿名登入與 Firestore 規則發布狀態'
+                                    : '雲端連線中斷，暫切換為本機模式';
+                                showToast(hint, 'error');
+                            }
+                        }
+                    );
+                } catch (err) {
+                    cloudBridgeActive = false;
+                    console.warn('雲端橋接未啟用，維持本機模式：', err);
+                    setSyncBadge('本機帳簿模式', 'local');
+                }
+            }
+
+            /**
+             * 全域事件綁定與安全空值檢查
+             */
+            function bindGlobalEvents() {
+                const confirmBtn = document.getElementById('confirm-ok-btn');
+                if (confirmBtn) {
+                    confirmBtn.addEventListener('click', async () => {
+                        const fn = confirmCallback;
+                        confirmCallback = null;
+                        closeModal('confirm-modal');
+                        if (typeof fn === 'function') await fn();
+                    });
+                }
+
+                ['player-modal', 'edit-player-modal', 'confirm-modal', 'settle-season-modal', 'login-modal', 'admin-modal'].forEach(id => {
+                    const modalEl = document.getElementById(id);
+                    if (modalEl) {
+                        modalEl.addEventListener('click', (e) => {
+                            if (e.target === modalEl) closeModal(id);
+                        });
+                    }
+                });
+
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape') {
+                        ['player-modal', 'edit-player-modal', 'confirm-modal', 'settle-season-modal', 'login-modal', 'admin-modal'].forEach(closeModal);
+                    }
+                });
+            }
+
+            // 公開所有 HTML inline handler 所需函式至 window
+            Object.assign(window, {
+                switchTab,
+                openLoginModal,
+                switchLoginTab,
+                handlePlayerLogin,
+                handlePlayerRegister,
+                logoutPlayer,
+                openAdminModal,
+                handleAdminSetup,
+                handleAdminLogin,
+                logoutAdmin,
+                toggleBindAdminDevice,
+                handleChangeAdminPassword,
+                sortLeaderboard,
+                renderLeaderboard,
+                openPlayerModal,
+                switchArenaMode,
+                selectQuickOpponent,
+                onLivePlayerChange,
+                setFirstBreaker,
+                rollFirstBreaker,
+                addLiveGameWin,
+                rollDeciderBreaker,
+                undoLiveGame,
+                resetLiveMatch,
+                submitLiveMatch,
+                onQuickScoreChange,
+                rollQuickDecider,
+                submitQuickMatch,
+                renderHistory,
+                confirmDeleteMatch,
+                handleSaveSeasonSettings,
+                openSettleSeasonModal,
+                confirmSettleSeason,
+                handleSaveSettings,
+                handleToggleSelfRegister,
+                handleAddPlayer,
+                openEditPlayerModal,
+                saveEditPlayer,
+                confirmDeletePlayer,
+                exportJSON,
+                importJSON,
+                confirmResetSample,
+                confirmClearAll,
+                openModal,
+                closeModal
+            });
+
+            // 啟動程序
+            function initApp() {
+                loadStateFromLocal();
+                bindGlobalEvents();
+                refreshUI();
+                switchTab('leaderboard');
+                if (countdownTimer) clearInterval(countdownTimer);
+                countdownTimer = setInterval(updateSeasonCountdown, 1000);
+                tryInitOptionalCloudSync();
+            }
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', initApp);
+            } else {
+                initApp();
+            }
+        })();
+    </script>
+</body>
+</html>
