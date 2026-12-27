@@ -616,20 +616,20 @@
             <button type="button" id="btn-new-event" onclick="openEventEditModal('', 'knockout')" class="hidden px-4 py-2 rounded-xl bg-zinc-50 text-zinc-950 font-black text-xs whitespace-nowrap shrink-0">+ 籌辦新活動</button>
         </div>
 
-        <div id="events-kpi-grid" class="grid grid-cols-2 lg:grid-cols-3 gap-3">
-            <button type="button" onclick="setEventStatusFilter('draft')" id="ev-kpi-draft-btn" class="hidden ink-card rounded-xl px-4 py-4 text-left hover:border-zinc-500">
+        <div id="events-kpi-grid" class="grid grid-cols-3 gap-3">
+            <button type="button" onclick="setEventStatusFilter('draft')" id="ev-kpi-draft-btn" class="hidden ink-card rounded-xl px-3 sm:px-4 py-4 text-left hover:border-zinc-500">
                 <div class="text-[11px] text-zinc-500">籌備中</div>
                 <div id="stat-events-draft" class="text-2xl font-black text-zinc-50 tabular-nums mt-2 leading-none">0</div>
             </button>
-            <button type="button" onclick="setEventStatusFilter('open')" class="ink-card rounded-xl px-4 py-4 text-left hover:border-zinc-500">
+            <button type="button" onclick="setEventStatusFilter('open')" class="ink-card rounded-xl px-3 sm:px-4 py-4 text-left hover:border-zinc-500">
                 <div class="text-[11px] text-zinc-500">報名中</div>
                 <div id="stat-events-open" class="text-2xl font-black text-zinc-50 tabular-nums mt-2 leading-none">0</div>
             </button>
-            <button type="button" onclick="setEventStatusFilter('ongoing')" class="ink-card rounded-xl px-4 py-4 text-left hover:border-zinc-500">
+            <button type="button" onclick="setEventStatusFilter('ongoing')" class="ink-card rounded-xl px-3 sm:px-4 py-4 text-left hover:border-zinc-500">
                 <div class="text-[11px] text-zinc-500">進行中</div>
                 <div id="stat-events-ongoing" class="text-2xl font-black text-zinc-50 tabular-nums mt-2 leading-none">0</div>
             </button>
-            <button type="button" onclick="setEventStatusFilter('finished')" class="ink-card rounded-xl px-4 py-4 text-left hover:border-zinc-500">
+            <button type="button" onclick="setEventStatusFilter('finished')" class="ink-card rounded-xl px-3 sm:px-4 py-4 text-left hover:border-zinc-500">
                 <div class="text-[11px] text-zinc-500">已結案</div>
                 <div id="stat-events-finished" class="text-2xl font-black text-zinc-50 tabular-nums mt-2 leading-none">0</div>
             </button>
@@ -903,7 +903,7 @@
     </div>
 </div>
 
-<!-- 彈窗 3：俠客詳情 -->
+<!-- 彈窗 3：俠客詳情（顯示 VV ID 並提供複製按鈕） -->
 <div id="player-modal" class="fixed inset-0 z-50 hidden items-center justify-center modal-backdrop p-4">
     <div class="ink-card rounded-2xl max-w-lg w-full p-5 border-zinc-600 max-h-[88vh] overflow-y-auto space-y-4">
         <div class="flex justify-between items-start gap-2 border-b border-zinc-800 pb-3">
@@ -1131,7 +1131,7 @@
     </div>
 </div>
 
-<!-- 彈窗 15：個人設定（右上角齒輪圖示開啟：VV ID 號、更換名稱、修改暗號、自動登入管理） -->
+<!-- 彈窗 15：個人設定（右上角齒輪圖示開啟：VV ID 號貼上、更換名稱、修改暗號、自動登入管理） -->
 <div id="personal-settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center modal-backdrop p-4">
     <div class="ink-card rounded-2xl max-w-md w-full p-5 sm:p-6 border-zinc-500 max-h-[90vh] overflow-y-auto space-y-4">
         <div class="flex justify-between items-start gap-2 border-b border-zinc-800 pb-3">
@@ -1152,8 +1152,8 @@
                 <div>
                     <label class="block text-zinc-400 mb-1">VV ID 號（2～24 碼英數/中文/-/_，顯示於個人資料供複製）</label>
                     <div class="flex gap-2">
-                        <input type="text" id="ps-custom-id" maxlength="24" placeholder="請輸入你的 VV ID 號" class="flex-1 min-w-0 px-3 py-2 bg-[#161618] border border-zinc-700 rounded-lg text-sm text-zinc-50">
-                        <button type="button" onclick="copyPersonalId(this)" class="px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-600 text-zinc-200 font-bold whitespace-nowrap inline-flex items-center gap-1 shrink-0"><i class="fa-regular fa-copy"></i><span>複製</span></button>
+                        <input type="text" id="ps-custom-id" maxlength="24" placeholder="請輸入或貼上你的 VV ID 號" class="flex-1 min-w-0 px-3 py-2 bg-[#161618] border border-zinc-700 rounded-lg text-sm text-zinc-50">
+                        <button type="button" onclick="pastePersonalId(this)" class="px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-600 text-zinc-200 font-bold whitespace-nowrap inline-flex items-center gap-1 shrink-0 transition"><i class="fa-regular fa-paste"></i><span>貼上</span></button>
                     </div>
                 </div>
                 <div>
@@ -1295,9 +1295,8 @@
         const d = new Date(p[0], p[1] - 1 + m, 1);
         const mx = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
         d.setDate(Math.min(p[2], mx));
-        return toISODateSafe(d);
+        return toISO(d);
     }
-    const toISODateSafe = d => toISO(d);
     function defaultSeason(name = '第一季・江湖初啟', st) {
         const s = st || toISO(new Date());
         return { name, startDate: s, endDate: addMonthsISO(s, 3) };
@@ -1573,12 +1572,27 @@
         }, 1800);
     }
 
+    function flashButtonState(btnEl, html) {
+        if (!btnEl) return;
+        if (!btnEl.dataset.origHtml) btnEl.dataset.origHtml = btnEl.innerHTML;
+        const orig = btnEl.dataset.origHtml;
+        btnEl.innerHTML = html;
+        clearTimeout(Number(btnEl.dataset.resetTid || 0));
+        btnEl.dataset.resetTid = String(setTimeout(() => {
+            if (btnEl.isConnected) btnEl.innerHTML = orig;
+        }, 1500));
+    }
+
     function copyTextToClipboard(text, label = 'VV ID', btnEl = null) {
         const val = String(text || '').trim();
         if (!val) {
             showToast(`尚未填寫 ${label}`, 'info');
             return;
         }
+        const markCopied = () => {
+            showToast(`已複製 ${label}：${val}`, 'success');
+            flashButtonState(btnEl, '<i class="fa-solid fa-check"></i><span>已複製</span>');
+        };
         let ok = false;
         try {
             const ta = document.createElement('textarea');
@@ -1593,15 +1607,16 @@
             document.body.removeChild(ta);
         } catch (e) { ok = false; }
         if (ok) {
-            showToast(`已複製 ${label}：${val}`, 'success');
-            if (btnEl) {
-                const prev = btnEl.innerHTML;
-                btnEl.innerHTML = '<i class="fa-solid fa-check"></i><span>已複製</span>';
-                setTimeout(() => { if (btnEl.isConnected) btnEl.innerHTML = prev; }, 1500);
-            }
-        } else {
-            showToast(`請手動複製 ${label}：${val}`, 'info');
+            markCopied();
+            return;
         }
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function' && window.isSecureContext) {
+            navigator.clipboard.writeText(val).then(markCopied).catch(() => {
+                showToast(`請手動長按或 Ctrl+C 複製 ${label}：${val}`, 'info');
+            });
+            return;
+        }
+        showToast(`請手動長按或 Ctrl+C 複製 ${label}：${val}`, 'info');
     }
 
     function copyPlayerVvId(id, btnEl) {
@@ -1609,8 +1624,35 @@
         copyTextToClipboard(p?.customId || '', 'VV ID', btnEl || null);
     }
 
-    function copyPersonalId(btnEl) {
-        copyTextToClipboard($('ps-custom-id')?.value.trim() || '', 'VV ID', btnEl || null);
+    async function pastePersonalId(btnEl) {
+        const input = $('ps-custom-id');
+        if (!input) return;
+        try {
+            if (!navigator.clipboard || typeof navigator.clipboard.readText !== 'function') {
+                throw new Error('no-clipboard-api');
+            }
+            const raw = await navigator.clipboard.readText();
+            const val = String(raw || '').replace(/[\r\n]+/g, '').trim().slice(0, 24);
+            if (!val) {
+                showToast('剪貼簿目前是空的', 'info');
+                input.focus();
+                return;
+            }
+            input.value = val;
+            input.focus();
+            flashButtonState(btnEl, '<i class="fa-solid fa-check"></i><span>已貼上</span>');
+            if (!VV_ID_RE.test(val)) {
+                showToast(`已貼上，但 VV ID 需為 2～24 碼英數/中文/-/_：${val}`, 'info');
+            } else {
+                showToast(`已貼上 VV ID：${val}（記得點擊儲存）`, 'success');
+            }
+        } catch (e) {
+            input.focus();
+            if (typeof input.select === 'function') {
+                try { input.select(); } catch (err) {}
+            }
+            showToast('瀏覽器限制自動讀取，請長按輸入框或按 Ctrl+V 貼上', 'info');
+        }
     }
 
     function syncPlayerNameIntoEvents(playerId, oldName, newName) {
@@ -4178,7 +4220,7 @@
         openModal, closeModal, handleIconSourceUpload, downloadAllAppIcons,
         dismissLegacyBanner, downloadLegacyBackup, openLegacyRestoreModal, restoreLocalLegacy, restoreFromPastedJSON,
         exportJSON, importJSON, restoreRollingBackup, confirmResetSample, confirmClearAll, pushLocalToCloudNow, retryCloudSync,
-        handleSavePersonalProfile, copyPersonalId, copyPlayerVvId, handleChangePersonalPassword, togglePersonalAutoLogin, revokeOtherPersonalDevices
+        handleSavePersonalProfile, pastePersonalId, copyPlayerVvId, handleChangePersonalPassword, togglePersonalAutoLogin, revokeOtherPersonalDevices
     });
 
     async function initApp() {
