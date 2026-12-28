@@ -467,27 +467,16 @@
                 </div>
             </div>
             <div id="quick-matchup-status" class="hidden rounded-xl border px-3.5 py-2.5 text-xs"></div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                    <label data-i18n="scoreLabel" class="block text-xs font-bold text-zinc-300 mb-1">最終比數（甲方 : 乙方）</label>
-                    <select id="quick-score" onchange="onQuickScoreChange()" class="w-full px-3 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50">
-                        <option value="3:0" data-i18n="opt30">3 : 0（甲方完勝）</option>
-                        <option value="3:1" data-i18n="opt31">3 : 1（甲方勝）</option>
-                        <option value="3:2" data-i18n="opt32">3 : 2（甲方決勝勝）</option>
-                        <option value="2:3" data-i18n="opt23">2 : 3（乙方決勝勝）</option>
-                        <option value="1:3" data-i18n="opt13">1 : 3（乙方勝）</option>
-                        <option value="0:3" data-i18n="opt03">0 : 3（乙方完勝）</option>
-                    </select>
-                </div>
-                <div>
-                    <label data-i18n="winMethodLabel" class="block text-xs font-bold text-zinc-300 mb-1">主要致勝方式</label>
-                    <select id="quick-win-method" class="w-full px-3 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50">
-                        <option value="clear" data-i18n="wmClear">正常清檯</option>
-                        <option value="early8" data-i18n="wmEarly8">對手判負：中途入黑球</option>
-                        <option value="scratch8" data-i18n="wmScratch8">對手判負：黑白同袋</option>
-                        <option value="timeout" data-i18n="wmTimeout">對手判負：超時 3 回合</option>
-                    </select>
-                </div>
+            <div>
+                <label data-i18n="scoreLabel" class="block text-xs font-bold text-zinc-300 mb-1">最終比數（甲方 : 乙方）</label>
+                <select id="quick-score" onchange="onQuickScoreChange()" class="w-full px-3 py-2.5 bg-[#09090b] border border-zinc-700 rounded-lg text-sm text-zinc-50">
+                    <option value="3:0" data-i18n="opt30">3 : 0（甲方完勝）</option>
+                    <option value="3:1" data-i18n="opt31">3 : 1（甲方勝）</option>
+                    <option value="3:2" data-i18n="opt32">3 : 2（甲方決勝勝）</option>
+                    <option value="2:3" data-i18n="opt23">2 : 3（乙方決勝勝）</option>
+                    <option value="1:3" data-i18n="opt13">1 : 3（乙方勝）</option>
+                    <option value="0:3" data-i18n="opt03">0 : 3（乙方完勝）</option>
+                </select>
             </div>
             <div id="quick-decider-row" class="hidden bg-[#09090b] border border-zinc-600 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span><i class="fa-solid fa-yin-yang mr-1"></i><span data-i18n="deciderBreakLabel">2:2 決勝局發球方：</span></span>
@@ -1364,7 +1353,6 @@
         playerBLabel: ['乙方俠客（對手）', 'Player B (Opponent)'],
         selfLocked: ['本人鎖定', 'Locked (You)'],
         scoreLabel: ['最終比數（甲方 : 乙方）', 'Final Score (A : B)'],
-        winMethodLabel: ['主要致勝方式', 'Win Method'],
         wmClear: ['正常清檯', 'Clean Runout'],
         wmEarly8: ['對手判負：中途入黑球', 'Opponent Foul: Early 8'],
         wmScratch8: ['對手判負：黑白同袋', 'Opponent Foul: Scratch on 8'],
@@ -3321,11 +3309,10 @@
         const b = $('quick-player-b').value;
         if (!a || !b || a === b) { showToast(t('chooseDiffErr'), 'error'); return; }
         const [sA, sB] = $('quick-score').value.split(':').map(Number);
-        const m = $('quick-win-method').value || 'clear';
         const dec = (sA === 3 && sB === 2) || (sB === 3 && sA === 2) ? $('quick-decider-breaker').value : null;
         const gs = [];
-        for (let i = 0; i < sA; i++) gs.push({ winner: 'A', breaker: i % 2 === 0 ? 'A' : 'B', method: i === sA - 1 ? m : 'clear' });
-        for (let i = 0; i < sB; i++) gs.push({ winner: 'B', breaker: i % 2 === 0 ? 'B' : 'A', method: sB > sA && i === sB - 1 ? m : 'clear' });
+        for (let i = 0; i < sA; i++) gs.push({ winner: 'A', breaker: i % 2 === 0 ? 'A' : 'B', method: 'clear' });
+        for (let i = 0; i < sB; i++) gs.push({ winner: 'B', breaker: i % 2 === 0 ? 'B' : 'A', method: 'clear' });
         const note = $('quick-note').value.trim();
         $('quick-note').value = '';
         await recordOrQueueMatch(a, b, sA, sB, 'A', dec, gs, note);
