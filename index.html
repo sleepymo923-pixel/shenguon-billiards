@@ -930,17 +930,17 @@
   'use strict';
 
   /* =====================================================================
-   * 🔑 Firebase 設定插槽（上傳覆蓋 GitHub 前，請把原本那 6 行貼進來）
-   *    只要 apiKey 為空，系統會自動保持「安全本機保護」，絕不會覆蓋雲端！
+   * 🔑 Firebase 雲端即時同步設定（神棍客棧專用）
+   *    已從 GitHub 原檔補回完整金鑰；若 apiKey 為空則自動維持安全本機保護。
    * ===================================================================== */
   const APP_ID = 'shenguon-inn-billiards';
   const FIREBASE_CONFIG = {
-    apiKey: '',
-    authDomain: 'shenguon-inn.firebaseapp.com',
-    projectId: 'shenguon-inn',
-    storageBucket: 'shenguon-inn.firebasestorage.app',
-    messagingSenderId: '',
-    appId: ''
+    apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
+    authDomain: "shenguon-inn.firebaseapp.com",
+    projectId: "shenguon-inn",
+    storageBucket: "shenguon-inn.firebasestorage.app",
+    messagingSenderId: "760424608625",
+    appId: "1:760424608625:web:f98e66f09fe2d06972fcd0"
   };
   const HAS_FIREBASE_CONFIG = Boolean(
     FIREBASE_CONFIG.apiKey &&
@@ -1857,6 +1857,10 @@
             cloudState.mode = 'synced';
             updateCloudBadge();
             return;
+          }
+          // 若本機人數多於雲端（例如安全本機期間曾有新增），同步前先自動留存本機快照
+          if (appState.players.length > data.players.length && data.players.length > 0) {
+            saveSnapshot();
           }
           appState = data;
           saveLocalCache();
