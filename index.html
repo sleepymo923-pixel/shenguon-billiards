@@ -56,6 +56,20 @@
     border: 1px solid var(--border);
     border-radius: 11px;
   }
+  /* 公告橫條：高對比白底黑字 */
+  .announcement-bar {
+    background: #fafafa;
+    color: #09090b;
+    border: 1px solid #e4e4e7;
+    border-radius: 12px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+  }
+  .inapp-warn-bar {
+    background: rgba(127,29,29,0.28);
+    color: #fecaca;
+    border: 1px solid rgba(220,38,38,0.55);
+    border-radius: 12px;
+  }
   .ink-input {
     background: #0a0a0d;
     border: 1px solid #3f3f46;
@@ -394,9 +408,9 @@
 <div class="safe-pad max-w-[1040px] mx-auto space-y-3">
 
   <!-- 內建瀏覽器提示 -->
-  <div id="inapp-warning" class="hidden ink-card px-3 py-2 border-red-700/70 bg-red-950/30 text-[11.5px] text-red-200 flex items-center justify-between gap-2">
+  <div id="inapp-warning" class="hidden inapp-warn-bar px-3 py-2 text-[11.5px] flex items-center justify-between gap-2">
     <span><i class="fa-solid fa-triangle-exclamation mr-1.5 text-red-400"></i><span data-i18n="inAppWarn">偵測到內建瀏覽器，關閉後可能清除自動登入紀錄，建議改用 Safari 或 Chrome 開啟。</span></span>
-    <button type="button" onclick="this.parentElement.classList.add('hidden')" class="text-red-300 hover:text-white px-1 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+    <button type="button" onclick="this.parentElement.classList.add('hidden')" class="text-red-300 hover:text-white px-1 cursor-pointer bg-transparent border-0"><i class="fa-solid fa-xmark"></i></button>
   </div>
 
   <!-- 頁首：簡潔黑白灰＋右側「⚙」與「≡」＋賽季條整合 -->
@@ -490,10 +504,10 @@
     </div>
   </header>
 
-  <!-- 公告細條 -->
-  <div id="announcement-bar" class="ink-card border-l-2 border-l-zinc-200 px-3 py-2 text-[11.5px] sm:text-xs text-zinc-300 flex items-start gap-2 leading-relaxed">
-    <i class="fa-solid fa-scroll text-zinc-400 mt-0.5 shrink-0"></i>
-    <span id="announcement-text" class="break-words min-w-0 flex-1"></span>
+  <!-- 公告橫條（白底黑字醒目樣式） -->
+  <div id="announcement-bar" class="announcement-bar px-3.5 py-2.5 text-[12px] sm:text-[12.5px] font-bold flex items-start gap-2.5 leading-relaxed">
+    <i class="fa-solid fa-scroll text-zinc-950 mt-0.5 shrink-0"></i>
+    <span id="announcement-text" class="break-words min-w-0 flex-1 text-zinc-950"></span>
   </div>
 
   <!-- 身分與快捷操作列（門派分組已收納進 ≡ 目錄） -->
@@ -1116,6 +1130,7 @@
     sectColorPreviewing: ['預覽中，尚未儲存', 'Previewing (unsaved)'],
     sectColorSame: ['與目前印色相同', 'Same as current color'],
     sectColorSaveBtn: ['儲存印色', 'Save Color'],
+    sectColorRevertBtn: ['還原', 'Revert'],
     noPlayersYet: ['尚無註冊俠客，歡迎點擊「俠客登入 / 報到」成為首位俠客！', 'No players yet. Tap Sign In / Register to be the first!'],
     saveProfileBtn: ['儲存個人設定', 'Save Settings'],
     vvIdHint: ['用於方便球友核對身分，於個人資料頁可一鍵複製。', 'Used to verify identity; copyable from your profile card.'],
@@ -1142,7 +1157,9 @@
   let activeEventId = null;
   let towerEditingFloorId = null;
   let createSectPreviewColor = '#d4d4d8';
-  let manageSectPreviewColor = '#d4d4d8';
+  let manageSectPreviewColor = '';
+  let manageSectLoadedId = '';
+  let manageSectDirty = false;
   let currentPlayerId = null;
   let isAdminUnlocked = false;
   let secretTapCount = 0;
@@ -1152,7 +1169,7 @@
   let logoStatus = '尚未偵測';
   let cloudState = { mode: 'local', label: '', lastError: '', lastSyncAt: 0, cloudCount: null, uid: '' };
   let cloudLoaded = false;
-  let fbCtx = null; // { db, doc, getDoc, setDoc, onSnapshot, auth }
+  let fbCtx = null; // { db, docRef, getDoc, setDoc, onSnapshot, auth }
 
   function createEmptyState() {
     return {
@@ -1719,7 +1736,6 @@
     const trigramsEl = $('bagua-trigrams');
     const charsEl = $('bagua-top-chars');
     if (trigramsEl) {
-      // 8 trigrams (outer to inner bits: 1=yang solid, 0=yin broken)
       const patterns = [[1,1,1],[0,1,1],[1,0,1],[0,0,1],[1,1,0],[0,1,0],[1,0,0],[0,0,0]];
       let svg = '';
       patterns.forEach((bits, i) => {
@@ -1843,7 +1859,6 @@
         return;
       }
     }
-    // 僅在雲端載入完成後才清理無效紀錄
     if (cloudLoaded && savedId && !getPlayer(savedId)) {
       clearSessionLocal();
       currentPlayerId = null;
@@ -1937,53 +1952,53 @@
   function openCloudModal() {
     const body = $('cloud-diag-body');
     const acts = $('cloud-actions-body');
-    const statusRow = (k, v, cls = 'text-zinc-200') => `<div class="flex items-start justify-between gap-2 py-1.5 border-b border-zinc-800/80"><span class="text-zinc-400 shrink-0">${esc(k)}</span><span class="${cls} text-right break-all font-mono">${esc(v)}</span></div>`;
-    let html = '';
-    if (!HAS_FIREBASE_CONFIG) {
-      html += `<div class="ink-subcard p-2.5 border-red-800/60 bg-red-950/20 text-red-200 leading-relaxed mb-2"><i class="fa-solid fa-shield-halved mr-1.5 text-red-400"></i>目前為 <b>安全本機保護</b>：尚未填入 Firebase <code class="text-white">apiKey</code> 與 <code class="text-white">appId</code>，系統已停用雲端寫入以確保不會覆蓋任何正式資料。覆蓋 GitHub 前請從原檔或 Firebase 後台補回那 6 行金鑰（或直接貼到對話中由我填入）。</div>`;
-    }
-    html += statusRow('連線狀態', HAS_FIREBASE_CONFIG ? (cloudState.mode === 'synced' ? '已連線' : cloudState.mode) : '未填入金鑰（安全保護中）', cloudState.mode === 'synced' ? 'text-emerald-400' : 'text-zinc-200');
-    html += statusRow('Firestore 路徑', `artifacts/${APP_ID}/public/data/innState/main`);
-    html += statusRow('本機玩家數', String(appState.players.length));
-    html += statusRow('雲端上次人數', cloudState.cloudCount === null ? '--' : String(cloudState.cloudCount));
-    html += statusRow('上次同步', cloudState.lastSyncAt ? fmtTime(cloudState.lastSyncAt) : '--');
-    html += statusRow('Logo 圖檔', logoStatus, logoStatus.includes('成功') || logoStatus.includes('Loaded') ? 'text-emerald-400' : 'text-zinc-300');
-    if (cloudState.lastError) html += statusRow('最後錯誤', cloudState.lastError, 'text-red-400');
-    body.innerHTML = html;
-
-    let actHtml = `<button type="button" onclick="openBackupModal()" class="btn btn-secondary px-3 py-1.5 text-xs"><i class="fa-solid fa-file-export"></i>備份 / 還原</button>`;
-    if (HAS_FIREBASE_CONFIG) {
-      actHtml += `<button type="button" onclick="initFirebaseIfConfigured()" class="btn btn-secondary px-3 py-1.5 text-xs"><i class="fa-solid fa-rotate"></i>重新連線</button>`;
-      if (isAdminUnlocked) {
-        actHtml += `<button type="button" onclick="forcePushToCloud()" class="btn btn-cta px-3 py-1.5 text-xs"><i class="fa-solid fa-cloud-arrow-up"></i>推送本機至雲端</button>`;
+  /* ===== 導覽與抽屜（有效通知過濾與去重，杜絕幽靈紅點與重複計算） ===== */
+  function getValidSectApplications(sectId = null) {
+    return appState.sectApplications.filter(a => {
+      if (!a || !a.id) return false;
+      const ap = getPlayer(a.playerId);
+      const s = getSect(a.sectId);
+      return Boolean(ap && s && !ap.sectId && (!sectId || a.sectId === sectId));
+    });
+  }
+  function getValidSectInvites(playerId = null) {
+    return appState.sectInvites.filter(i => {
+      if (!i || !i.id) return false;
+      const ip = getPlayer(i.playerId);
+      const s = getSect(i.sectId);
+      return Boolean(ip && s && !ip.sectId && (!playerId || i.playerId === playerId));
+    });
+  }
+  function getOrphanSectApplications() {
+    const validIds = new Set(getValidSectApplications().map(a => a.id));
+    return appState.sectApplications.filter(a => !validIds.has(a.id));
+  }
+  function getOrphanSectInvites() {
+    const validIds = new Set(getValidSectInvites().map(i => i.id));
+    return appState.sectInvites.filter(i => !validIds.has(i.id));
+  }
+  function getValidPendingReports() {
+    return appState.pendingReports.filter(r => Boolean(r && r.id && getPlayer(r.aId) && getPlayer(r.bId)));
+  }
+  function pendingBadgeCounts() {
+    const matchIds = new Set();
+    const sectIds = new Set();
+    const validReports = getValidPendingReports();
+    if (currentPlayerId) {
+      validReports.forEach(r => {
+        if ((r.aId === currentPlayerId && !r.aConfirmed) || (r.bId === currentPlayerId && !r.bConfirmed)) matchIds.add(r.id);
+      });
+      getValidSectInvites(currentPlayerId).forEach(i => sectIds.add(`inv:${i.id}`));
+      const ledSects = new Set(appState.sects.filter(s => s.leaderId === currentPlayerId).map(s => s.id));
+      if (ledSects.size) {
+        getValidSectApplications().forEach(a => { if (ledSects.has(a.sectId)) sectIds.add(`app:${a.id}`); });
       }
     }
-    acts.innerHTML = actHtml;
-    openModal('modal-cloud');
-  }
-  async function forcePushToCloud() {
-    if (!fbCtx) return toast('尚未連線至雲端', 'error');
-    const ok = await askConfirm({ title: '推送本機資料至雲端', message: `將目前本機 ${appState.players.length} 位玩家及全部設定寫入雲端（會先保留雲端原有欄位結構）。確定繼續？`, okText: '確定推送' });
-    if (!ok) return;
-    await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons','settings','season','adminAuth'], { allowEmptyPlayers: false });
-    toast('已嘗試推送至雲端', 'success');
-  }
-
-  /* ===== 導覽與抽屜 ===== */
-  function pendingBadgeCounts() {
-    let matchCnt = 0;
-    let sectCnt = 0;
-    if (currentPlayerId) {
-      matchCnt = appState.pendingReports.filter(r => (r.aId === currentPlayerId || r.bId === currentPlayerId) && (r.aId === currentPlayerId ? !r.aConfirmed : !r.bConfirmed)).length;
-      sectCnt += appState.sectInvites.filter(i => i.playerId === currentPlayerId).length;
-      const ledSects = appState.sects.filter(s => s.leaderId === currentPlayerId).map(s => s.id);
-      if (ledSects.length) sectCnt += appState.sectApplications.filter(a => ledSects.includes(a.sectId)).length;
-    }
     if (isAdminUnlocked) {
-      matchCnt += appState.pendingReports.filter(r => r.disputed).length;
-      sectCnt += appState.sectApplications.length;
+      validReports.forEach(r => { if (r.disputed) matchIds.add(r.id); });
+      getValidSectApplications().forEach(a => sectIds.add(`app:${a.id}`));
     }
-    return { matchCnt, sectCnt, total: matchCnt + sectCnt };
+    return { matchCnt: matchIds.size, sectCnt: sectIds.size, total: matchIds.size + sectIds.size };
   }
   function openNavDrawer() {
     renderDrawerNav();
@@ -2224,7 +2239,7 @@
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5">
           <button type="button" onclick="switchTab('arena',{arenaSubTab:'quick'})" class="btn btn-cta py-2 text-xs"><i class="fa-solid fa-crosshairs"></i>${esc(t('navArena'))}</button>
           <button type="button" onclick="openPlayerDetail('${esc(me.id)}')" class="btn btn-secondary py-2 text-xs"><i class="fa-solid fa-id-card"></i>${esc(t('viewRecordBtn'))}</button>
-          <button type="button" onclick="switchTab('sects',{sectSubTab: getPlayer(currentPlayerId)?.sectId?'mine':'all'})" class="btn btn-secondary py-2 text-xs"><i class="fa-solid fa-flag"></i>${esc(t('mySectBtn'))}</button>
+          <button type="button" onclick="switchTab('sects',{sectSubTab:'${me.sectId ? 'mine' : 'all'}'})" class="btn btn-secondary py-2 text-xs"><i class="fa-solid fa-flag"></i>${esc(t('mySectBtn'))}</button>
           <button type="button" onclick="openSettingsModal()" class="btn btn-secondary py-2 text-xs"><i class="fa-solid fa-gear"></i>${esc(t('editProfileBtn'))}</button>
         </div>
       </section>`;
@@ -2241,20 +2256,21 @@
       </section>`;
     }
 
-    const statGrid = `<section class="ink-card grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-zinc-800 overflow-hidden">
-      <button type="button" onclick="switchTab('leaderboard',{leaderboardMode:'players',tierId:null})" class="p-3.5 text-left hover:bg-zinc-900/70 transition cursor-pointer bg-transparent border-0">
+    // 修正手機版 2x2 格線對齊（無偏移 border-top）
+    const statGrid = `<section class="ink-card grid grid-cols-2 sm:grid-cols-4 overflow-hidden">
+      <button type="button" onclick="switchTab('leaderboard',{leaderboardMode:'players',tierId:null})" class="p-3.5 text-left hover:bg-zinc-900/70 transition cursor-pointer bg-transparent border-0 border-r border-b sm:border-b-0 border-zinc-800">
         <div class="text-[11px] text-zinc-400">${esc(t('statPlayers'))}</div>
         <div class="text-2xl font-black text-white mt-0.5">${appState.players.length}</div>
       </button>
-      <button type="button" onclick="switchTab('matches')" class="p-3.5 text-left hover:bg-zinc-900/70 transition cursor-pointer bg-transparent border-0 border-l sm:border-l-0 border-zinc-800">
+      <button type="button" onclick="switchTab('matches')" class="p-3.5 text-left hover:bg-zinc-900/70 transition cursor-pointer bg-transparent border-0 border-b sm:border-b-0 sm:border-r border-zinc-800">
         <div class="text-[11px] text-zinc-400">${esc(t('statMatches'))}</div>
         <div class="text-2xl font-black text-white mt-0.5">${appState.matches.filter(m => !m.isFriendly).length}</div>
       </button>
-      <button type="button" onclick="switchTab('sects')" class="p-3.5 text-left hover:bg-zinc-900/70 transition cursor-pointer bg-transparent border-0">
+      <button type="button" onclick="switchTab('sects')" class="p-3.5 text-left hover:bg-zinc-900/70 transition cursor-pointer bg-transparent border-0 border-r border-zinc-800">
         <div class="text-[11px] text-zinc-400">${esc(t('statSects'))}</div>
         <div class="text-2xl font-black text-white mt-0.5">${appState.sects.length}</div>
       </button>
-      <button type="button" onclick="switchTab('events')" class="p-3.5 text-left hover:bg-zinc-900/70 transition cursor-pointer bg-transparent border-0 border-l sm:border-l-0 border-zinc-800">
+      <button type="button" onclick="switchTab('events')" class="p-3.5 text-left hover:bg-zinc-900/70 transition cursor-pointer bg-transparent border-0">
         <div class="text-[11px] text-zinc-400">${esc(t('statEvents'))}</div>
         <div class="text-2xl font-black text-white mt-0.5">${activeEventsCount()}</div>
       </button>
@@ -2265,9 +2281,9 @@
       const isMine = myTierIdx === i;
       const isAdj = myTierIdx >= 0 && Math.abs(myTierIdx - i) === 1;
       const borderCls = isMine ? 'border-white bg-zinc-900' : (isAdj ? 'border-emerald-500/70 bg-emerald-950/10' : 'border-zinc-800 bg-[#0d0d10] hover:border-zinc-500');
-      const tag = isMine ? `<span class="px-1.5 py-0.5 rounded bg-white text-black text-[9.5px] font-black">${esc(t('curTierTag'))}</span>`
-        : (isAdj ? `<span class="px-1.5 py-0.5 rounded border border-emerald-500/60 text-emerald-300 text-[9.5px] font-bold">${esc(t('matchableTag'))}</span>` : '');
-      return `<button type="button" onclick="switchTab('leaderboard',{leaderboardMode:'players',tierId:'${tr.id}',includeAdj:false})" class="p-2.5 rounded-xl border ${borderCls} text-left transition cursor-pointer flex flex-col justify-between gap-1.5">
+      const tag = isMine ? `<span class="px-1.5 py-0.5 rounded bg-white text-black text-[9.5px] font-black shrink-0">${esc(t('curTierTag'))}</span>`
+        : (isAdj ? `<span class="px-1.5 py-0.5 rounded border border-emerald-500/60 text-emerald-300 text-[9.5px] font-bold shrink-0">${esc(t('matchableTag'))}</span>` : '');
+      return `<button type="button" onclick="switchTab('leaderboard',{leaderboardMode:'players',tierId:'${tr.id}',includeAdj:false})" class="h-full w-full p-2.5 rounded-xl border ${borderCls} text-left transition cursor-pointer flex flex-col justify-between gap-1.5">
         <div class="flex items-center justify-between gap-1 w-full">
           <span class="text-xs font-bold text-white truncate">${esc(tierName(tr))}</span>
           ${tag}
@@ -2335,17 +2351,18 @@
     const myTierIdx = myRow ? getTierIdx(myRow.stat.rating) : -1;
 
     const topScore = rankedPlayers.length ? rankedPlayers[0].stat.rating : (appState.settings.initialRating || 1000);
-    const statsBar = `<section class="ink-card grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-zinc-800 overflow-hidden">
-      <div class="p-3"><div class="text-[11px] text-zinc-400">${esc(t('statPlayers'))}</div><div class="text-xl font-black text-white">${appState.players.length}</div></div>
-      <div class="p-3 border-l sm:border-l-0 border-zinc-800"><div class="text-[11px] text-zinc-400">${esc(t('statMatches'))}</div><div class="text-xl font-black text-white">${appState.matches.filter(m => !m.isFriendly).length}</div></div>
-      <div class="p-3"><div class="text-[11px] text-zinc-400">${esc(t('statTopScore'))}</div><div class="text-xl font-black text-white">${topScore}</div></div>
-      <button type="button" onclick="leaderboardMode='sects';activeTierId=null;renderLeaderboard()" class="p-3 text-left hover:bg-zinc-900/70 transition cursor-pointer bg-transparent border-0 border-l sm:border-l-0 border-zinc-800"><div class="text-[11px] text-zinc-400 flex items-center justify-between">${esc(t('statSects'))}<i class="fa-solid fa-chevron-right text-[10px]"></i></div><div class="text-xl font-black text-white">${appState.sects.length}</div></button>
+    // 修正手機版 2x2 格線對齊
+    const statsBar = `<section class="ink-card grid grid-cols-2 sm:grid-cols-4 overflow-hidden">
+      <div class="p-3 border-r border-b sm:border-b-0 border-zinc-800"><div class="text-[11px] text-zinc-400">${esc(t('statPlayers'))}</div><div class="text-xl font-black text-white">${appState.players.length}</div></div>
+      <div class="p-3 border-b sm:border-b-0 sm:border-r border-zinc-800"><div class="text-[11px] text-zinc-400">${esc(t('statMatches'))}</div><div class="text-xl font-black text-white">${appState.matches.filter(m => !m.isFriendly).length}</div></div>
+      <div class="p-3 border-r border-zinc-800"><div class="text-[11px] text-zinc-400">${esc(t('statTopScore'))}</div><div class="text-xl font-black text-white">${topScore}</div></div>
+      <button type="button" onclick="setLeaderboardMode('sects')" class="p-3 text-left hover:bg-zinc-900/70 transition cursor-pointer bg-transparent border-0"><div class="text-[11px] text-zinc-400 flex items-center justify-between">${esc(t('statSects'))}<i class="fa-solid fa-chevron-right text-[10px]"></i></div><div class="text-xl font-black text-white">${appState.sects.length}</div></button>
     </section>`;
 
     const toolbar = `<div class="flex flex-wrap items-center justify-between gap-2">
       <div class="inline-flex p-1 rounded-xl bg-[#111114] border border-zinc-800 gap-1">
-        <button type="button" onclick="leaderboardMode='players';renderLeaderboard()" class="chip ${leaderboardMode === 'players' ? 'chip-active' : ''}"><i class="fa-solid fa-user"></i>${esc(t('personalBoard'))}</button>
-        <button type="button" onclick="leaderboardMode='sects';activeTierId=null;renderLeaderboard()" class="chip ${leaderboardMode === 'sects' ? 'chip-active' : ''}"><i class="fa-solid fa-flag"></i>${esc(t('sectBoard'))}</button>
+        <button type="button" onclick="setLeaderboardMode('players')" class="chip ${leaderboardMode === 'players' ? 'chip-active' : ''}"><i class="fa-solid fa-user"></i>${esc(t('personalBoard'))}</button>
+        <button type="button" onclick="setLeaderboardMode('sects')" class="chip ${leaderboardMode === 'sects' ? 'chip-active' : ''}"><i class="fa-solid fa-flag"></i>${esc(t('sectBoard'))}</button>
       </div>
       ${leaderboardMode === 'players'
         ? `<input type="text" id="leaderboard-search" value="${esc(q)}" oninput="filterLeaderboardRows()" placeholder="${esc(t('searchPh'))}" class="ink-input px-3 py-1.5 text-xs w-full sm:w-56">`
@@ -2360,11 +2377,11 @@
         const isMine = myTierIdx === i;
         const isAdj = myTierIdx >= 0 && Math.abs(myTierIdx - i) === 1;
         const extraCls = active ? 'chip-active' : (isMine ? 'border-white text-white' : (isAdj ? 'border-emerald-500/60 text-emerald-300' : ''));
-        return `<button type="button" onclick="activeTierId='${tr.id}';tierIncludeAdj=false;renderLeaderboard()" class="chip ${extraCls}">${esc(tierName(tr))} <span class="opacity-70">${cnt}</span></button>`;
+        return `<button type="button" onclick="selectLeaderboardTier('${tr.id}',false)" class="chip ${extraCls}">${esc(tierName(tr))} <span class="opacity-70">${cnt}</span></button>`;
       }).join('');
 
       const tierStrip = `<div class="flex flex-wrap items-center gap-1.5">
-        <button type="button" onclick="activeTierId=null;renderLeaderboard()" class="chip ${!activeTierId ? 'chip-active' : ''}">${currentLang === 'en' ? 'All Tiers' : '全部段位'} <span class="opacity-70">${rankedPlayers.length}</span></button>
+        <button type="button" onclick="selectLeaderboardTier(null,false)" class="chip ${!activeTierId ? 'chip-active' : ''}">${currentLang === 'en' ? 'All Tiers' : '全部段位'} <span class="opacity-70">${rankedPlayers.length}</span></button>
         ${tierChips}
       </div>`;
 
@@ -2410,13 +2427,13 @@
           <section class="ink-card p-3.5 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-zinc-800">
               <div class="flex flex-wrap items-center gap-2">
-                <button type="button" onclick="activeTierId=null;renderLeaderboard()" class="btn btn-secondary px-2.5 py-1 text-[11px]"><i class="fa-solid fa-arrow-left"></i>${esc(t('backToAllBoard'))}</button>
+                <button type="button" onclick="selectLeaderboardTier(null,false)" class="btn btn-secondary px-2.5 py-1 text-[11px]"><i class="fa-solid fa-arrow-left"></i>${esc(t('backToAllBoard'))}</button>
                 <h3 class="serif-title text-base font-bold text-white">${esc(tierName(curTier))}</h3>
                 <span class="text-[11px] text-zinc-400 font-mono">${esc(tierRange(curTier))}</span>
               </div>
               <div class="inline-flex p-0.5 rounded-lg bg-zinc-900 border border-zinc-800 gap-0.5">
-                <button type="button" onclick="tierIncludeAdj=false;renderLeaderboard()" class="btn ${!tierIncludeAdj ? 'btn-cta' : 'btn-ghost'} px-2.5 py-1 text-[11px]">${esc(t('onlyThisTier'))}</button>
-                <button type="button" onclick="tierIncludeAdj=true;renderLeaderboard()" class="btn ${tierIncludeAdj ? 'btn-cta' : 'btn-ghost'} px-2.5 py-1 text-[11px]">${esc(t('includeAdjTier'))}</button>
+                <button type="button" onclick="setTierIncludeAdj(false)" class="btn ${!tierIncludeAdj ? 'btn-cta' : 'btn-ghost'} px-2.5 py-1 text-[11px]">${esc(t('onlyThisTier'))}</button>
+                <button type="button" onclick="setTierIncludeAdj(true)" class="btn ${tierIncludeAdj ? 'btn-cta' : 'btn-ghost'} px-2.5 py-1 text-[11px]">${esc(t('includeAdjTier'))}</button>
               </div>
             </div>
             <div class="space-y-2">${listHtml}</div>
@@ -2432,19 +2449,19 @@
           ${rankedPlayers.slice(0, 3).map((r, i) => {
             const pInfo = podiumLabels[i];
             const tr = getTier(r.stat.rating);
-            return `<button type="button" onclick="openPlayerDetail('${esc(r.player.id)}')" class="ink-card ${pInfo.border} p-3.5 text-left space-y-2 hover:bg-zinc-900/70 transition cursor-pointer">
-              <div class="flex items-center justify-between gap-2 text-[10.5px]">
+            return `<button type="button" onclick="openPlayerDetail('${esc(r.player.id)}')" class="w-full h-full flex flex-col justify-between ink-card ${pInfo.border} p-3.5 text-left space-y-2 hover:bg-zinc-900/70 transition cursor-pointer">
+              <div class="flex items-center justify-between gap-2 text-[10.5px] w-full">
                 <span class="font-bold text-zinc-200">${currentLang === 'en' ? pInfo.en : pInfo.zh}</span>
-                <span class="text-zinc-500">${esc(pInfo.prize)}</span>
+                <span class="text-zinc-500 truncate">${esc(pInfo.prize)}</span>
               </div>
-              <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center justify-between gap-2 w-full">
                 <div class="flex flex-wrap items-center gap-1.5 min-w-0">
                   <span class="font-bold text-sm sm:text-[15px] text-white break-all">${esc(r.player.name)}</span>
                   ${badgesHtml(r.player)}
                 </div>
                 <span class="text-xl font-black text-white shrink-0">${r.stat.rating}</span>
               </div>
-              <div class="flex items-center justify-between text-[11px] text-zinc-400">
+              <div class="flex items-center justify-between text-[11px] text-zinc-400 w-full">
                 <span>${esc(tierName(tr))}</span>
                 <span><span class="text-emerald-400">${r.stat.wins}勝</span> <span class="text-red-400">${r.stat.losses}敗</span></span>
               </div>
@@ -2496,7 +2513,7 @@
             </div>
             <div class="text-right shrink-0">
               <div class="text-xl font-black text-white leading-none">${sr.qualified ? sr.avg : '--'}</div>
-              <div class="text-[10.5px] text-zinc-400 mt-0.5">${sr.qualified ? `鎮派三傑均分` : `尚缺 ${3 - sr.members.length} 人入榜`}</div>
+              <div class="text-[10.5px] text-zinc-400 mt-0.5">${sr.qualified ? '鎮派三傑均分' : `尚缺 ${3 - sr.members.length} 人入榜`}</div>
             </div>
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400 pt-1.5 border-t border-zinc-800/80">
@@ -2600,10 +2617,13 @@
     if (scope === 'manage') {
       const s = getSect(sid);
       if (s) {
-        manageSectPreviewColor = col;
         const changed = col !== safeSectColor(s.color);
+        manageSectPreviewColor = col;
+        manageSectDirty = changed;
         const st = $('sm-color-status');
         if (st) { st.textContent = t(changed ? 'sectColorPreviewing' : 'sectColorSame'); st.className = `text-[10.5px] font-bold ${changed ? 'text-emerald-300' : 'text-zinc-400'}`; }
+        const revBtn = $('sm-revert-color-btn');
+        if (revBtn) revBtn.classList.toggle('hidden', !changed);
         const btn = $('sm-save-color-btn');
         if (btn) { btn.disabled = !changed; btn.className = `btn ${changed ? 'btn-cta' : 'btn-secondary'} px-3 py-1.5 text-xs shrink-0`; }
       }
@@ -2611,48 +2631,50 @@
       createSectPreviewColor = col;
     }
   }
-  const pickSectPaletteColor = (scope, hex, sid = '') => applyPaletteVisualInPlace(scope, hex, sid, true);
-  const previewSectPaletteColor = (scope, hex, sid = '') => applyPaletteVisualInPlace(scope, hex, sid, true);
-  function typeSectPaletteHex(scope, inputEl, sid = '') {
-    if (!inputEl) return;
-    const raw = String(inputEl.value || '').trim();
-    if (/^#?[0-9a-f]{6}$/i.test(raw)) applyPaletteVisualInPlace(scope, raw, sid, false);
+  function switchSectTab(tab) {
+    sectSubTab = tab;
+    if (tab !== 'manage') {
+      manageSectDirty = false;
+      manageSectLoadedId = '';
+      manageSectPreviewColor = '';
+    }
+    renderSects();
   }
-  function blurSectPaletteHex(scope, inputEl, sid = '') {
-    if (!inputEl) return;
-    const norm = normalizeHexColor(inputEl.value);
-    if (norm) applyPaletteVisualInPlace(scope, norm, sid, true);
-    else inputEl.value = safeSectColor($(getPaletteDomIds(scope).input)?.value).toUpperCase();
+  function selectAdminManagedSect(sid) {
+    adminManagedSectId = sid;
+    const s = getSect(sid);
+    manageSectLoadedId = s ? s.id : '';
+    manageSectPreviewColor = s ? safeSectColor(s.color) : '';
+    manageSectDirty = false;
+    renderSects();
   }
-  function selectCreateSectColor(hex) { pickSectPaletteColor('create', hex); }
-  function updateCreateSectPreview() {
-    const nm = $('cs-name')?.value.trim() || (currentLang === 'en' ? 'Sect Name' : '門派名');
-    const col = safeSectColor($('cs-color')?.value || createSectPreviewColor);
-    const pv = $('cs-seal-preview');
-    if (pv) { pv.textContent = nm; pv.style.borderColor = col; pv.style.color = col; pv.style.background = hexRgba(col, 0.14); }
-    if ($('cs-color-meta')) $('cs-color-meta').textContent = formatSectColorMeta(col);
+  function openManageSect(sid) {
+    sectSubTab = 'manage';
+    adminManagedSectId = sid;
+    const s = getSect(sid);
+    manageSectLoadedId = s ? s.id : '';
+    manageSectPreviewColor = s ? safeSectColor(s.color) : '';
+    manageSectDirty = false;
+    renderSects();
   }
-  function selectManageSectColor(hex, sid) { pickSectPaletteColor('manage', hex, sid); }
-  function selectAseColor(hex) { pickSectPaletteColor('admin', hex); }
-  function updateAdminSectPreview() {
-    const nm = $('ase-name')?.value.trim() || (currentLang === 'en' ? 'Sect Name' : '門派名');
-    const col = safeSectColor($('ase-color')?.value);
-    const pv = $('ase-seal-preview');
-    if (pv) { pv.textContent = nm; pv.style.borderColor = col; pv.style.color = col; pv.style.background = hexRgba(col, 0.14); }
-    if ($('ase-color-meta')) $('ase-color-meta').textContent = formatSectColorMeta(col, $('ase-id')?.value || '');
+  function revertManageSectColor(sid) {
+    const s = getSect(sid);
+    if (!s) return;
+    manageSectDirty = false;
+    manageSectPreviewColor = safeSectColor(s.color);
+    applyPaletteVisualInPlace('manage', manageSectPreviewColor, sid, true);
   }
-
-  function switchSectTab(tab) { sectSubTab = tab; renderSects(); }
-  function selectAdminManagedSect(sid) { adminManagedSectId = sid; const s = getSect(sid); if (s) manageSectPreviewColor = safeSectColor(s.color); renderSects(); }
 
   function renderSects() {
     const me = getPlayer(currentPlayerId);
     const myLedSects = me ? appState.sects.filter(s => s.leaderId === me.id) : [];
     const managedList = isAdminUnlocked ? appState.sects : myLedSects;
     const canManage = managedList.length > 0;
-    const myInvites = me ? appState.sectInvites.filter(i => i.playerId === me.id) : [];
-    const myApps = me ? appState.sectApplications.filter(a => a.playerId === me.id) : [];
-    const pendingApproveCnt = managedList.reduce((acc, s) => acc + appState.sectApplications.filter(a => a.sectId === s.id).length, 0);
+    const myInvites = me ? getValidSectInvites(me.id) : [];
+    const myApps = me ? getValidSectApplications().filter(a => a.playerId === me.id) : [];
+    const pendingBySect = new Map();
+    managedList.forEach(s => pendingBySect.set(s.id, getValidSectApplications(s.id).length));
+    const pendingApproveCnt = managedList.reduce((acc, s) => acc + (pendingBySect.get(s.id) || 0), 0);
 
     if (sectSubTab === 'manage' && !canManage) sectSubTab = 'all';
     const subTabs = `<div class="flex flex-wrap gap-1.5">
@@ -2671,20 +2693,27 @@
         const alreadyIn = me && me.sectId === s.id;
         const applied = me && myApps.some(a => a.sectId === s.id);
         const canJoin = me && !me.sectId && appState.settings.allowPlayerJoinSect !== false && disciples.length < MAX_DISCIPLES;
-        return `<div class="ink-card p-3.5 space-y-2.5">
-          <div class="flex items-start justify-between gap-2">
-            <div class="space-y-1 min-w-0">
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span class="sect-seal text-xs px-2 py-0.5" style="border-color:${col};color:${col};background:${hexRgba(col, 0.14)}">${esc(s.name)}</span>
-                ${alreadyIn ? `<span class="text-[10.5px] text-emerald-400 font-bold">本派</span>` : ''}
+        const sPendingCnt = getValidSectApplications(s.id).length;
+        const canReviewThis = (isAdminUnlocked || (me && s.leaderId === me.id)) && sPendingCnt > 0;
+        return `<div class="ink-card p-3.5 space-y-2.5 flex flex-col justify-between">
+          <div class="space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="space-y-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="sect-seal text-xs px-2 py-0.5" style="border-color:${col};color:${col};background:${hexRgba(col, 0.14)}">${esc(s.name)}</span>
+                  ${alreadyIn ? `<span class="text-[10.5px] text-emerald-400 font-bold">本派</span>` : ''}
+                </div>
+                <div class="text-[11px] text-zinc-400">掌門：${master ? esc(master.name) : '暫缺（掌櫃代管）'}・弟子 ${disciples.length}/${MAX_DISCIPLES}</div>
               </div>
-              <div class="text-[11px] text-zinc-400">掌門：${master ? esc(master.name) : '暫缺（掌櫃代管）'}・弟子 ${disciples.length}/${MAX_DISCIPLES}</div>
+              <div class="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                ${canReviewThis ? `<button type="button" onclick="openManageSect('${esc(s.id)}')" class="btn btn-danger-outline px-2.5 py-1 text-[11px]">待審 <span class="badge-red">${sPendingCnt}</span></button>` : ''}
+                ${applied ? `<button type="button" onclick="handleCancelApp('${esc(myApps.find(a => a.sectId === s.id).id)}')" class="btn btn-danger-outline px-2.5 py-1 text-[11px]">取消申請</button>`
+                  : (canJoin ? `<button type="button" onclick="openApplySect('${esc(s.id)}')" class="btn btn-cta px-2.5 py-1 text-[11px]">申請入門</button>` : '')}
+              </div>
             </div>
-            ${applied ? `<button type="button" onclick="handleCancelApp('${esc(myApps.find(a => a.sectId === s.id).id)}')" class="btn btn-danger-outline px-2.5 py-1 text-[11px] shrink-0">取消申請</button>`
-              : (canJoin ? `<button type="button" onclick="openApplySect('${esc(s.id)}')" class="btn btn-cta px-2.5 py-1 text-[11px] shrink-0">申請入門</button>` : '')}
+            ${s.desc ? `<p class="text-xs text-zinc-300 leading-relaxed">${esc(s.desc)}</p>` : ''}
           </div>
-          ${s.desc ? `<p class="text-xs text-zinc-300 leading-relaxed">${esc(s.desc)}</p>` : ''}
-          <div class="flex flex-wrap gap-1.5 pt-1 border-t border-zinc-800/80">
+          <div class="flex flex-wrap gap-1.5 pt-2 border-t border-zinc-800/80">
             ${getSectMembers(s.id).map(m => `<button type="button" onclick="openPlayerDetail('${esc(m.id)}')" class="px-2 py-0.5 rounded border border-zinc-700 bg-zinc-900 text-[11px] text-zinc-200 hover:border-zinc-400 cursor-pointer inline-flex items-center gap-1">${m.id === s.leaderId ? `<span class="text-[9.5px] text-white font-black">掌</span>` : ''}${esc(m.name)}</button>`).join('') || `<span class="text-[11px] text-zinc-500">暫無成員</span>`}
           </div>
         </div>`;
@@ -2709,7 +2738,7 @@
         const mySectHtml = mySect ? `<div class="ink-card p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2"><span class="sect-seal text-sm px-2.5 py-0.5" style="border-color:${safeSectColor(mySect.color)};color:${safeSectColor(mySect.color)};background:${hexRgba(mySect.color,0.14)}">${esc(mySect.name)}</span>${mySect.leaderId === me.id ? `<span class="master-seal">掌門</span>` : ''}</div>
-            ${mySect.leaderId !== me.id ? `<button type="button" onclick="handleLeaveSect()" class="btn btn-danger-outline px-2.5 py-1 text-xs">退出門派</button>` : `<button type="button" onclick="switchSectTab('manage')" class="btn btn-cta px-2.5 py-1 text-xs">進入掌門事務</button>`}
+            ${mySect.leaderId !== me.id ? `<button type="button" onclick="handleLeaveSect()" class="btn btn-danger-outline px-2.5 py-1 text-xs">退出門派</button>` : `<button type="button" onclick="openManageSect('${esc(mySect.id)}')" class="btn btn-cta px-2.5 py-1 text-xs">進入掌門事務</button>`}
           </div>
           <div class="text-xs text-zinc-400">同門成員（含掌門共 ${getSectMembers(mySect.id).length} 人，弟子 ${getSectDisciples(mySect).length}/${MAX_DISCIPLES}）</div>
           <div class="flex flex-wrap gap-1.5">${getSectMembers(mySect.id).map(m => `<button type="button" onclick="openPlayerDetail('${esc(m.id)}')" class="ink-subcard px-2.5 py-1.5 text-xs text-white hover:border-zinc-400 cursor-pointer inline-flex items-center gap-1.5">${esc(m.name)}${m.id === mySect.leaderId ? `<span class="master-seal">掌</span>` : ''}</button>`).join('')}</div>
@@ -2721,18 +2750,39 @@
       if (!target) body = `<div class="ink-card p-6 text-center text-xs text-zinc-500">無可管理門派</div>`;
       else {
         adminManagedSectId = target.id;
-        const activeCol = safeSectColor(manageSectPreviewColor || target.color);
+        // 每次切換門派或尚未手動試色時，一律同步該門派的真實雲端印色
+        if (manageSectLoadedId !== target.id || !manageSectDirty) {
+          manageSectLoadedId = target.id;
+          manageSectPreviewColor = safeSectColor(target.color);
+          manageSectDirty = false;
+        }
         const savedCol = safeSectColor(target.color);
+        const activeCol = safeSectColor(manageSectPreviewColor || savedCol);
         const changed = activeCol !== savedCol;
-        const apps = appState.sectApplications.filter(a => a.sectId === target.id);
+        const apps = getValidSectApplications(target.id);
+        const otherPendingSects = managedList.filter(s => s.id !== target.id && (pendingBySect.get(s.id) || 0) > 0);
+        const orphanCnt = isAdminUnlocked ? (getOrphanSectApplications().length + getOrphanSectInvites().length) : 0;
         const disciples = getSectDisciples(target);
         const freePlayers = appState.players.filter(p => !p.sectId);
-        const pickerSel = managedList.length > 1 ? `<select onchange="selectAdminManagedSect(this.value)" class="ink-input px-3 py-1.5 text-xs">${managedList.map(s => `<option value="${esc(s.id)}" ${s.id === target.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>` : '';
+        const pickerSel = managedList.length > 1 ? `<select onchange="selectAdminManagedSect(this.value)" class="ink-input px-3 py-1.5 text-xs">${managedList.map(s => {
+          const c = pendingBySect.get(s.id) || 0;
+          return `<option value="${esc(s.id)}" ${s.id === target.id ? 'selected' : ''}>${esc(s.name)}${c ? ` (待審 ${c})` : ''}</option>`;
+        }).join('')}</select>` : '';
+        const otherPendingHtml = otherPendingSects.length ? `<div class="ink-subcard p-2.5 border-red-600/60 bg-red-950/20 flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs text-red-200"><i class="fa-solid fa-bell mr-1.5 text-red-400"></i>其他門派尚有待審入門申請：</span>
+          <div class="flex flex-wrap gap-1.5">${otherPendingSects.map(s => `<button type="button" onclick="selectAdminManagedSect('${esc(s.id)}')" class="btn btn-danger-outline px-2.5 py-1 text-[11px]">${esc(s.name)} <span class="badge-red">${pendingBySect.get(s.id)}</span></button>`).join('')}</div>
+        </div>` : '';
+        const orphanHtml = orphanCnt > 0 ? `<div class="ink-subcard p-2.5 border-zinc-600 flex flex-wrap items-center justify-between gap-2">
+          <span class="text-[11.5px] text-zinc-300">偵測到 ${orphanCnt} 筆失效舊申請／邀請紀錄（玩家已刪或已入派）</span>
+          <button type="button" onclick="purgeOrphanSectRecords()" class="btn btn-danger-outline px-2.5 py-1 text-[11px]">一鍵清理</button>
+        </div>` : '';
         body = `<div class="ink-card p-4 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-zinc-800">
             <div class="flex flex-wrap items-center gap-2"><span class="serif-title text-base font-bold text-white">掌門事務</span>${pickerSel}</div>
             <button type="button" onclick="handleDisbandSect('${esc(target.id)}')" class="btn btn-danger-outline px-2.5 py-1 text-[11px]">解散門派</button>
           </div>
+          ${otherPendingHtml}
+          ${orphanHtml}
           <!-- 掌門即時試色與修改門派印色 -->
           <div class="ink-subcard p-3 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -2741,8 +2791,9 @@
                 <span id="sm-seal-preview" class="sect-seal" style="border-color:${activeCol};color:${activeCol};background:${hexRgba(activeCol,0.14)}">${esc(target.name)}</span>
                 <span id="sm-color-meta" class="text-[10.5px] text-zinc-300">${esc(formatSectColorMeta(activeCol, target.id))}</span>
               </div>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <span id="sm-color-status" class="text-[10.5px] font-bold ${changed ? 'text-emerald-300' : 'text-zinc-400'}">${esc(t(changed ? 'sectColorPreviewing' : 'sectColorSame'))}</span>
+                <button type="button" id="sm-revert-color-btn" onclick="revertManageSectColor('${esc(target.id)}')" class="btn btn-secondary px-2.5 py-1.5 text-xs shrink-0 ${changed ? '' : 'hidden'}">${esc(t('sectColorRevertBtn'))}</button>
                 <button type="button" id="sm-save-color-btn" ${changed ? '' : 'disabled'} onclick="handleUpdateSectColor('${esc(target.id)}')" class="btn ${changed ? 'btn-cta' : 'btn-secondary'} px-3 py-1.5 text-xs shrink-0">${esc(t('sectColorSaveBtn'))}</button>
               </div>
             </div>
@@ -2754,7 +2805,7 @@
           <div class="space-y-2">
             <h4 class="text-xs font-bold text-zinc-200">待審入門申請（${apps.length}）</h4>
             ${apps.length ? apps.map(a => {
-              const ap = getPlayer(a.playerId); if (!ap) return '';
+              const ap = getPlayer(a.playerId);
               return `<div class="ink-subcard p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div><b class="text-white">${esc(ap.name)}</b>${a.note ? `<span class="text-zinc-400 ml-2">「${esc(a.note)}」</span>` : ''}</div>
                 <div class="flex gap-1.5">
@@ -2816,8 +2867,8 @@
   function renderArena() {
     const me = getPlayer(currentPlayerId);
     const tabs = `<div class="inline-flex p-1 rounded-xl bg-[#111114] border border-zinc-800 gap-1">
-      <button type="button" onclick="arenaSubTab='quick';renderArena()" class="chip ${arenaSubTab === 'quick' ? 'chip-active' : ''}"><i class="fa-solid fa-bolt"></i>${esc(t('quickTab'))}</button>
-      <button type="button" onclick="arenaSubTab='live';renderArena()" class="chip ${arenaSubTab === 'live' ? 'chip-active' : ''}"><i class="fa-solid fa-yin-yang"></i>${esc(t('liveTab'))}</button>
+      <button type="button" onclick="switchArenaTab('quick')" class="chip ${arenaSubTab === 'quick' ? 'chip-active' : ''}"><i class="fa-solid fa-bolt"></i>${esc(t('quickTab'))}</button>
+      <button type="button" onclick="switchArenaTab('live')" class="chip ${arenaSubTab === 'live' ? 'chip-active' : ''}"><i class="fa-solid fa-yin-yang"></i>${esc(t('liveTab'))}</button>
     </div>`;
     const playerOpts = (selectedId = '', excludeId = '') => appState.players.filter(p => p.id !== excludeId).map(p => {
       const r = rankedPlayers.find(x => x.player.id === p.id);
@@ -2871,8 +2922,8 @@
       const finished = liveScore.a >= 3 || liveScore.b >= 3;
       panel = `<div class="ink-card p-4 space-y-3 text-xs">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <select id="live-a-sel" onchange="liveScore.aId=this.value;renderArena()" class="ink-input px-3 py-2 text-xs">${playerOpts(aId)}</select>
-          <select id="live-b-sel" onchange="liveScore.bId=this.value;renderArena()" class="ink-input px-3 py-2 text-xs"><option value="">選擇乙方</option>${playerOpts(bId)}</select>
+          <select id="live-a-sel" onchange="setLivePlayer('a',this.value)" class="ink-input px-3 py-2 text-xs">${playerOpts(aId)}</select>
+          <select id="live-b-sel" onchange="setLivePlayer('b',this.value)" class="ink-input px-3 py-2 text-xs"><option value="">選擇乙方</option>${playerOpts(bId)}</select>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <button type="button" onclick="tossLiveCoin()" class="btn btn-secondary px-3 py-1.5 text-xs"><i class="fa-solid fa-coins"></i>擲幣決定開球</button>
@@ -3056,6 +3107,7 @@
     const r = appState.pendingReports.find(x => x.id === id);
     if (!r) return;
     if (!force && currentPlayerId !== r.aId && currentPlayerId !== r.bId) return toast('僅對戰雙方可確認', 'error');
+    if (!force && ((currentPlayerId === r.aId && r.aConfirmed) || (currentPlayerId === r.bId && r.bConfirmed))) return toast('您已確認過此場戰報', 'info');
     appState.pendingReports = appState.pendingReports.filter(x => x.id !== id);
     appState.matches.unshift({
       id: uid('m'), aId: r.aId, bId: r.bId, scoreA: r.scoreA, scoreB: r.scoreB,
@@ -3121,23 +3173,25 @@
 
     const bar = `<div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap gap-1.5">
-        ${['all','open','active', ...(isAdminUnlocked ? ['draft'] : []), 'done'].map(k => `<button type="button" onclick="eventsFilter='${k}';renderEvents()" class="chip ${eventsFilter === k ? 'chip-active' : ''}">${k === 'all' ? '全部' : eventStatusLabel(k)}</button>`).join('')}
+        ${['all','open','active', ...(isAdminUnlocked ? ['draft'] : []), 'done'].map(k => `<button type="button" onclick="setEventsFilter('${k}')" class="chip ${eventsFilter === k ? 'chip-active' : ''}">${k === 'all' ? '全部' : eventStatusLabel(k)}</button>`).join('')}
       </div>
       ${isAdminUnlocked ? `<button type="button" onclick="openEventForm()" class="btn btn-cta px-3 py-1.5 text-xs"><i class="fa-solid fa-plus"></i>籌辦新活動</button>` : ''}
     </div>`;
 
     const cards = filtered.length ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">${filtered.map(ev => {
       const stCls = ev.status === 'open' ? 'border-emerald-500/60 text-emerald-300' : (ev.status === 'active' ? 'border-white text-white' : (ev.status === 'draft' ? 'border-zinc-700 text-zinc-400' : 'border-zinc-600 text-zinc-300'));
-      return `<button type="button" onclick="openEventDetail('${esc(ev.id)}')" class="ink-card p-3.5 text-left space-y-2 hover:border-zinc-500 transition cursor-pointer">
-        <div class="flex items-start justify-between gap-2">
-          <div class="min-w-0">
-            <div class="font-bold text-sm text-white truncate">${esc(ev.title)}</div>
-            <div class="text-[11px] text-zinc-400 mt-0.5">${esc(eventTypeLabel(ev.type))}${ev.date ? `・${esc(ev.date)}` : ''}</div>
+      return `<button type="button" onclick="openEventDetail('${esc(ev.id)}')" class="w-full h-full flex flex-col justify-between ink-card p-3.5 text-left space-y-2 hover:border-zinc-500 transition cursor-pointer">
+        <div class="space-y-2 w-full">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-bold text-sm text-white truncate">${esc(ev.title)}</div>
+              <div class="text-[11px] text-zinc-400 mt-0.5">${esc(eventTypeLabel(ev.type))}${ev.date ? `・${esc(ev.date)}` : ''}</div>
+            </div>
+            <span class="px-2 py-0.5 rounded border text-[10px] font-bold shrink-0 ${stCls}">${esc(eventStatusLabel(ev.status))}</span>
           </div>
-          <span class="px-2 py-0.5 rounded border text-[10px] font-bold shrink-0 ${stCls}">${esc(eventStatusLabel(ev.status))}</span>
+          ${ev.desc ? `<p class="text-[11.5px] text-zinc-400 line-clamp-2">${esc(ev.desc)}</p>` : ''}
         </div>
-        ${ev.desc ? `<p class="text-[11.5px] text-zinc-400 line-clamp-2">${esc(ev.desc)}</p>` : ''}
-        <div class="flex items-center justify-between text-[11px] text-zinc-400 pt-1 border-t border-zinc-800/80">
+        <div class="flex items-center justify-between text-[11px] text-zinc-400 pt-1.5 border-t border-zinc-800/80 w-full">
           <span>參與：${ev.participants.length}</span>
           ${ev.champion ? `<span class="text-white font-bold">冠軍：${esc(ev.champion)}</span>` : `<span>${ev.reward ? esc(ev.reward) : '不影響排位積分'}</span>`}
         </div>
@@ -3227,28 +3281,29 @@
       ${isAdminUnlocked ? `<div class="flex gap-1.5 pt-1"><input type="text" id="ev-add-custom-name" class="ink-input flex-1 px-2.5 py-1.5 text-xs" placeholder="掌櫃手動加入選手／搭檔／戰隊名"><button type="button" onclick="addEventCustomParticipant('${esc(ev.id)}')" class="btn btn-secondary px-2.5 py-1.5 text-xs shrink-0">加入</button></div>` : ''}
     </div>`;
 
-    // 專屬模組：鎮魔塔（內嵌編輯樓層，無 prompt）
+    // 專屬模組：鎮魔塔（內嵌編輯樓層，無 prompt；已移除重複錯誤區塊）
     if (ev.type === 'tower') {
       const sortedFloors = [...ev.floors].sort((a, b) => Number(b.num) - Number(a.num));
+      const floorsHtml = sortedFloors.map(fl => {
+        if (isAdminUnlocked && towerEditingFloorId === fl.id) {
+          return `<div class="ink-subcard p-2.5 space-y-2 border-zinc-500">
+            <div class="grid grid-cols-3 gap-1.5">
+              <input type="number" id="fl-edit-num" value="${fl.num}" class="ink-input px-2 py-1 text-xs" placeholder="層數">
+              <input type="text" id="fl-edit-name" value="${esc(fl.name)}" class="ink-input col-span-2 px-2 py-1 text-xs" placeholder="樓層名">
+            </div>
+            <input type="text" id="fl-edit-guardian" value="${esc(fl.guardian || '')}" class="ink-input w-full px-2 py-1 text-xs" placeholder="守關者（選填）">
+            <input type="text" id="fl-edit-rule" value="${esc(fl.rule || '')}" class="ink-input w-full px-2 py-1 text-xs" placeholder="本層規則（選填）">
+            <div class="flex gap-1.5"><button type="button" onclick="saveTowerFloor('${esc(ev.id)}','${esc(fl.id)}')" class="btn btn-cta px-2.5 py-1 text-[11px]">儲存</button><button type="button" onclick="setTowerEditingFloor(null)" class="btn btn-secondary px-2.5 py-1 text-[11px]">取消</button><button type="button" onclick="deleteTowerFloor('${esc(ev.id)}','${esc(fl.id)}')" class="btn btn-danger-outline px-2.5 py-1 text-[11px] ml-auto">刪層</button></div>
+          </div>`;
+        }
+        return `<div class="ink-subcard px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div><span class="font-bold text-white">F${fl.num}・${esc(fl.name)}</span>${fl.guardian ? `<span class="text-zinc-300 ml-2">守關：${esc(fl.guardian)}</span>` : ''}${fl.rule ? `<div class="text-[10.5px] text-zinc-400">${esc(fl.rule)}</div>` : ''}</div>
+          ${isAdminUnlocked ? `<button type="button" onclick="setTowerEditingFloor('${esc(fl.id)}')" class="btn btn-secondary px-2 py-0.5 text-[10.5px]">編輯</button>` : ''}
+        </div>`;
+      }).join('');
       html += `<div class="space-y-2 pt-2 border-t border-zinc-800">
         <div class="flex items-center justify-between"><h4 class="font-bold text-white">鎮魔塔樓層圖（由頂至底）</h4>${isAdminUnlocked ? `<button type="button" onclick="addTowerFloor('${esc(ev.id)}')" class="btn btn-secondary px-2 py-1 text-[11px]"><i class="fa-solid fa-plus"></i>新增層數</button>` : ''}</div>
-        <div class="space-y-1.5">${sortedFloors.map(fl => {
-          if (isAdminUnlocked && towerEditingFloorId === fl.id) {
-            return `<div class="ink-subcard p-2.5 space-y-2 border-zinc-500">
-              <div class="grid grid-cols-3 gap-1.5">
-                <input type="number" id="fl-edit-num" value="${fl.num}" class="ink-input px-2 py-1 text-xs" placeholder="層數">
-                <input type="text" id="fl-edit-name" value="${esc(fl.name)}" class="ink-input col-span-2 px-2 py-1 text-xs" placeholder="樓層名">
-              </div>
-              <input type="text" id="fl-edit-guardian" value="${esc(fl.guardian || '')}" class="ink-input w-full px-2 py-1 text-xs" placeholder="守關者（選填）">
-              <input type="text" id="fl-edit-rule" value="${esc(fl.rule || '')}" class="ink-input w-full px-2 py-1 text-xs" placeholder="本層規則（選填）">
-              <div class="flex gap-1.5"><button type="button" onclick="saveTowerFloor('${esc(ev.id)}','${esc(fl.id)}')" class="btn btn-cta px-2.5 py-1 text-[11px]">儲存</button><button type="button" onclick="towerEditingFloorId=null;renderEventDetailModal()" class="btn btn-secondary px-2.5 py-1 text-[11px]">取消</button><button type="button" onclick="deleteTowerFloor('${esc(ev.id)}','${esc(fl.id)}')" class="btn btn-danger-outline px-2.5 py-1 text-[11px] ml-auto">刪層</button></div>
-            </div>`;
-          }
-          return `<div class="ink-subcard px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-            <div><span class="font-bold text-white">F${fl.num}・${esc(fl.name)}</span>${fl.guardian ? `<span class="text-zinc-300 ml-2">守關：${esc(fl.guardian)}</span>` : ''}${fl.rule ? `<div class="text-[10.5px] text-zinc-400">${esc(fl.rule)}</div>` : ''}</div>
-            ${isAdminUnlocked ? `<button type="button" onclick="towerEditingFloorId='${esc(fl.id)}';renderEventDetailModal()" class="btn btn-secondary px-2 py-0.5 text-[10.5px]">編輯</button>` : ''}
-          </div>`;
-        }).join('')}</div>
+        <div class="space-y-1.5">${floorsHtml}</div>
         <h4 class="font-bold text-white pt-2">闖關進度榜</h4>
         <div class="space-y-1.5">${[...ev.participants].sort((a,b) => (ev.progress[b.id]||0) - (ev.progress[a.id]||0)).map(pt => {
           const fl = Number(ev.progress[pt.id] || 0);
@@ -3339,7 +3394,6 @@
     let P = 2; while (P < shuffled.length) P *= 2;
     const byes = P - shuffled.length;
     const pairCnt = P / 2;
-    // 均衡分散輪空，避免出現空對空
     const round1 = Array.from({ length: pairCnt }, () => ({ aName: '', bName: '', winner: '' }));
     let ptr = 0;
     for (let i = 0; i < pairCnt; i++) { round1[i].aName = shuffled[ptr++]?.name || ''; }
@@ -3350,7 +3404,6 @@
       size = size / 2;
       rounds.push(Array.from({ length: size }, () => ({ aName: '', bName: '', winner: '' })));
     }
-    // 自動將輪空者晉級至下一輪
     round1.forEach((m, mi) => {
       if (m.aName && !m.bName && rounds[1]) {
         m.winner = 'a';
@@ -3484,10 +3537,10 @@
   /* ===== 分頁 8：歷屆殿堂 ===== */
   function renderHall() {
     const pastHtml = appState.pastSeasons.length ? appState.pastSeasons.map(ps => `<section class="ink-card p-4 space-y-2 text-xs">
-      <div class="flex items-center justify-between"><h3 class="serif-title text-base font-bold text-white">${esc(ps.name)}</h3><span class="text-zinc-500 font-mono">${esc(ps.startDate)} → ${esc(ps.endDate)}</span></div>
+      <div class="flex items-center justify-between gap-2 flex-wrap"><h3 class="serif-title text-base font-bold text-white">${esc(ps.name)}</h3><span class="text-zinc-500 font-mono">${esc(ps.startDate)} → ${esc(ps.endDate)}</span></div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        <div class="ink-subcard p-2.5 space-y-1"><div class="text-zinc-400 font-bold">個人前三甲</div>${(ps.topPlayers || []).map((tp,i) => `<div class="flex justify-between"><span>#${i+1} ${esc(tp.name)}</span><span class="font-mono text-white">${tp.rating}</span></div>`).join('') || '--'}</div>
-        <div class="ink-subcard p-2.5 space-y-1"><div class="text-zinc-400 font-bold">門派前三甲</div>${(ps.topSects || []).map((ts,i) => `<div class="flex justify-between"><span>#${i+1} ${esc(ts.name)}</span><span class="font-mono text-white">${ts.avg}</span></div>`).join('') || '--'}</div>
+        <div class="ink-subcard p-2.5 space-y-1"><div class="text-zinc-400 font-bold">個人前三甲</div>${(ps.topPlayers || []).map((tp,i) => `<div class="flex justify-between gap-2"><span class="truncate">#${i+1} ${esc(tp.name)}</span><span class="font-mono text-white shrink-0">${tp.rating}</span></div>`).join('') || '--'}</div>
+        <div class="ink-subcard p-2.5 space-y-1"><div class="text-zinc-400 font-bold">門派前三甲</div>${(ps.topSects || []).map((ts,i) => `<div class="flex justify-between gap-2"><span class="truncate">#${i+1} ${esc(ts.name)}</span><span class="font-mono text-white shrink-0">${ts.avg}</span></div>`).join('') || '--'}</div>
       </div>
     </section>`).join('') : `<div class="ink-card p-6 text-center text-xs text-zinc-500">尚未有已結算封存的賽季</div>`;
 
@@ -3513,7 +3566,7 @@
         { id: 'events', label: `活動 (${appState.events.length})` },
         { id: 'settings', label: '計分與賽季' },
         { id: 'security', label: '安全・備份・圖示' }
-      ].map(it => `<button type="button" onclick="adminSubTab='${it.id}';renderAdmin()" class="chip ${adminSubTab === it.id ? 'chip-active' : ''}">${it.label}</button>`).join('')}
+      ].map(it => `<button type="button" onclick="switchAdminSubTab('${it.id}')" class="chip ${adminSubTab === it.id ? 'chip-active' : ''}">${it.label}</button>`).join('')}
     </div>`;
 
     let body = '';
@@ -3663,6 +3716,9 @@
       needSavePlayers = true;
     }
     currentPlayerId = p.id;
+    manageSectDirty = false;
+    manageSectLoadedId = '';
+    manageSectPreviewColor = '';
     saveSessionLocal(p.id, remember);
     if (remember && cloudState.uid) {
       if (!Array.isArray(p.autoLoginUids)) p.autoLoginUids = [];
@@ -3714,6 +3770,9 @@
       await persistPatch(['players']);
     }
     currentPlayerId = null;
+    manageSectDirty = false;
+    manageSectLoadedId = '';
+    manageSectPreviewColor = '';
     clearSessionLocal();
     closeNavDrawer();
     toast('已登出', 'info');
@@ -3878,6 +3937,7 @@
     e.preventDefault();
     const me = getPlayer(currentPlayerId);
     if (!me && !isAdminUnlocked) return openAuthModal('login');
+    if (!isAdminUnlocked && appState.settings.allowPlayerCreateSect === false) return toast('掌櫃目前關閉自行創立門派', 'error');
     const name = $('cs-name').value.trim().slice(0, 10);
     if (!name) return;
     if (name === '邪修') return toast('「邪修」為保留印記名稱，請換一個門派名', 'error');
@@ -3887,9 +3947,19 @@
     const color = safeSectColor($('cs-color').value || createSectPreviewColor);
     const id = uid('sect');
     appState.sects.push({ id, name, color, leaderId: me ? me.id : '', desc: $('cs-desc').value.trim(), createdAt: Date.now() });
-    if (me) me.sectId = id;
-    sectSubTab = 'manage'; adminManagedSectId = id; manageSectPreviewColor = color;
-    await persistPatch(['sects', 'players']);
+    const keys = ['sects', 'players'];
+    if (me) {
+      me.sectId = id;
+      const prevAppLen = appState.sectApplications.length;
+      const prevInvLen = appState.sectInvites.length;
+      appState.sectApplications = appState.sectApplications.filter(a => a.playerId !== me.id);
+      appState.sectInvites = appState.sectInvites.filter(i => i.playerId !== me.id);
+      if (appState.sectApplications.length !== prevAppLen) keys.push('sectApplications');
+      if (appState.sectInvites.length !== prevInvLen) keys.push('sectInvites');
+    }
+    createSectPreviewColor = '#d4d4d8';
+    sectSubTab = 'manage'; adminManagedSectId = id; manageSectLoadedId = id; manageSectPreviewColor = color; manageSectDirty = false;
+    await persistPatch(keys);
     toast(`恭喜「${name}」開宗立派！`, 'success');
   }
   async function handleUpdateSectColor(sid) {
@@ -3897,14 +3967,33 @@
     const isLeader = currentPlayerId && s.leaderId === currentPlayerId;
     if (!isLeader && !isAdminUnlocked) return toast('僅限本派掌門或掌櫃修改印色', 'error');
     const next = safeSectColor($('sm-selected-color')?.value || manageSectPreviewColor);
-    s.color = next; manageSectPreviewColor = next;
+    s.color = next;
+    manageSectLoadedId = sid;
+    manageSectPreviewColor = next;
+    manageSectDirty = false;
     await persistPatch(['sects']);
     toast('門派印色已儲存並套用全站', 'success');
+  }
+  async function purgeOrphanSectRecords() {
+    if (!isAdminUnlocked) return;
+    const validAppIds = new Set(getValidSectApplications().map(a => a.id));
+    const validInvIds = new Set(getValidSectInvites().map(i => i.id));
+    const removed = (appState.sectApplications.length - validAppIds.size) + (appState.sectInvites.length - validInvIds.size);
+    if (removed <= 0) return toast('目前無失效申請或邀請紀錄', 'info');
+    appState.sectApplications = appState.sectApplications.filter(a => validAppIds.has(a.id));
+    appState.sectInvites = appState.sectInvites.filter(i => validInvIds.has(i.id));
+    await persistPatch(['sectApplications', 'sectInvites']);
+    toast(`已清理 ${removed} 筆失效紀錄`, 'success');
   }
   async function handleApproveApp(appId) {
     const a = appState.sectApplications.find(x => x.id === appId); if (!a) return;
     const s = getSect(a.sectId), p = getPlayer(a.playerId);
-    if (!s || !p) return;
+    if (!s || !p || p.sectId) {
+      appState.sectApplications = appState.sectApplications.filter(x => x.id !== appId);
+      await persistPatch(['sectApplications']);
+      toast('該申請已失效，已自動移除', 'info');
+      return;
+    }
     if (getSectDisciples(s).length >= MAX_DISCIPLES) return toast(`弟子名額已滿（${MAX_DISCIPLES}/${MAX_DISCIPLES}）`, 'error');
     p.sectId = s.id;
     appState.sectApplications = appState.sectApplications.filter(x => x.playerId !== p.id);
@@ -3927,7 +4016,12 @@
   async function handleAcceptInvite(invId) {
     const inv = appState.sectInvites.find(i => i.id === invId); if (!inv) return;
     const s = getSect(inv.sectId), p = getPlayer(inv.playerId);
-    if (!s || !p) return;
+    if (!s || !p || p.sectId) {
+      appState.sectInvites = appState.sectInvites.filter(i => i.id !== invId);
+      await persistPatch(['sectInvites']);
+      toast('該邀請已失效，已自動移除', 'info');
+      return;
+    }
     if (getSectDisciples(s).length >= MAX_DISCIPLES) return toast('該派弟子名額已滿', 'error');
     p.sectId = s.id;
     appState.sectInvites = appState.sectInvites.filter(x => x.playerId !== p.id);
@@ -3972,6 +4066,12 @@
     appState.sects = appState.sects.filter(x => x.id !== sid);
     appState.sectApplications = appState.sectApplications.filter(a => a.sectId !== sid);
     appState.sectInvites = appState.sectInvites.filter(i => i.sectId !== sid);
+    if (adminManagedSectId === sid) {
+      adminManagedSectId = '';
+      manageSectLoadedId = '';
+      manageSectPreviewColor = '';
+      manageSectDirty = false;
+    }
     await persistPatch(['sects', 'players', 'sectApplications', 'sectInvites']);
     toast('門派已解散', 'info');
   }
@@ -3997,18 +4097,43 @@
     const sectId = $('ap-sect').value;
     const hasX = $('ap-xiexiu').checked;
     const pw = $('ap-pass').value;
+    const old = id ? getPlayer(id) : null;
+    if (!name) return toast('名號不可為空', 'error');
+    if ((!old || old.name !== name) && appState.players.some(x => x.id !== id && x.name === name)) return toast('此名號已被使用', 'error');
     if (vv && !isValidVvId(vv)) return toast('VV ID 格式錯誤（2～24 碼）', 'error');
     if (vv && appState.players.some(x => x.id !== id && playerVvId(x).toLowerCase() === vv.toLowerCase())) return toast('此 VV ID 已被使用', 'error');
-    if (id) {
-      const p = getPlayer(id); if (!p) return;
-      p.name = name; p.customId = vv; p.sectId = sectId; p.hasXiexiuStamp = hasX;
-      if (pw) p.passHash = await hashPw(pw);
+    const keys = ['players'];
+    if (id && old) {
+      const oldName = old.name;
+      const oldSectId = old.sectId;
+      old.name = name; old.customId = vv; old.sectId = sectId; old.hasXiexiuStamp = hasX;
+      if (pw) old.passHash = await hashPw(pw);
+      if (oldName !== name) {
+        let evChanged = false;
+        appState.events.forEach(ev => {
+          ev.participants.forEach(pt => { if (pt.id === old.id) { pt.name = name; evChanged = true; } });
+        });
+        if (evChanged) keys.push('events');
+      }
+      if (oldSectId !== sectId) {
+        let sectChanged = false;
+        appState.sects.forEach(s => { if (s.leaderId === old.id && s.id !== sectId) { s.leaderId = ''; sectChanged = true; } });
+        if (sectChanged) keys.push('sects');
+      }
+      if (sectId) {
+        const prevAppLen = appState.sectApplications.length;
+        const prevInvLen = appState.sectInvites.length;
+        appState.sectApplications = appState.sectApplications.filter(a => a.playerId !== old.id);
+        appState.sectInvites = appState.sectInvites.filter(i => i.playerId !== old.id);
+        if (appState.sectApplications.length !== prevAppLen) keys.push('sectApplications');
+        if (appState.sectInvites.length !== prevInvLen) keys.push('sectInvites');
+      }
     } else {
       if (!pw || pw.length < 4) return toast('新俠客暗號至少 4 碼', 'error');
       appState.players.push({ id: uid('p'), name, customId: vv, sectId, hasXiexiuStamp: hasX, passHash: await hashPw(pw), createdAt: Date.now(), autoLoginUids: [] });
     }
     closeModal('modal-admin-player');
-    await persistPatch(['players']);
+    await persistPatch(keys);
     toast('俠客資料已儲存', 'success');
   }
   async function toggleXiexiuStamp(pid) {
@@ -4035,8 +4160,10 @@
     appState.sects.forEach(s => { if (s.leaderId === pid) s.leaderId = ''; });
     appState.matches = appState.matches.filter(m => m.aId !== pid && m.bId !== pid);
     appState.pendingReports = appState.pendingReports.filter(r => r.aId !== pid && r.bId !== pid);
+    appState.sectApplications = appState.sectApplications.filter(a => a.playerId !== pid);
+    appState.sectInvites = appState.sectInvites.filter(i => i.playerId !== pid);
     if (currentPlayerId === pid) { currentPlayerId = null; clearSessionLocal(); }
-    await persistPatch(['players', 'sects', 'matches', 'pendingReports']);
+    await persistPatch(['players', 'sects', 'matches', 'pendingReports', 'sectApplications', 'sectInvites']);
     toast('已刪除俠客', 'info');
   }
   function openAdminSectModal(sid) {
@@ -4055,21 +4182,37 @@
     e.preventDefault();
     const id = $('ase-id').value;
     const name = $('ase-name').value.trim().slice(0, 10);
+    if (!name) return toast('請輸入門派名', 'error');
     if (name === '邪修') return toast('「邪修」為保留名', 'error');
+    if (appState.sects.some(s => s.id !== id && s.name === name)) return toast('此門派名已存在', 'error');
     const color = safeSectColor($('ase-color').value);
     const leaderId = $('ase-leader').value || '';
     const desc = $('ase-desc').value.trim();
+    const targetId = id || uid('sect');
+    const keys = ['sects', 'players'];
     if (id) {
       const s = getSect(id); if (!s) return;
       s.name = name; s.color = color; s.leaderId = leaderId; s.desc = desc;
-      if (leaderId) { const lp = getPlayer(leaderId); if (lp) lp.sectId = id; }
     } else {
-      const newId = uid('sect');
-      appState.sects.push({ id: newId, name, color, leaderId, desc, createdAt: Date.now() });
-      if (leaderId) { const lp = getPlayer(leaderId); if (lp) lp.sectId = newId; }
+      appState.sects.push({ id: targetId, name, color, leaderId, desc, createdAt: Date.now() });
+    }
+    if (leaderId) {
+      appState.sects.forEach(s => { if (s.leaderId === leaderId && s.id !== targetId) s.leaderId = ''; });
+      const lp = getPlayer(leaderId); if (lp) lp.sectId = targetId;
+      const prevAppLen = appState.sectApplications.length;
+      const prevInvLen = appState.sectInvites.length;
+      appState.sectApplications = appState.sectApplications.filter(a => a.playerId !== leaderId);
+      appState.sectInvites = appState.sectInvites.filter(i => i.playerId !== leaderId);
+      if (appState.sectApplications.length !== prevAppLen) keys.push('sectApplications');
+      if (appState.sectInvites.length !== prevInvLen) keys.push('sectInvites');
+    }
+    if (adminManagedSectId === targetId) {
+      manageSectLoadedId = targetId;
+      manageSectPreviewColor = color;
+      manageSectDirty = false;
     }
     closeModal('modal-admin-sect');
-    await persistPatch(['sects', 'players']);
+    await persistPatch(keys);
     toast('門派資料已儲存', 'success');
   }
   function openBatchSectModal(sid) {
@@ -4086,9 +4229,12 @@
     const checked = Array.from(document.querySelectorAll('.batch-p-chk:checked')).map(el => el.value);
     const left = Math.max(0, MAX_DISCIPLES - getSectDisciples(s).length);
     if (checked.length > left) return toast(`超出剩餘名額（最多可選 ${left} 位）`, 'error');
+    const picked = new Set(checked);
     checked.forEach(pid => { const p = getPlayer(pid); if (p) p.sectId = sid; });
+    appState.sectApplications = appState.sectApplications.filter(a => !picked.has(a.playerId));
+    appState.sectInvites = appState.sectInvites.filter(i => !picked.has(i.playerId));
     closeModal('modal-admin-batch-sect');
-    await persistPatch(['players']);
+    await persistPatch(['players', 'sectApplications', 'sectInvites']);
     toast(`已指派 ${checked.length} 位弟子入門`, 'success');
   }
   async function handleAdminSaveSettings(e) {
@@ -4176,7 +4322,8 @@
   async function restorePrevSnapshot() {
     const raw = lsGet(BACKUP_KEY);
     if (!raw) return toast('本機尚無快照紀錄', 'error');
-    const obj = JSON.parse(raw);
+    let obj;
+    try { obj = JSON.parse(raw); } catch { return toast('本機快照資料損毀', 'error'); }
     const ok = await askConfirm({ title: '還原上次快照', message: `確定還原 ${fmtTime(obj.savedAt)} 的本機快照嗎？`, okText: '還原' });
     if (!ok) return;
     appState = normalizeState(obj.state);
@@ -4243,27 +4390,43 @@
     else if (currentTab === 'admin') renderAdmin();
   }
 
-  /* ===== 導出全域函式供 inline 事件呼叫 ===== */
+  /* ===== 分頁與篩選全域切換函式 ===== */
+  function switchAdminSubTab(tab) { adminSubTab = tab; renderAdmin(); }
+  function setLeaderboardMode(mode) { leaderboardMode = mode; if (mode === 'sects') activeTierId = null; renderLeaderboard(); }
+  function selectLeaderboardTier(tierId, includeAdj = false) { activeTierId = tierId || null; tierIncludeAdj = Boolean(includeAdj); renderLeaderboard(); }
+  function setTierIncludeAdj(val) { tierIncludeAdj = Boolean(val); renderLeaderboard(); }
+  function switchArenaTab(tab) { arenaSubTab = tab; renderArena(); }
+  function setLivePlayer(side, playerId) { liveScore[side === 'b' ? 'bId' : 'aId'] = playerId; renderArena(); }
+  function setEventsFilter(filter) { eventsFilter = filter; renderEvents(); }
+  function setTowerEditingFloor(floorId) { towerEditingFloorId = floorId || null; renderEventDetailModal(); }
+
+  /* ===== 導出全部全域函式供 inline 事件呼叫 ===== */
   Object.assign(window, {
     openNavDrawer, closeNavDrawer, switchTab, handleSecretTap, handleAdminLogin, exitAdminMode,
-    openCloudModal, forcePushToCloud, initFirebaseIfConfigured,
+    openCloudModal, initFirebaseIfConfigured, forcePushToCloud,
     openSettingsModal, setLanguage, handleSavePersonalProfile, clearOtherDeviceAutoLogin,
     openAuthModal, switchAuthTab, onLoginPlayerPick, handleLogin, handleRegister, handleLogout,
-    openPlayerDetail, copyText, pasteIntoInput, openModal, closeModal, backdropClose, resolveConfirm,
-    filterLeaderboardRows,
-    switchSectTab, selectAdminManagedSect, selectCreateSectColor, updateCreateSectPreview, selectManageSectColor, handleUpdateSectColor,
+    pasteIntoInput, copyText, closeModal, backdropClose, resolveConfirm,
+    openPlayerDetail, openMatchDetail, confirmPendingReport, withdrawPendingReport, deleteMatch,
+    switchSectTab, selectAdminManagedSect, openManageSect, revertManageSectColor, purgeOrphanSectRecords,
+    openApplySect, submitSectApply, handleCancelApp,
+    handleCreateSect, updateCreateSectPreview, selectCreateSectColor, selectManageSectColor,
     pickSectPaletteColor, previewSectPaletteColor, typeSectPaletteHex, blurSectPaletteHex,
-    handleCreateSect, openApplySect, submitSectApply, handleCancelApp, handleApproveApp, handleRejectApp,
-    handleSendInvite, handleAcceptInvite, handleDeclineInvite, handleLeaveSect, handleKickDisciple, handleTransferMaster, handleDisbandSect,
-    updateQuickMatchPreview, submitQuickMatch, tossLiveCoin, addLiveRack, undoLiveRack, resetLiveScore, submitLiveScore,
-    confirmPendingReport, withdrawPendingReport, openMatchDetail, deleteMatch,
-    openEventForm, handleSaveEvent, openEventDetail, joinEvent, leaveEvent, addEventCustomParticipant, removeEventParticipant,
+    handleUpdateSectColor, handleApproveApp, handleRejectApp, handleSendInvite,
+    handleAcceptInvite, handleDeclineInvite, handleLeaveSect, handleKickDisciple,
+    handleTransferMaster, handleDisbandSect,
+    switchArenaTab, submitQuickMatch, updateQuickMatchPreview, setLivePlayer,
+    tossLiveCoin, addLiveRack, undoLiveRack, resetLiveScore, submitLiveScore,
+    setEventsFilter, openEventForm, handleSaveEvent, openEventDetail, joinEvent, leaveEvent,
+    addEventCustomParticipant, removeEventParticipant, setTowerEditingFloor,
     generateBracket, advanceBracket, addTowerFloor, saveTowerFloor, deleteTowerFloor, stepTowerProgress,
     addEventFreeLog, setEventStatus, cloneEvent, deleteEvent,
-    openAdminPlayerModal, handleAdminSavePlayer, toggleXiexiuStamp, adminResetPlayerScore, adminDeletePlayer,
-    openAdminSectModal, handleAdminSaveSect, selectAseColor, updateAdminSectPreview, openBatchSectModal, applyBatchSect,
+    switchAdminSubTab, openAdminPlayerModal, handleAdminSavePlayer, toggleXiexiuStamp,
+    adminResetPlayerScore, adminDeletePlayer, openAdminSectModal, handleAdminSaveSect,
+    selectAseColor, updateAdminSectPreview, openBatchSectModal, applyBatchSect,
     handleAdminSaveSettings, openSettleModal, handleSettleSeason, handleChangeAdminPass,
-    openBackupModal, exportBackupJson, handleBackupFile, importBackupJson, restorePrevSnapshot, dangerousClearAll, generateAndDownloadIcons
+    openBackupModal, exportBackupJson, handleBackupFile, importBackupJson,
+    restorePrevSnapshot, dangerousClearAll, generateAndDownloadIcons
   });
 
   /* ===== 啟動流程 ===== */
@@ -4276,7 +4439,6 @@
     applyI18n();
     await restoreAdminToken();
     await restoreAutoLogin();
-    // 內建瀏覽器偵測提醒
     if (/Line|MicroMessenger|Instagram|FBAN|FBAV/i.test(navigator.userAgent || '')) {
       const w = $('inapp-warning'); if (w) w.classList.remove('hidden');
     }
