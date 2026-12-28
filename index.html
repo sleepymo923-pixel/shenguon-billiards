@@ -1497,8 +1497,26 @@
       leaderId: String(s.leaderId || ''),
       desc: String(s.desc || '')
     })) : [];
-    const matches = Array.isArray(src.matches) ? src.matches.filter(m => m && m.id).map(m => ({ ...m })) : [];
-    const pendingReports = Array.isArray(src.pendingReports) ? src.pendingReports.filter(r => r && r.id).map(r => ({ ...r })) : [];
+    // 相容舊版戰報欄位（playerAId / playerBId / timestamp），並保留 games、firstBreaker、recordedBy 等原始欄位
+    const toMs = v => (v && typeof v.toMillis === 'function') ? v.toMillis() : Number(v || 0);
+    const matches = Array.isArray(src.matches) ? src.matches.filter(m => m && m.id).map(m => {
+      const aId = String(m.aId || m.playerAId || '');
+      const bId = String(m.bId || m.playerBId || '');
+      const ts = toMs(m.timestamp);
+      const createdAt = toMs(m.createdAt) || ts || toMs(m.confirmedAt);
+      const confirmedAt = toMs(m.confirmedAt) || ts || toMs(m.createdAt);
+      const hasScoreA = m.scoreA !== undefined && m.scoreA !== null && m.scoreA !== '';
+      const hasScoreB = m.scoreB !== undefined && m.scoreB !== null && m.scoreB !== '';
+      const scoreA = hasScoreA ? Number(m.scoreA) : (Array.isArray(m.games) ? m.games.filter(g => g && g.winner === 'A').length : 0);
+      const scoreB = hasScoreB ? Number(m.scoreB) : (Array.isArray(m.games) ? m.games.filter(g => g && g.winner === 'B').length : 0);
+      return { ...m, aId, bId, scoreA, scoreB, createdAt, confirmedAt };
+    }) : [];
+    const pendingReports = Array.isArray(src.pendingReports) ? src.pendingReports.filter(r => r && r.id).map(r => ({
+      ...r,
+      aId: String(r.aId || r.playerAId || ''),
+      bId: String(r.bId || r.playerBId || ''),
+      createdAt: toMs(r.createdAt) || toMs(r.timestamp)
+    })) : [];
     const sectApplications = Array.isArray(src.sectApplications) ? src.sectApplications.filter(a => a && a.id) : [];
     const sectInvites = Array.isArray(src.sectInvites) ? src.sectInvites.filter(i => i && i.id) : [];
     const events = Array.isArray(src.events) ? src.events.filter(e => e && e.id).map(e => ({
@@ -1887,8 +1905,10 @@
             updateCloudBadge();
             return;
           }
-          // 若本機人數多於雲端（例如安全本機期間曾有新增），同步前先自動留存本機快照
-          if (appState.players.length > data.players.length && data.players.length > 0) {
+          // 若本機人數、戰報或待互核筆數多於雲端，同步前先自動留存本機快照
+          if ((appState.players.length > data.players.length && data.players.length > 0) ||
+              appState.matches.length > data.matches.length ||
+              appState.pendingReports.length > data.pendingReports.length) {
             saveSnapshot();
           }
           appState = data;
@@ -3005,8 +3025,9 @@
       }).join('')}
     </section>` : '';
 
-    const rankedMs = appState.matches.filter(m => !m.isFriendly);
-    const friendMs = appState.matches.filter(m => m.isFriendly);
+    const byNewest = (a, b) => (b.confirmedAt || b.createdAt || 0) - (a.confirmedAt || a.createdAt || 0);
+    const rankedMs = appState.matches.filter(m => !m.isFriendly).sort(byNewest);
+    const friendMs = appState.matches.filter(m => m.isFriendly).sort(byNewest);
     const rowHtml = m => {
       const pA = getPlayer(m.aId), pB = getPlayer(m.bId);
       const aWin = Number(m.scoreA) > Number(m.scoreB);
@@ -3052,13 +3073,22 @@
   function openMatchDetail(id) {
     const m = appState.matches.find(x => x.id === id); if (!m) return;
     const pA = getPlayer(m.aId), pB = getPlayer(m.bId);
+    const gamesHtml = Array.isArray(m.games) && m.games.length ? `<div class="ink-subcard p-2.5 space-y-1.5">
+      <div class="text-[11px] font-bold text-zinc-400">逐局紀錄（共 ${m.games.length} 局）</div>
+      <div class="flex flex-wrap gap-1.5">${m.games.map((g, i) => {
+        const winSide = String(g?.winner || '').toUpperCase();
+        const winName = winSide === 'A' ? (pA?.name || '甲方') : (winSide === 'B' ? (pB?.name || '乙方') : '--');
+        return `<span class="px-2 py-0.5 rounded border border-zinc-700 bg-zinc-900 text-[10.5px] text-zinc-200">第 ${i + 1} 局：<b class="text-emerald-300">${esc(winName)}</b></span>`;
+      }).join('')}</div>
+    </div>` : '';
     $('match-detail-body').innerHTML = `
       <div class="ink-subcard p-3 text-center space-y-1">
-        <div class="text-xs text-zinc-400">${m.isFriendly ? '友誼賽（不計分）' : '正式排位戰報'}・${fmtTime(m.confirmedAt || m.createdAt)}</div>
+        <div class="text-xs text-zinc-400">${m.isFriendly ? '友誼賽（不計分）' : '正式排位戰報'}・${fmtTime(m.confirmedAt || m.createdAt)}${m.recordedBy ? `・${esc(m.recordedBy)}` : ''}</div>
         <div class="text-base font-bold text-white">${esc(pA?.name || '已刪除')} <span class="font-mono mx-2">${m.scoreA} : ${m.scoreB}</span> ${esc(pB?.name || '已刪除')}</div>
         ${!m.isFriendly && typeof m.deltaA === 'number' ? `<div class="text-xs font-mono"><span class="${m.deltaA >= 0 ? 'text-emerald-400' : 'text-red-400'}">${m.deltaA >= 0 ? '+' : ''}${m.deltaA}</span> / <span class="${m.deltaB >= 0 ? 'text-emerald-400' : 'text-red-400'}">${m.deltaB >= 0 ? '+' : ''}${m.deltaB}</span></div>` : ''}
         ${m.note ? `<div class="text-xs text-zinc-300 pt-1">備註：${esc(m.note)}</div>` : ''}
       </div>
+      ${gamesHtml}
       ${isAdminUnlocked ? `<button type="button" onclick="deleteMatch('${esc(m.id)}')" class="btn btn-danger w-full py-2 text-xs">掌櫃刪除此筆戰報並重算積分</button>` : ''}`;
     openModal('modal-match-detail');
   }
@@ -3784,7 +3814,10 @@
     const total = r.stat.wins + r.stat.losses;
     const wr = total ? Math.round((r.stat.wins / total) * 100) : 0;
     const isMe = p.id === currentPlayerId;
-    const recentMs = appState.matches.filter(m => m.aId === p.id || m.bId === p.id).slice(0, 6);
+    const recentMs = appState.matches
+      .filter(m => m.aId === p.id || m.bId === p.id)
+      .sort((a, b) => (b.confirmedAt || b.createdAt || 0) - (a.confirmedAt || a.createdAt || 0))
+      .slice(0, 6);
 
     $('player-detail-body').innerHTML = `
       <div class="ink-subcard p-3 space-y-2">
