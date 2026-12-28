@@ -1347,6 +1347,35 @@
     return H.map(x => ('00000000' + x.toString(16)).slice(-8)).join('');
   }
 
+  /* ===== 原版加鹽雜湊相容層（完全對齊 e83ac89 的 hashPw 與 FNV-1a 備援） ===== */
+  const PW_SALT = 'shenguon-inn::';
+  function fallbackHash(str) {
+    const v = String(str || '');
+    let h = 2166136261;
+    for (let i = 0; i < v.length; i++) {
+      h ^= v.charCodeAt(i);
+      h += (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24);
+    }
+    return 'fb_' + (h >>> 0).toString(16);
+  }
+  async function hashPw(str) {
+    return sha256Hex(PW_SALT + String(str || ''));
+  }
+  async function verifyPw(inputPw, storedHash, legacyPin = '') {
+    const v = String(inputPw || '');
+    const target = String(storedHash || '');
+    if (target) {
+      if ((await hashPw(v)) === target) return { ok: true, needsUpgrade: false };
+      if (fallbackHash(v) === target) return { ok: true, needsUpgrade: false };
+      // 相容重建期間未加鹽建立或變更之暗號
+      if ((await sha256Hex(v)) === target) return { ok: true, needsUpgrade: true };
+    }
+    if (legacyPin !== '' && legacyPin !== undefined && legacyPin !== null && String(legacyPin) === v) {
+      return { ok: true, needsUpgrade: true };
+    }
+    return { ok: false, needsUpgrade: false };
+  }
+
   /* ===== Toast / Confirm / Modal ===== */
   function toast(msg, type = 'info') {
     const box = $('toast-container');
@@ -2016,11 +2045,10 @@
   async function handleAdminLogin(e) {
     e.preventDefault();
     const pw = $('admin-pass-input').value;
-    if (!pw || pw.length < 4) return toast('密碼至少 4 碼', 'error');
-    const hash = await sha256Hex(pw);
     if (!appState.adminAuth?.passwordHash) {
+      if (!pw || pw.length < 4) return toast('密碼至少 4 碼', 'error');
       if (pw !== $('admin-pass-confirm').value) return toast('兩次密碼不一致', 'error');
-      appState.adminAuth = { passwordHash: hash, updatedAt: Date.now() };
+      appState.adminAuth = { passwordHash: await hashPw(pw), updatedAt: Date.now() };
       isAdminUnlocked = true;
       saveAdminTokenLocal(true);
       closeModal('modal-admin-login');
@@ -2029,7 +2057,13 @@
       switchTab('admin');
       return;
     }
-    if (hash !== appState.adminAuth.passwordHash) return toast('掌櫃密碼錯誤', 'error');
+    if (!pw) return toast('請輸入掌櫃密碼', 'error');
+    const res = await verifyPw(pw, appState.adminAuth.passwordHash);
+    if (!res.ok) return toast('掌櫃密碼錯誤', 'error');
+    if (res.needsUpgrade) {
+      appState.adminAuth = { ...appState.adminAuth, passwordHash: await hashPw(pw), updatedAt: Date.now() };
+      await persistPatch(['adminAuth']);
+    }
     isAdminUnlocked = true;
     saveAdminTokenLocal(true);
     closeModal('modal-admin-login');
@@ -3591,15 +3625,23 @@
       p = appState.players.find(x => x.name.toLowerCase() === low || playerVvId(x).toLowerCase() === low || x.id === rawId);
     }
     if (!p) return toast('找不到此俠客，請確認名號或 VV ID', 'error');
-    const hash = await sha256Hex(pw);
-    const matchPass = (p.passHash && p.passHash === hash) || (p.pin && String(p.pin) === String(pw));
-    if (!matchPass) return toast('登入暗號錯誤', 'error');
+    const res = await verifyPw(pw, p.passHash, p.pin);
+    if (!res.ok) return toast('登入暗號錯誤', 'error');
+    let needSavePlayers = false;
+    if (res.needsUpgrade) {
+      p.passHash = await hashPw(pw);
+      needSavePlayers = true;
+    }
     currentPlayerId = p.id;
     saveSessionLocal(p.id, remember);
     if (remember && cloudState.uid) {
       if (!Array.isArray(p.autoLoginUids)) p.autoLoginUids = [];
-      if (!p.autoLoginUids.includes(cloudState.uid)) { p.autoLoginUids.push(cloudState.uid); await persistPatch(['players']); }
+      if (!p.autoLoginUids.includes(cloudState.uid)) {
+        p.autoLoginUids.push(cloudState.uid);
+        needSavePlayers = true;
+      }
     }
+    if (needSavePlayers) await persistPatch(['players']);
     closeModal('modal-auth');
     toast(`歡迎歸來，${p.name}！`, 'success');
     renderAll();
@@ -3617,7 +3659,7 @@
     if (appState.players.some(x => x.name === name)) return toast('此名號已被使用', 'error');
     if (appState.players.some(x => playerVvId(x).toLowerCase() === vvId.toLowerCase())) return toast('此 VV ID 已被註冊', 'error');
     if (pw.length < 4) return toast('暗號至少 4 碼', 'error');
-    const passHash = await sha256Hex(pw);
+    const passHash = await hashPw(pw);
     const newId = uid('p');
     const newPlayer = {
       id: newId, name, customId: vvId, passHash, sectId: '', hasXiexiuStamp: false,
@@ -3707,7 +3749,7 @@
     const oldName = p.name;
     p.name = newName;
     p.customId = newVv;
-    if (newPw) p.passHash = await sha256Hex(newPw);
+    if (newPw) p.passHash = await hashPw(newPw);
     saveSessionLocal(p.id, autoOn);
     if (autoOn && cloudState.uid) {
       if (!Array.isArray(p.autoLoginUids)) p.autoLoginUids = [];
@@ -3927,10 +3969,10 @@
     if (id) {
       const p = getPlayer(id); if (!p) return;
       p.name = name; p.customId = vv; p.sectId = sectId; p.hasXiexiuStamp = hasX;
-      if (pw) p.passHash = await sha256Hex(pw);
+      if (pw) p.passHash = await hashPw(pw);
     } else {
       if (!pw || pw.length < 4) return toast('新俠客暗號至少 4 碼', 'error');
-      appState.players.push({ id: uid('p'), name, customId: vv, sectId, hasXiexiuStamp: hasX, passHash: await sha256Hex(pw), createdAt: Date.now(), autoLoginUids: [] });
+      appState.players.push({ id: uid('p'), name, customId: vv, sectId, hasXiexiuStamp: hasX, passHash: await hashPw(pw), createdAt: Date.now(), autoLoginUids: [] });
     }
     closeModal('modal-admin-player');
     await persistPatch(['players']);
@@ -4061,7 +4103,7 @@
     e.preventDefault();
     const p1 = $('new-admin-pw').value, p2 = $('new-admin-pw2').value;
     if (p1 !== p2) return toast('兩次密碼不一致', 'error');
-    appState.adminAuth = { passwordHash: await sha256Hex(p1), updatedAt: Date.now() };
+    appState.adminAuth = { passwordHash: await hashPw(p1), updatedAt: Date.now() };
     $('new-admin-pw').value = ''; $('new-admin-pw2').value = '';
     await persistPatch(['adminAuth']);
     toast('掌櫃密碼已更新', 'success');
