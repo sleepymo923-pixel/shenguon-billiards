@@ -2527,17 +2527,17 @@
         const isAdj = myTierIdx >= 0 && Math.abs(idx - myTierIdx) === 1;
         const cls = isMine ? 'border-white' : isAdj ? 'border-emerald-500/60' : 'border-zinc-800';
         const tag = isMine
-          ? `<span class="pill-tag border-white text-white py-0 text-[10px]">${isEn ? 'You' : '本境'}</span>`
+          ? `<span class="pill-tag border border-solid border-white bg-zinc-900 text-white px-1.5 py-0 text-[10px] leading-4 shrink-0">${isEn ? 'You' : '本境'}</span>`
           : isAdj
-            ? `<span class="pill-tag border-emerald-500/60 text-emerald-300 py-0 text-[10px]">${isEn ? 'Matchable' : '可配對'}</span>`
+            ? `<span class="pill-tag border border-solid border-emerald-500/60 bg-emerald-500/10 text-emerald-300 px-1.5 py-0 text-[10px] leading-4 shrink-0">${isEn ? 'Matchable' : '可配對'}</span>`
             : '';
         return `
-          <button type="button" class="card-inset ${cls} h-full text-left flex flex-col justify-between gap-2 cursor-pointer hover:border-zinc-400 transition" onclick="setLeaderboardMode('players');selectLeaderboardTier('${t.key}');navigate('leaderboard')">
-            <div class="flex items-center justify-between gap-1">
+          <button type="button" class="card-inset bg-zinc-900 border border-solid ${cls} rounded-xl p-2.5 sm:p-3 h-full text-left flex flex-col justify-between gap-2 cursor-pointer hover:border-zinc-400 transition" onclick="setLeaderboardMode('players');selectLeaderboardTier('${t.key}');navigate('leaderboard')">
+            <div class="flex items-center justify-between gap-1.5">
               <span class="text-xs sm:text-sm font-extrabold text-white truncate">${esc(getTierName(t))}</span>
               ${tag}
             </div>
-            <div class="flex items-end justify-between">
+            <div class="flex items-end justify-between gap-2">
               <span class="text-[11px] text-zinc-500 tabular-nums">${esc(t.range)}</span>
               <span class="text-xl font-black text-white tabular-nums leading-none">${cnt}</span>
             </div>
@@ -2550,7 +2550,7 @@
         const tier = getTierForRating(st.rating);
         const rankCls = i === 0 ? 'bg-white text-zinc-950' : i === 1 ? 'bg-zinc-300 text-zinc-950' : 'bg-zinc-700 text-zinc-100';
         return `
-          <button type="button" class="card-inset w-full text-left flex items-center justify-between gap-2 cursor-pointer hover:border-zinc-500 transition" onclick="openProfileModal('${jsArg(p.id)}')">
+          <button type="button" class="card-inset bg-zinc-900 border border-solid border-zinc-800 rounded-xl p-3 w-full text-left flex items-center justify-between gap-2 cursor-pointer hover:border-zinc-500 transition" onclick="openProfileModal('${jsArg(p.id)}')">
             <div class="flex items-center gap-2 min-w-0">
               <span class="w-6 h-6 rounded-full ${rankCls} text-xs font-black inline-flex items-center justify-center shrink-0 tabular-nums">${i + 1}</span>
               <div class="min-w-0">
@@ -2566,25 +2566,25 @@
       const latestEvents = appState.events.filter(e => e.status === 'open' || e.status === 'active').slice(0, 2);
       const feedHtml = [
         ...latestEvents.map(ev => `
-          <button type="button" class="card-inset w-full text-left flex items-center justify-between gap-2 cursor-pointer hover:border-zinc-500 transition" onclick="openEventDetail('${jsArg(ev.id)}')">
+          <button type="button" class="card-inset bg-zinc-900 border border-solid border-zinc-800 rounded-xl p-3 w-full text-left flex items-center justify-between gap-2 cursor-pointer hover:border-zinc-500 transition" onclick="openEventDetail('${jsArg(ev.id)}')">
             <div class="min-w-0">
               <div class="text-xs font-extrabold text-white truncate">${esc(ev.title)}</div>
               <div class="text-[10px] text-zinc-500 mt-0.5">${eventTypeLabel(ev.type)}・${ev.participants.length} 人</div>
             </div>
-            <span class="pill-tag py-0 text-[10px] ${ev.status === 'open' ? 'border-emerald-500/60 text-emerald-300' : 'border-white text-white'} shrink-0">${eventStatusLabel(ev.status)}</span>
+            <span class="pill-tag border border-solid px-1.5 py-0 text-[10px] ${ev.status === 'open' ? 'border-emerald-500/60 bg-emerald-500/10 text-emerald-300' : 'border-white bg-zinc-900 text-white'} shrink-0">${eventStatusLabel(ev.status)}</span>
           </button>`),
         ...latestMatches.map(m => {
           const pA = getPlayerById(m.aId);
           const pB = getPlayerById(m.bId);
           const rec = getMatchRecordInfo(m);
           return `
-            <button type="button" class="card-inset w-full text-left flex items-center justify-between gap-2 cursor-pointer hover:border-zinc-500 transition" onclick="openMatchDetail('${jsArg(m.id)}')">
+            <button type="button" class="card-inset bg-zinc-900 border border-solid border-zinc-800 rounded-xl p-3 w-full text-left flex items-center justify-between gap-2 cursor-pointer hover:border-zinc-500 transition" onclick="openMatchDetail('${jsArg(m.id)}')">
               <div class="min-w-0 flex items-center flex-wrap gap-1.5 text-xs">
                 <span class="font-bold text-white truncate max-w-[110px]">${esc(pA?.name || '已刪')}</span>
-                <span class="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[11px] font-black text-white tabular-nums">${m.scoreA}:${m.scoreB}</span>
+                <span class="px-1.5 py-0.5 rounded bg-zinc-950 border border-solid border-zinc-700 text-[11px] font-black text-white tabular-nums">${m.scoreA}:${m.scoreB}</span>
                 <span class="font-bold text-white truncate max-w-[110px]">${esc(pB?.name || '已刪')}</span>
               </div>
-              <span class="pill-tag py-0 text-[10px] shrink-0 ${rec.isDouble ? 'border-emerald-500/50 text-emerald-300' : 'border-red-600/60 text-red-300'}">${esc(rec.badgeText)}</span>
+              <span class="pill-tag border border-solid px-1.5 py-0 text-[10px] shrink-0 ${rec.isDouble ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-300' : 'border-red-600/60 bg-red-600/10 text-red-300'}">${esc(rec.badgeText)}</span>
             </button>`;
         })
       ].join('') || `<div class="card-inset text-center text-xs text-zinc-500 py-4">${isEn ? 'No recent updates.' : '暫無最新動態'}</div>`;
@@ -2597,7 +2597,7 @@
             <h2 class="text-sm font-black text-white m-0"><i class="fa-solid fa-layer-group mr-1.5 text-zinc-400"></i>${isEn ? 'Tier Overview' : '段位修士速覽'}</h2>
             <button type="button" class="text-[11px] font-bold text-zinc-400 hover:text-white bg-transparent border-0 p-0 cursor-pointer" onclick="setLeaderboardMode('players');selectLeaderboardTier('');navigate('leaderboard')">${isEn ? 'All Players' : '全部修士'} <i class="fa-solid fa-chevron-right text-[10px]"></i></button>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 items-stretch">${tierOverviewCards}</div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 items-stretch">${tierOverviewCards}</div>
         </section>
         <section class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div class="card space-y-2.5">
