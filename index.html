@@ -77,7 +77,7 @@
       }
     }
 
-    /* 使用 :where() 保持零權重預設樣式，避免覆蓋 Tailwind 工具類別 */
+    /* 使用 :where() 保持零權重預設樣式，徹底避免覆蓋 Tailwind 工具類別 */
     :where(.card) {
       background: var(--bg-card);
       border: 1px solid var(--border-dim);
@@ -245,7 +245,7 @@
       border-color: #fafafa;
     }
 
-    /* 統一頂部分類選項列（獨立置於內容卡片上方） */
+    /* 統一頂部分類選項列（獨立置於內容卡片上方，與截圖排版一致） */
     .category-tabs {
       display: flex;
       flex-wrap: wrap;
@@ -971,9 +971,9 @@
     <div class="modal-panel modal-md space-y-3.5" id="modal-sect-detail-body"></div>
   </div>
 
-  <!-- 16. 掌櫃：VV ID 一次性合併與升級（統一為 vvId 並清除舊重複欄位） -->
-  <div id="modal-vv-tool" class="modal-backdrop hidden" onclick="if(event.target===this)closeModal('modal-vv-tool')">
-    <div class="modal-panel modal-lg space-y-3.5" id="modal-vv-tool-body"></div>
+  <!-- 16. 掌櫃代核：確認／修正待核戰報比數（避免卡住或報錯分無法處理） -->
+  <div id="modal-resolve-pending" class="modal-backdrop hidden" onclick="if(event.target===this)closeModal('modal-resolve-pending')">
+    <div class="modal-panel modal-sm space-y-3.5" id="modal-resolve-pending-body"></div>
   </div>
 
   <!-- Toast 容器 -->
@@ -995,35 +995,13 @@
     };
     const DOC_PATH = `artifacts/${APP_ID}/public/data/innState/main`;
 
-    // 本機儲存鍵名（沿用既有鍵名，不丟失已登入帳號與自動快照）
+    // 本機儲存鍵名（100% 沿用既有鍵名，不丟失已登入帳號與備份）
     const KEY_STATE = 'shenguon_inn_state_v3';
     const KEY_BACKUP = 'shenguon_inn_backup_prev';
     const KEY_ADMIN_TOKEN = 'shenguon_inn_admin_token';
     const KEY_PLAYER_ID = 'shenguon_inn_player_id';
     const KEY_DEVICE_UID = 'shenguon_inn_device_uid';
     const KEY_LANG = 'shenguon_inn_lang_v1';
-
-    // 僅供一次性遷移掃描與清除的舊別名清單（平時運作絕不重複讀取）
-    const LEGACY_VV_KEYS = [
-      'vvid', 'vvID', 'vv_id', 'VVId', 'VV_ID',
-      'vv', 'VV', 'vvNum', 'vvNumber', 'vv_num', 'vv_number',
-      'vvCode', 'vv_code', 'vvAccount', 'vv_account', 'vvIdNum',
-      'playerVvId', 'player_vv_id', 'gameId', 'game_id',
-      'gameUid', 'game_uid', 'inGameId', 'in_game_id',
-      'billiardId', 'billiardsId', 'poolId'
-    ];
-    const LEGACY_TOP_VV_MAPS = ['vvIds', 'vvMap', 'playerVvIds', 'vv_ids', 'vv_map', 'vvById', 'vvByName'];
-    const NESTED_PROFILE_KEYS = ['profile', 'meta', 'info', 'extra', 'data', 'attrs', 'contact', 'account'];
-
-    // 對話截圖已確認可見的 6 筆 VV ID（僅供一次性合併工具手動帶入預覽，不會自動寫入雲端）
-    const VERIFIED_SCREENSHOT_VVIDS = [
-      { name: '香囊津逃', aliases: [], vvId: '103998485' },
-      { name: '包', aliases: [], vvId: '109435428' },
-      { name: '邪帝-睡睡zzz', aliases: [], vvId: '102692482' },
-      { name: '大俠不給你', aliases: [], vvId: '109264059' },
-      { name: '東尼個肺', aliases: ['東尼'], vvId: '104032751' },
-      { name: '🦄🍭sweet girl🍭🍬💕', aliases: [], vvId: '100834247' }
-    ];
 
     const MAX_DISCIPLES = 5; // 不含掌門人，滿編 1 掌門 + 5 弟子 = 6 人
 
@@ -1135,7 +1113,7 @@
     let currentPlayerId = '';
     let isAdmin = false;
 
-    // 各頁面 UI 狀態
+    // 各頁面UI狀態
     let lbMode = 'players';
     let lbSearch = '';
     let lbSelectedTierKey = '';
@@ -1155,21 +1133,7 @@
     let towerEditingFloor = null;
     let adminSubTab = 'players';
 
-    // VV ID 一次性合併與升級狀態（平時不參與畫面渲染掃描）
-    let vvToolFilter = 'missing'; // 'all' | 'missing' | 'changed'
-    let vvMigrationDraft = {};    // { [playerId]: { value: string, source: string, note: string } }
-    let vvCleanLegacyFlag = true;
-    let legacyReport = {
-      legacyPlayerFieldCount: 0,
-      legacyTopMaps: [],
-      nonDigitCount: 0,
-      legacyKeysFound: [],
-      missingKeysUnion: [],
-      numericHints: [],
-      missingSamples: []
-    };
-
-    // 執行期計算快取
+    // 執行期計算快取（不直接污染雲端欄位）
     let playerStatsMap = {};
     let rankedPlayersCache = [];
     let matchCalcMap = {};
@@ -1301,7 +1265,6 @@
       closeModal('modal-event-detail');
     }
 
-    // 複製文字（相容 iframe 與手機瀏覽器）
     function copyText(text, label = '') {
       const val = String(text ?? '');
       if (!val) return;
@@ -1325,12 +1288,39 @@
       toast(label || (currentLang === 'en' ? `Copied: ${val}` : `已複製：${val}`), 'success');
     }
 
-    /* ===== 2B. 單一標準欄位 VV ID 讀取 & 純數字輸入 ===== */
-    // 全站正常畫面只讀取唯一標準欄位 p.vvId（零重複舊欄位掃描）
-    function getVv(p) {
-      if (!p || p.vvId === null || p.vvId === undefined || typeof p.vvId === 'boolean' || typeof p.vvId === 'object') return '';
-      const s = String(p.vvId).trim();
-      return (!s || s === 'null' || s === 'undefined') ? '' : s;
+    // 純數字 VV ID 工具與舊版欄位相容
+    function extractVvId(p) {
+      if (!p || typeof p !== 'object') return '';
+      const candidates = [
+        p.vvId, p.vvid, p.vvID, p.vv_id, p.VVId, p.VV_ID,
+        p.vv, p.VV, p.vvNum, p.vvNumber, p.vv_num, p.vv_number,
+        p.gameId, p.game_id, p.inGameId, p.in_game_id,
+        p.billiardId, p.billiardsId, p.accountId, p.memberId,
+        p.profile?.vvId, p.profile?.vvid, p.profile?.vvID, p.profile?.vv_id,
+        p.profile?.vv, p.profile?.gameId
+      ];
+      for (const c of candidates) {
+        if (c === null || c === undefined || typeof c === 'boolean' || typeof c === 'object') continue;
+        const s = String(c).trim();
+        if (s) return s;
+      }
+      for (const k of Object.keys(p)) {
+        if (!k.toLowerCase().replace(/[_-]/g, '').includes('vv')) continue;
+        const v = p[k];
+        if (v === null || v === undefined || typeof v === 'boolean' || typeof v === 'object') continue;
+        const s = String(v).trim();
+        if (s) return s;
+      }
+      if (p.profile && typeof p.profile === 'object') {
+        for (const k of Object.keys(p.profile)) {
+          if (!k.toLowerCase().replace(/[_-]/g, '').includes('vv')) continue;
+          const v = p.profile[k];
+          if (v === null || v === undefined || typeof v === 'boolean' || typeof v === 'object') continue;
+          const s = String(v).trim();
+          if (s) return s;
+        }
+      }
+      return '';
     }
 
     function sanitizeVvIdInput(el) {
@@ -1343,595 +1333,6 @@
         el.value = clean;
         try { el.setSelectionRange(Math.max(0, pos - removedBefore), Math.max(0, pos - removedBefore)); } catch (_) {}
       }
-    }
-
-    /* ===== 2C. 一次性舊 VV ID 偵測、合併預覽、清除與統一檔案匯出 ===== */
-    function toCleanDigits(v) {
-      if (v === null || v === undefined || typeof v === 'boolean' || typeof v === 'object') return '';
-      const s = String(v).trim();
-      if (!s || s === 'null' || s === 'undefined') return '';
-      return s.replace(/\D+/g, '');
-    }
-
-    // 僅供遷移工具使用：從單一玩家舊欄位找出 { value, source }
-    function findLegacyVvOnObject(obj) {
-      if (!obj || typeof obj !== 'object') return null;
-      for (const k of LEGACY_VV_KEYS) {
-        if (Object.prototype.hasOwnProperty.call(obj, k)) {
-          const digits = toCleanDigits(obj[k]);
-          if (digits) return { value: digits, source: `舊欄位:${k}` };
-        }
-      }
-      for (const k of Object.keys(obj)) {
-        if (k === 'vvId') continue;
-        if (!k.toLowerCase().replace(/[_-]/g, '').includes('vv')) continue;
-        const digits = toCleanDigits(obj[k]);
-        if (digits) return { value: digits, source: `舊欄位:${k}` };
-      }
-      for (const nk of NESTED_PROFILE_KEYS) {
-        const sub = obj[nk];
-        if (!sub || typeof sub !== 'object' || Array.isArray(sub)) continue;
-        const direct = toCleanDigits(sub.vvId);
-        if (direct) return { value: direct, source: `舊欄位:${nk}.vvId` };
-        for (const sk of LEGACY_VV_KEYS) {
-          if (Object.prototype.hasOwnProperty.call(sub, sk)) {
-            const d = toCleanDigits(sub[sk]);
-            if (d) return { value: d, source: `舊欄位:${nk}.${sk}` };
-          }
-        }
-      }
-      return null;
-    }
-
-    function findLegacyVvInTopMaps(p, rawDoc) {
-      if (!rawDoc || typeof rawDoc !== 'object' || !p) return null;
-      for (const mk of LEGACY_TOP_VV_MAPS) {
-        const m = rawDoc[mk];
-        if (!m || typeof m !== 'object' || Array.isArray(m)) continue;
-        const hit = m[p.id] ?? (p.name ? m[String(p.name).trim()] : undefined);
-        if (hit && typeof hit === 'object' && !Array.isArray(hit)) {
-          const d = toCleanDigits(hit.vvId) || (findLegacyVvOnObject(hit)?.value || '');
-          if (d) return { value: d, source: `頂層表:${mk}` };
-        } else {
-          const d = toCleanDigits(hit);
-          if (d) return { value: d, source: `頂層表:${mk}` };
-        }
-      }
-      return null;
-    }
-
-    function removeLegacyVvKeysFromPlayer(p) {
-      let removed = 0;
-      LEGACY_VV_KEYS.forEach(k => {
-        if (Object.prototype.hasOwnProperty.call(p, k)) { delete p[k]; removed++; }
-      });
-      Object.keys(p).forEach(k => {
-        if (k === 'vvId') return;
-        if (k.toLowerCase().replace(/[_-]/g, '').includes('vv')) {
-          delete p[k];
-          removed++;
-        }
-      });
-      NESTED_PROFILE_KEYS.forEach(nk => {
-        const sub = p[nk];
-        if (!sub || typeof sub !== 'object' || Array.isArray(sub)) return;
-        if (Object.prototype.hasOwnProperty.call(sub, 'vvId')) { delete sub.vvId; removed++; }
-        LEGACY_VV_KEYS.forEach(k => {
-          if (Object.prototype.hasOwnProperty.call(sub, k)) { delete sub[k]; removed++; }
-        });
-      });
-      return removed;
-    }
-
-    // 僅在 onSnapshot / 資料載入時執行一次：評估是否還有舊欄位或格式不乾淨的 vvId
-    function getRawCloudVv(pid) {
-      if (!Array.isArray(lastCloudRawDoc?.players)) {
-        const p = getPlayerById(pid);
-        return p ? getVv(p) : '';
-      }
-      const rp = lastCloudRawDoc.players.find(x => x && x.id === pid);
-      return rp ? getVv(rp) : '';
-    }
-
-    function analyzeLegacyVvReport(rawDoc) {
-      const legacyKeySet = new Set();
-      const missingKeySet = new Set();
-      const numericHintSet = new Set();
-      const missingSamples = [];
-      let legacyPlayerFieldCount = 0;
-      let nonDigitCount = 0;
-      const secretKeys = new Set(['passHash', 'passwordHash', 'autoLoginUids', 'password', 'pw', 'token', 'secret']);
-      const timeKeys = new Set(['id', 'createdAt', 'updatedAt', 'timestamp', 'lastLoginAt', 'settledAt', 'manualDoubleVerifiedAt', 'confirmedAt']);
-
-      const players = Array.isArray(rawDoc?.players) ? rawDoc.players : appState.players;
-      const missingList = [];
-      players.forEach(p => {
-        if (!p || typeof p !== 'object') return;
-        const curRaw = (p.vvId !== null && p.vvId !== undefined && typeof p.vvId !== 'object') ? String(p.vvId).trim() : '';
-        if (curRaw && /\D/.test(curRaw)) nonDigitCount++;
-
-        let playerHasLegacy = false;
-        Object.keys(p).forEach(k => {
-          if (k === 'vvId') return;
-          if (LEGACY_VV_KEYS.includes(k) || k.toLowerCase().replace(/[_-]/g, '').includes('vv')) {
-            legacyKeySet.add(k);
-            playerHasLegacy = true;
-          }
-        });
-        NESTED_PROFILE_KEYS.forEach(nk => {
-          const sub = p[nk];
-          if (!sub || typeof sub !== 'object' || Array.isArray(sub)) return;
-          if (Object.prototype.hasOwnProperty.call(sub, 'vvId')) { legacyKeySet.add(`${nk}.vvId`); playerHasLegacy = true; }
-          LEGACY_VV_KEYS.forEach(k => {
-            if (Object.prototype.hasOwnProperty.call(sub, k)) { legacyKeySet.add(`${nk}.${k}`); playerHasLegacy = true; }
-          });
-        });
-        if (playerHasLegacy) legacyPlayerFieldCount++;
-
-        if (!curRaw) {
-          const safeKeys = Object.keys(p).filter(k => !secretKeys.has(k));
-          safeKeys.forEach(k => {
-            missingKeySet.add(k);
-            if (timeKeys.has(k)) return;
-            const v = p[k];
-            if (v !== null && v !== undefined && typeof v !== 'boolean' && typeof v !== 'object') {
-              const s = String(v).trim();
-              if (/^\d{5,15}$/.test(s)) numericHintSet.add(`${k}(${s.slice(0, 4)}****)`);
-            }
-          });
-          missingList.push({ p, safeKeys });
-        }
-      });
-
-      // 抽樣最多 5 位缺漏玩家（優先挑出「邪帝-睡睡zzz」與「東尼」方便直接比對）
-      missingList.sort((a, b) => {
-        const score = x => {
-          const n = String(x.p.name || '');
-          if (n === '邪帝-睡睡zzz') return 0;
-          if (n.includes('東尼')) return 1;
-          return 2;
-        };
-        return score(a) - score(b);
-      });
-      missingList.slice(0, 5).forEach(({ p, safeKeys }) => {
-        const hasVvKey = Object.prototype.hasOwnProperty.call(p, 'vvId');
-        const vvDesc = !hasVvKey
-          ? '無vvId欄位'
-          : (p.vvId === null ? 'vvId=null' : (p.vvId === '' ? 'vvId=空字串("")' : `vvId=${typeof p.vvId}`));
-        missingSamples.push(`${p.name || p.id}: ${vvDesc}｜欄位=[${safeKeys.join(',')}]`);
-      });
-
-      const legacyTopMaps = rawDoc && typeof rawDoc === 'object'
-        ? LEGACY_TOP_VV_MAPS.filter(mk => rawDoc[mk] && typeof rawDoc[mk] === 'object' && !Array.isArray(rawDoc[mk]))
-        : [];
-
-      legacyReport = {
-        legacyPlayerFieldCount,
-        legacyTopMaps,
-        nonDigitCount,
-        legacyKeysFound: Array.from(legacyKeySet),
-        missingKeysUnion: Array.from(missingKeySet),
-        numericHints: Array.from(numericHintSet),
-        missingSamples
-      };
-    }
-
-    function initVvMigrationDraft() {
-      vvMigrationDraft = {};
-      appState.players.forEach(p => {
-        const cur = getVv(p);
-        const rawVv = getRawCloudVv(p.id);
-        const cleanCur = cur.replace(/\D+/g, '');
-        let source = '';
-        let note = '';
-        if (cleanCur) {
-          if (cur !== cleanCur) {
-            source = '格式清洗';
-            note = `原值：${cur}`;
-          } else if (!rawVv && Array.isArray(lastCloudRawDoc?.players)) {
-            source = '舊欄位待寫入';
-            note = '已暫時顯示，請按「執行合併並寫入雲端」永久統一';
-          } else {
-            source = '現行 vvId';
-          }
-        }
-        vvMigrationDraft[p.id] = { value: cleanCur, source, note };
-      });
-    }
-
-    function getVvDraftChangeCount() {
-      let count = 0;
-      appState.players.forEach(p => {
-        const oldVv = getRawCloudVv(p.id);
-        const draft = vvMigrationDraft[p.id];
-        if (draft && draft.value !== oldVv) count++;
-      });
-      return count;
-    }
-
-    function openVvToolModal() {
-      if (!isAdmin) { toast('僅客棧掌櫃可執行 VV ID 合併升級', 'error'); return; }
-      initVvMigrationDraft();
-      vvCleanLegacyFlag = (legacyReport.legacyPlayerFieldCount > 0 || legacyReport.legacyTopMaps.length > 0);
-      const hasMissing = appState.players.some(p => !getVv(p));
-      vvToolFilter = (legacyReport.legacyPlayerFieldCount > 0 || hasMissing) ? 'missing' : 'all';
-      renderVvToolModal();
-      $('modal-vv-tool').classList.remove('hidden');
-    }
-
-    function toggleVvToolFilter(f) {
-      vvToolFilter = f;
-      renderVvToolModal();
-    }
-
-    function toggleVvCleanLegacy(checked) {
-      vvCleanLegacyFlag = !!checked;
-    }
-
-    function updateVvDraftInput(pid, el) {
-      sanitizeVvIdInput(el);
-      const val = String(el.value || '').trim();
-      const p = getPlayerById(pid);
-      const cur = p ? getVv(p) : '';
-      vvMigrationDraft[pid] = {
-        value: val,
-        source: val === cur ? (cur ? '現行 vvId' : '') : '手動輸入',
-        note: ''
-      };
-      const chgEl = $('vv-change-count');
-      if (chgEl) chgEl.textContent = String(getVvDraftChangeCount());
-      const badgeEl = $(`vv-src-${pid}`);
-      if (badgeEl) {
-        const d = vvMigrationDraft[pid];
-        badgeEl.textContent = d.source || '缺漏';
-        badgeEl.className = `pill-tag py-0 text-[10px] ${d.value ? (d.value !== cur ? 'border-emerald-500/60 text-emerald-300' : 'text-zinc-300') : 'border-red-600/60 text-red-300'}`;
-      }
-    }
-
-    // 一次掃描：雲端舊欄位 + 頂層對應表 + 本機 localStorage 舊快取／快照，合併填入預覽
-    function stageLegacyAndLocalSources() {
-      let hitCount = 0;
-      const rawDoc = lastCloudRawDoc;
-      const rawPlayersById = {};
-      if (rawDoc && Array.isArray(rawDoc.players)) {
-        rawDoc.players.forEach(rp => { if (rp && rp.id) rawPlayersById[rp.id] = rp; });
-      }
-
-      // 1) 雲端原始玩家舊欄位與頂層表
-      appState.players.forEach(p => {
-        const d = vvMigrationDraft[p.id];
-        if (!d || d.value) return;
-        const srcObj = rawPlayersById[p.id] || p;
-        const hit = findLegacyVvOnObject(srcObj) || findLegacyVvInTopMaps(p, rawDoc);
-        if (hit && hit.value) {
-          vvMigrationDraft[p.id] = { value: hit.value, source: hit.source, note: '' };
-          hitCount++;
-        }
-      });
-
-      // 2) 本機舊快取／自動快照／舊保險庫（只讀，合併後即不再依賴）
-      const missingById = new Map();
-      const missingByName = new Map();
-      appState.players.forEach(p => {
-        if (!vvMigrationDraft[p.id]?.value) {
-          missingById.set(p.id, p);
-          missingByName.set(String(p.name || '').trim(), p);
-        }
-      });
-      if (missingById.size > 0) {
-        const skipKeys = new Set([KEY_LANG, KEY_ADMIN_TOKEN, KEY_PLAYER_ID, KEY_DEVICE_UID]);
-        const keys = [];
-        try {
-          for (let i = 0; i < localStorage.length; i++) {
-            const k = localStorage.key(i);
-            if (k && /shenguon|billiard|inn_state|vv/i.test(k) && !skipKeys.has(k)) keys.push(k);
-          }
-        } catch (_) {}
-        keys.sort((a, b) => (a === KEY_BACKUP ? -1 : b === KEY_BACKUP ? 1 : a.localeCompare(b)));
-
-        keys.forEach(k => {
-          try {
-            const parsed = JSON.parse(localStorage.getItem(k) || 'null');
-            if (!parsed || typeof parsed !== 'object') return;
-            // 舊 VV 保險庫格式 { byId, byName }
-            if (parsed.byId || parsed.byName) {
-              missingById.forEach((p, pid) => {
-                if (vvMigrationDraft[pid]?.value) return;
-                const val = toCleanDigits(parsed.byId?.[pid]) || toCleanDigits(parsed.byName?.[String(p.name || '').trim()]);
-                if (val) {
-                  vvMigrationDraft[pid] = { value: val, source: '本機舊紀錄', note: k };
-                  hitCount++;
-                }
-              });
-              return;
-            }
-            const st = parsed.state || parsed;
-            if (!Array.isArray(st.players)) return;
-            st.players.forEach(oldP => {
-              if (!oldP || typeof oldP !== 'object') return;
-              const target = (oldP.id && missingById.get(oldP.id)) || (oldP.name && missingByName.get(String(oldP.name).trim()));
-              if (!target || vvMigrationDraft[target.id]?.value) return;
-              const val = toCleanDigits(oldP.vvId) || (findLegacyVvOnObject(oldP)?.value || '') || (findLegacyVvInTopMaps(oldP, st)?.value || '');
-              if (val) {
-                vvMigrationDraft[target.id] = { value: val, source: '本機舊快照', note: k };
-                hitCount++;
-              }
-            });
-          } catch (_) {}
-        });
-      }
-
-      if (hitCount > 0) {
-        vvToolFilter = 'changed';
-        toast(`已從舊欄位與本機快取合併帶入 ${hitCount} 筆（尚未寫入雲端）`, 'success');
-      } else {
-        toast('未在雲端舊欄位或本機舊快取中找到可補回的 VV ID', 'info');
-      }
-      renderVvToolModal();
-    }
-
-    // 匯入舊備份 JSON（支援整份網站備份或 unifiedVvIds 對照表）
-    async function stageVvFromJsonFile(input) {
-      if (!isAdmin) return;
-      const file = input?.files?.[0];
-      if (!file) return;
-      try {
-        const parsed = JSON.parse(await file.text());
-        const root = (parsed && parsed.state && typeof parsed.state === 'object') ? parsed.state : parsed;
-        const list = Array.isArray(root)
-          ? root
-          : Array.isArray(root?.unifiedVvIds)
-            ? root.unifiedVvIds
-            : Array.isArray(root?.players)
-              ? root.players
-              : [];
-
-        const candidates = [];
-        list.forEach(item => {
-          if (!item || typeof item !== 'object') return;
-          const val = toCleanDigits(item.vvId) || (findLegacyVvOnObject(item)?.value || '');
-          if (!val) return;
-          candidates.push({ id: String(item.id || ''), name: String(item.name || '').trim(), vvId: val });
-        });
-        if (!Array.isArray(root) && root && typeof root === 'object') {
-          LEGACY_TOP_VV_MAPS.forEach(mk => {
-            const m = root[mk];
-            if (!m || typeof m !== 'object' || Array.isArray(m)) return;
-            Object.keys(m).forEach(k => {
-              const val = toCleanDigits(m[k]);
-              if (val) candidates.push({ id: k, name: k, vvId: val });
-            });
-          });
-        }
-
-        if (!candidates.length) {
-          toast('此 JSON 檔內沒有任何 VV ID', 'info');
-          return;
-        }
-        const byId = new Map(appState.players.map(p => [p.id, p]));
-        const byName = new Map(appState.players.map(p => [String(p.name || '').trim(), p]));
-        let hitCount = 0;
-        candidates.forEach(c => {
-          const target = (c.id && byId.get(c.id)) || (c.name && byName.get(c.name));
-          if (!target) return;
-          if (!vvMigrationDraft[target.id]?.value) {
-            vvMigrationDraft[target.id] = { value: c.vvId, source: '舊 JSON', note: file.name };
-            hitCount++;
-          }
-        });
-        if (hitCount > 0) {
-          vvToolFilter = 'changed';
-          toast(`已從「${file.name}」帶入 ${hitCount} 筆空白 VV ID（尚未寫入雲端）`, 'success');
-        } else {
-          toast('檔案中有 VV ID，但無對應目前仍缺漏的玩家', 'info');
-        }
-        renderVvToolModal();
-      } catch (_) {
-        toast('讀取失敗：JSON 格式錯誤', 'error');
-      } finally {
-        input.value = '';
-      }
-    }
-
-    // 帶入對話截圖已確認的 6 筆紀錄（只填入空白欄位，別名標註提示人工核對）
-    function stageVvFromScreenshotRecords() {
-      let exact = 0;
-      let alias = 0;
-      appState.players.forEach(p => {
-        const d = vvMigrationDraft[p.id];
-        if (!d || d.value) return;
-        const nm = String(p.name || '').trim();
-        const hitExact = VERIFIED_SCREENSHOT_VVIDS.find(r => r.name === nm);
-        if (hitExact) {
-          vvMigrationDraft[p.id] = { value: hitExact.vvId, source: '截圖核對', note: '' };
-          exact++;
-          return;
-        }
-        const hitAlias = VERIFIED_SCREENSHOT_VVIDS.find(r => r.aliases.includes(nm));
-        if (hitAlias) {
-          vvMigrationDraft[p.id] = { value: hitAlias.vvId, source: '截圖別名', note: `請確認是否即為「${hitAlias.name}」` };
-          alias++;
-        }
-      });
-      if (exact + alias > 0) {
-        vvToolFilter = 'changed';
-        toast(`已預覽帶入 ${exact + alias} 筆（同名 ${exact}、別名待確認 ${alias}）`, 'success');
-      } else {
-        toast('目前無空白玩家對應截圖紀錄', 'info');
-      }
-      renderVvToolModal();
-    }
-
-    // 匯出乾淨統一的 VV ID JSON 檔案
-    function exportUnifiedVvJson() {
-      const records = appState.players
-        .map(p => ({
-          id: p.id,
-          name: p.name,
-          vvId: (vvMigrationDraft[p.id]?.value ?? getVv(p)) || ''
-        }))
-        .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
-      const payload = {
-        app: APP_ID,
-        schemaVersion: 1,
-        exportedAt: new Date().toISOString(),
-        totalPlayers: records.length,
-        filledCount: records.filter(r => !!r.vvId).length,
-        unifiedVvIds: records
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `shenguon-vvid-unified-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      toast('已匯出統一 VV ID JSON 檔案', 'success');
-    }
-
-    // 真正執行一次性寫入雲端並清除舊重複欄位
-    async function commitVvMigration() {
-      if (!isAdmin) return;
-      const changes = [];
-      let clearingCount = 0;
-      appState.players.forEach(p => {
-        const oldVv = getRawCloudVv(p.id);
-        const newVv = String(vvMigrationDraft[p.id]?.value ?? getVv(p)).replace(/\D+/g, '');
-        if (oldVv !== newVv) {
-          if (oldVv && !newVv) clearingCount++;
-          changes.push({ p, oldVv, newVv });
-        }
-      });
-
-      const hasLegacyCleanup = vvCleanLegacyFlag && (legacyReport.legacyPlayerFieldCount > 0 || legacyReport.legacyTopMaps.length > 0);
-      if (!changes.length && !hasLegacyCleanup) {
-        toast('沒有需要寫入的變更或舊欄位', 'info');
-        return;
-      }
-
-      if (clearingCount > 0) {
-        const okClear = await askConfirm(`本次操作將清空 ${clearingCount} 位俠客原本的 VV ID，確定繼續？`, '確認清空 VV ID', '確定繼續', true);
-        if (!okClear) return;
-      }
-
-      const summary = [
-        changes.length ? `・更新標準欄位 vvId：${changes.length} 位` : '',
-        hasLegacyCleanup ? `・清除雲端舊重複欄位：${legacyReport.legacyPlayerFieldCount} 位玩家${legacyReport.legacyTopMaps.length ? `＋頂層表 ${legacyReport.legacyTopMaps.join(', ')}` : ''}` : ''
-      ].filter(Boolean).join('\n');
-
-      const ok = await askConfirm(`${summary}\n\n執行前會自動在本機保存一份快照。確定寫入雲端並統一格式？`, '執行合併並寫入雲端', '確定寫入', false);
-      if (!ok) return;
-
-      saveSnapshot(appState);
-
-      changes.forEach(c => { c.p.vvId = c.newVv; });
-      let removedFields = 0;
-      if (vvCleanLegacyFlag) {
-        appState.players.forEach(p => { removedFields += removeLegacyVvKeysFromPlayer(p); });
-      }
-
-      const extraDeletes = {};
-      if (vvCleanLegacyFlag && legacyReport.legacyTopMaps.length && typeof firebase !== 'undefined' && firebase.firestore?.FieldValue) {
-        legacyReport.legacyTopMaps.forEach(mk => {
-          extraDeletes[mk] = firebase.firestore.FieldValue.delete();
-        });
-      }
-
-      const okWrite = await persistPatch(['players'], extraDeletes);
-      if (!okWrite) return;
-
-      // 寫入成功後清除舊版冗餘保險庫鍵名，避免重複讀取舊資料
-      if (vvCleanLegacyFlag) {
-        try { localStorage.removeItem('shenguon_inn_vv_vault_v1'); } catch (_) {}
-      }
-
-      lastCloudRawDoc = { ...(lastCloudRawDoc || {}), players: appState.players.map(p => ({ ...p })) };
-      analyzeLegacyVvReport(lastCloudRawDoc);
-      initVvMigrationDraft();
-      toast(`已完成合併！更新 ${changes.length} 位、清除 ${removedFields} 個舊欄位`, 'success');
-      renderVvToolModal();
-      renderAll();
-    }
-
-    function renderVvToolModal() {
-      const total = appState.players.length;
-      const currentFilled = Array.isArray(lastCloudRawDoc?.players)
-        ? lastCloudRawDoc.players.filter(p => !!getVv(p)).length
-        : appState.players.filter(p => !!getVv(p)).length;
-      const draftFilled = appState.players.filter(p => !!(vvMigrationDraft[p.id]?.value)).length;
-      const missingDraft = total - draftFilled;
-      const changeCnt = getVvDraftChangeCount();
-      const legacyCount = legacyReport.legacyPlayerFieldCount + legacyReport.legacyTopMaps.length;
-
-      const list = appState.players
-        .filter(p => {
-          const oldVv = getRawCloudVv(p.id);
-          const d = vvMigrationDraft[p.id] || { value: getVv(p) };
-          if (vvToolFilter === 'missing') return !d.value;
-          if (vvToolFilter === 'changed') return d.value !== oldVv;
-          return true;
-        })
-        .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
-
-      $('modal-vv-tool-body').innerHTML = `
-        <div class="flex items-center justify-between gap-2">
-          <h3 class="text-base font-black text-white m-0"><i class="fa-solid fa-id-card mr-1.5"></i>VV ID 合併與升級（統一為 vvId）</h3>
-          <button type="button" class="modal-close" onclick="closeModal('modal-vv-tool')"><i class="fa-solid fa-xmark"></i></button>
-        </div>
-
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
-          <div class="card-inset py-2"><div class="text-[10px] text-zinc-500">雲端現行已填</div><div class="font-black text-white tabular-nums mt-0.5">${currentFilled} / ${total}</div></div>
-          <div class="card-inset py-2"><div class="text-[10px] text-zinc-500">合併後已填</div><div class="font-black ${draftFilled > currentFilled ? 'text-emerald-400' : 'text-white'} tabular-nums mt-0.5">${draftFilled} / ${total}</div></div>
-          <div class="card-inset py-2"><div class="text-[10px] text-zinc-500">待清理舊欄位</div><div class="font-black ${legacyCount > 0 ? 'text-red-400' : 'text-emerald-400'} tabular-nums mt-0.5">${legacyCount}</div></div>
-          <div class="card-inset py-2"><div class="text-[10px] text-zinc-500">本次待寫入</div><div id="vv-change-count" class="font-black text-white tabular-nums mt-0.5">${changeCnt}</div></div>
-        </div>
-
-        <div class="card-inset space-y-2">
-          <div class="text-[11px] text-zinc-400 font-bold">步驟 1：合併舊資料至下方預覽清單（不會直接覆寫雲端）</div>
-          <div class="flex flex-wrap gap-1.5">
-            <button type="button" class="btn btn-secondary text-[11px] py-1 px-2.5" onclick="stageLegacyAndLocalSources()"><i class="fa-solid fa-magnifying-glass"></i>掃描雲端舊欄位＋本機快照</button>
-            <label class="btn btn-secondary text-[11px] py-1 px-2.5 cursor-pointer"><i class="fa-solid fa-file-import"></i>匯入舊 JSON<input type="file" accept=".json" class="hidden" onchange="stageVvFromJsonFile(this)"></label>
-            <button type="button" class="btn btn-secondary text-[11px] py-1 px-2.5" onclick="stageVvFromScreenshotRecords()"><i class="fa-solid fa-wand-magic-sparkles"></i>帶入截圖 6 筆</button>
-            <button type="button" class="btn btn-secondary text-[11px] py-1 px-2.5" onclick="exportUnifiedVvJson()"><i class="fa-solid fa-download"></i>匯出統一 JSON 檔</button>
-          </div>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button type="button" class="chip py-1 px-2.5 text-xs ${vvToolFilter==='all'?'active':''}" onclick="toggleVvToolFilter('all')">全部 (${total})</button>
-            <button type="button" class="chip py-1 px-2.5 text-xs ${vvToolFilter==='missing'?'active':''}" onclick="toggleVvToolFilter('missing')">僅缺漏 (${missingDraft})</button>
-            <button type="button" class="chip py-1 px-2.5 text-xs ${vvToolFilter==='changed'?'active':''}" onclick="toggleVvToolFilter('changed')">本次變更 (${changeCnt})</button>
-          </div>
-          <label class="flex items-center gap-1.5 text-[11px] text-zinc-300 cursor-pointer">
-            <input type="checkbox" class="accent-emerald-500" ${vvCleanLegacyFlag ? 'checked' : ''} onchange="toggleVvCleanLegacy(this.checked)">
-            <span>一併清除雲端舊重複欄位</span>
-          </label>
-        </div>
-
-        <div class="space-y-1.5 max-h-[46vh] overflow-y-auto pr-0.5">
-          ${list.length ? list.map(p => {
-            const oldVv = getVv(p);
-            const d = vvMigrationDraft[p.id] || { value: oldVv, source: '', note: '' };
-            const isChanged = d.value !== oldVv;
-            const badgeCls = d.value ? (isChanged ? 'border-emerald-500/60 text-emerald-300' : 'text-zinc-300') : 'border-red-600/60 text-red-300';
-            return `
-              <div class="card-inset py-2 px-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div class="min-w-0 flex-1 space-y-0.5">
-                  <div class="flex items-center flex-wrap gap-1.5">
-                    <span class="font-bold text-white truncate">${esc(p.name)}</span>
-                    <span id="vv-src-${esc(p.id)}" class="pill-tag py-0 text-[10px] ${badgeCls}">${esc(d.source || '缺漏')}</span>
-                  </div>
-                  ${d.note ? `<div class="text-[10px] text-zinc-400">${esc(d.note)}</div>` : (oldVv && isChanged ? `<div class="text-[10px] text-zinc-500 tabular-nums">原值：${esc(oldVv)}</div>` : '')}
-                </div>
-                <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" class="input-field tabular-nums text-xs py-1 px-2 w-40 shrink-0" value="${esc(d.value)}" placeholder="純數字 VV ID" oninput="updateVvDraftInput('${jsArg(p.id)}',this)">
-              </div>`;
-          }).join('') : `<div class="card-inset text-center text-xs text-zinc-500 py-6">${vvToolFilter==='changed'?'目前無待寫入的變更。':'此篩選下無玩家。'}</div>`}
-        </div>
-
-        <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-zinc-800">
-          <button type="button" class="btn btn-secondary text-xs" onclick="closeModal('modal-vv-tool')">關閉</button>
-          <button type="button" class="btn btn-cta text-xs" onclick="commitVvMigration()"><i class="fa-solid fa-check"></i>執行合併並寫入雲端</button>
-        </div>`;
     }
 
     // 色彩計算工具（用於 24 色 + 自訂色盤）
@@ -1973,7 +1374,7 @@
       return currentLang === 'en' ? 'Custom' : '自訂';
     }
 
-    /* ===== 3. 原版密碼加鹽加密（保留 'shenguon-inn::'） ===== */
+    /* ===== 3. 原版密碼加鹽加密（100% 保留 'shenguon-inn::'） ===== */
     function fallbackHash(str) {
       const v = String(str || '');
       let h = 2166136261;
@@ -2015,7 +1416,7 @@
       return { ok: false, needsUpgrade: false };
     }
 
-    /* ===== 4. 資料正規化（vvId 只讀標準欄位；舊戰報欄位維持相容） ===== */
+    /* ===== 4. 資料正規化（相容舊戰報、異常待核戰報與 VV ID） ===== */
     function toMillis(val) {
       if (!val) return 0;
       if (typeof val === 'number') return val;
@@ -2036,13 +1437,49 @@
       return toMillis(m.confirmedAt) || toMillis(m.createdAt) || toMillis(m.timestamp) || 0;
     }
 
+    function coerceReportScore(obj) {
+      if (!obj || typeof obj !== 'object') return null;
+      const rawA = obj.scoreA ?? obj.aScore;
+      const rawB = obj.scoreB ?? obj.bScore;
+      if (rawA === null || rawA === undefined || rawA === '' || typeof rawA === 'boolean') return null;
+      if (rawB === null || rawB === undefined || rawB === '' || typeof rawB === 'boolean') return null;
+      const scoreA = Number(rawA);
+      const scoreB = Number(rawB);
+      if (!Number.isFinite(scoreA) || !Number.isFinite(scoreB) || scoreA < 0 || scoreB < 0) return null;
+      return {
+        scoreA,
+        scoreB,
+        at: toMillis(obj.at || obj.timestamp || obj.createdAt) || 0
+      };
+    }
+
+    function isValidBo5Score(sa, sb) {
+      return (sa === 3 && sb >= 0 && sb <= 2) || (sb === 3 && sa >= 0 && sa <= 2);
+    }
+
+    function getPendingReportExtras(r) {
+      const extras = [];
+      if (!r || typeof r !== 'object') return extras;
+      if (r.reports && typeof r.reports === 'object') {
+        Object.keys(r.reports).forEach(k => {
+          if (k === r.aId || k === r.bId) return;
+          const c = coerceReportScore(r.reports[k]);
+          if (c) extras.push({ key: k, scoreA: c.scoreA, scoreB: c.scoreB });
+        });
+      }
+      if (!r.reports?.[r.aId] && !r.reports?.[r.bId]) {
+        const top = coerceReportScore(r);
+        if (top) extras.push({ key: '頂層比數', scoreA: top.scoreA, scoreB: top.scoreB });
+      }
+      return extras;
+    }
+
     function normalizeState(raw) {
       const src = raw && typeof raw === 'object' ? raw : {};
       const players = Array.isArray(src.players) ? src.players.filter(p => p && p.id).map(p => ({
         ...p,
         name: String(p.name || '未命名俠客'),
-        // 若標準 vvId 為空，載入當下一次性從可辨識的舊欄位／頂層對應表補齊顯示（平時畫面只讀 p.vvId）
-        vvId: getVv(p) || (findLegacyVvOnObject(p)?.value || '') || (findLegacyVvInTopMaps(p, src)?.value || ''),
+        vvId: extractVvId(p),
         sectId: String(p.sectId || ''),
         passHash: String(p.passHash || ''),
         hasXiexiuStamp: !!p.hasXiexiuStamp,
@@ -2060,10 +1497,10 @@
       const matches = Array.isArray(src.matches) ? src.matches.filter(Boolean).map(m => {
         const aId = String(m.aId || m.playerAId || '');
         const bId = String(m.bId || m.playerBId || '');
-        let scoreA = Number(m.scoreA);
-        let scoreB = Number(m.scoreB);
-        const badA = m.scoreA === null || m.scoreA === undefined || m.scoreA === '' || Number.isNaN(scoreA);
-        const badB = m.scoreB === null || m.scoreB === undefined || m.scoreB === '' || Number.isNaN(scoreB);
+        const badA = m.scoreA === null || m.scoreA === undefined || m.scoreA === '' || Number.isNaN(Number(m.scoreA));
+        const badB = m.scoreB === null || m.scoreB === undefined || m.scoreB === '' || Number.isNaN(Number(m.scoreB));
+        let scoreA = badA ? NaN : Number(m.scoreA);
+        let scoreB = badB ? NaN : Number(m.scoreB);
         if ((badA || badB) && Array.isArray(m.games)) {
           scoreA = m.games.filter(g => g?.winner === 'A').length;
           scoreB = m.games.filter(g => g?.winner === 'B').length;
@@ -2086,15 +1523,39 @@
       const pendingReports = Array.isArray(src.pendingReports) ? src.pendingReports.filter(Boolean).map(r => {
         const aId = String(r.aId || r.playerAId || '');
         const bId = String(r.bId || r.playerBId || '');
-        const reports = (r.reports && typeof r.reports === 'object') ? { ...r.reports } : {};
+        const ts = toMillis(r.createdAt) || toMillis(r.timestamp) || 0;
+        const reports = {};
+        if (r.reports && typeof r.reports === 'object' && !Array.isArray(r.reports)) {
+          Object.keys(r.reports).forEach(k => {
+            const rawRep = r.reports[k];
+            const parsed = coerceReportScore(rawRep);
+            if (!parsed) return;
+            const targetKey = (k === 'A' && !r.reports[aId]) ? aId : ((k === 'B' && !r.reports[bId]) ? bId : k);
+            reports[targetKey] = {
+              ...rawRep,
+              scoreA: parsed.scoreA,
+              scoreB: parsed.scoreB,
+              at: parsed.at || ts || Date.now()
+            };
+          });
+        }
+        const legacyA = coerceReportScore(r.aReport);
+        if (legacyA && aId && !reports[aId]) reports[aId] = { ...legacyA, at: legacyA.at || ts || Date.now() };
+        const legacyB = coerceReportScore(r.bReport);
+        if (legacyB && bId && !reports[bId]) reports[bId] = { ...legacyB, at: legacyB.at || ts || Date.now() };
+        const topReporter = String(r.reporterId || r.reportedBy || r.submittedBy || r.byId || '');
+        const topScore = coerceReportScore(r);
+        if (topScore && (topReporter === aId || topReporter === bId) && !reports[topReporter]) {
+          reports[topReporter] = { ...topScore, at: topScore.at || ts || Date.now() };
+        }
         return {
           ...r,
-          id: String(r.id || uid('pr')),
+          id: String(r.id || (aId && bId ? `pr_${aId}_${bId}_${ts}` : uid('pr'))),
           aId,
           bId,
           reports,
           note: String(r.note || ''),
-          createdAt: toMillis(r.createdAt) || toMillis(r.timestamp) || Date.now()
+          createdAt: ts || Date.now()
         };
       }).filter(r => r.aId && r.bId) : [];
 
@@ -2128,11 +1589,7 @@
     function loadLocalState() {
       try {
         const raw = localStorage.getItem(KEY_STATE);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          appState = normalizeState(parsed);
-          analyzeLegacyVvReport(parsed);
-        }
+        if (raw) appState = normalizeState(JSON.parse(raw));
       } catch (_) { appState = emptyState(); }
     }
 
@@ -2171,6 +1628,7 @@
               cloudStatus = 'live';
               cloudErrorText = '';
               lastCloudPlayerCount = 0;
+              lastCloudRawDoc = {};
               lastCloudSyncAt = Date.now();
               updateCloudBadge();
               return;
@@ -2178,19 +1636,18 @@
             const cloudRaw = snap.data() || {};
             lastCloudRawDoc = cloudRaw;
             const incoming = normalizeState(cloudRaw);
-            // 防覆蓋快照保護：本機人數、戰報、待審或 vvId 數多於雲端時，先存本機快照
-            const localVvCnt = appState.players.filter(p => !!getVv(p)).length;
-            const incomingVvCnt = incoming.players.filter(p => !!getVv(p)).length;
+            const curVvCnt = appState.players.filter(p => !!extractVvId(p)).length;
+            const inVvCnt = incoming.players.filter(p => !!extractVvId(p)).length;
+            // 防覆蓋快照保護
             if (
               appState.players.length > incoming.players.length ||
               appState.matches.length > incoming.matches.length ||
               appState.pendingReports.length > incoming.pendingReports.length ||
-              localVvCnt > incomingVvCnt
+              curVvCnt > inVvCnt
             ) {
               saveSnapshot(appState);
             }
             appState = incoming;
-            analyzeLegacyVvReport(cloudRaw);
             lastCloudPlayerCount = incoming.players.length;
             lastCloudSyncAt = Date.now();
             cloudStatus = 'live';
@@ -2220,16 +1677,16 @@
       }
     }
 
-    async function persistPatch(fields, extraPatch = {}) {
+    async function persistPatch(fields) {
       saveLocalState();
       recalcAll();
-      if (!fbDocRef || (!Array.isArray(fields) || fields.length === 0) && Object.keys(extraPatch).length === 0) return true;
-      if (Array.isArray(fields) && fields.includes('players') && appState.players.length === 0 && (lastCloudPlayerCount || 0) > 0) {
+      if (!fbDocRef || !Array.isArray(fields) || fields.length === 0) return;
+      if (fields.includes('players') && appState.players.length === 0 && (lastCloudPlayerCount || 0) > 0) {
         toast('防覆蓋鎖啟動：已阻止將空玩家名單寫入雲端', 'error');
-        return false;
+        return;
       }
-      const patch = { ...extraPatch };
-      (fields || []).forEach(k => {
+      const patch = {};
+      fields.forEach(k => {
         if (Object.prototype.hasOwnProperty.call(appState, k)) {
           patch[k] = appState[k];
         }
@@ -2240,13 +1697,11 @@
         cloudStatus = 'live';
         cloudErrorText = '';
         updateCloudBadge();
-        return true;
       } catch (e) {
         cloudStatus = 'error';
         cloudErrorText = e?.message || '寫入雲端失敗';
         updateCloudBadge();
         toast(`雲端儲存失敗（已暫存本機）：${cloudErrorText}`, 'error');
-        return false;
       }
     }
 
@@ -2292,6 +1747,33 @@
       }
     }
 
+    function buildSafeDiagPayload() {
+      const vvMissing = appState.players.filter(p => !extractVvId(p));
+      const rawPlayers = Array.isArray(lastCloudRawDoc?.players) ? lastCloudRawDoc.players : [];
+      const sampleMissing = vvMissing.slice(0, 5).map(p => {
+        const rp = rawPlayers.find(x => x && x.id === p.id) || p;
+        return {
+          name: p.name,
+          id: p.id,
+          keys: Object.keys(rp).filter(k => k !== 'passHash' && k !== 'autoLoginUids')
+        };
+      });
+      return {
+        status: cloudStatus,
+        docPath: DOC_PATH,
+        playerCount: appState.players.length,
+        vvLoaded: appState.players.length - vvMissing.length,
+        matchCount: appState.matches.length,
+        pendingCount: appState.pendingReports.length,
+        topKeys: lastCloudRawDoc ? Object.keys(lastCloudRawDoc).filter(k => k !== 'adminAuth') : [],
+        sampleMissing
+      };
+    }
+
+    function copyCloudDiag() {
+      copyText(JSON.stringify(buildSafeDiagPayload(), null, 2), '已複製診斷資訊（不含密碼）');
+    }
+
     function openCloudModal() {
       const isEn = currentLang === 'en';
       const syncStr = lastCloudSyncAt ? new Date(lastCloudSyncAt).toLocaleString() : '--';
@@ -2301,19 +1783,11 @@
       const logoLine = loadedLogoSrc
         ? `<span class="text-emerald-400 font-bold">已載入 ${esc(loadedLogoSrc)}</span>`
         : `<span class="text-zinc-400 font-bold">使用內建八卦 SVG</span>`;
-      const cloudVvFilled = Array.isArray(lastCloudRawDoc?.players)
-        ? lastCloudRawDoc.players.filter(p => !!getVv(p)).length
-        : appState.players.filter(p => !!getVv(p)).length;
-      const memVvFilled = appState.players.filter(p => !!getVv(p)).length;
-      const legacyCnt = legacyReport.legacyPlayerFieldCount + legacyReport.legacyTopMaps.length;
-      const topKeys = lastCloudRawDoc ? Object.keys(lastCloudRawDoc).join(', ') : '';
-
-      const diagBlock = (cloudVvFilled < appState.players.length || legacyCnt > 0 || legacyReport.nonDigitCount > 0) ? `
-        <div class="pt-1.5 border-t border-zinc-800/80 space-y-1 text-[10px] font-mono break-all">
-          ${legacyCnt > 0 ? `<div class="text-red-400">待清理舊 VV 欄位：${esc(legacyReport.legacyKeysFound.concat(legacyReport.legacyTopMaps).join(', '))}</div>` : `<div class="text-emerald-400">舊重複 VV 欄位：0（無可辨識舊別名）</div>`}
-          ${legacyReport.nonDigitCount > 0 ? `<div class="text-red-400">含非數字字元的 vvId：${legacyReport.nonDigitCount} 筆</div>` : ''}
-          ${missingDiagHtml()}
-        </div>` : '';
+      const vvFoundCount = appState.players.filter(p => !!extractVvId(p)).length;
+      const missingSample = appState.players.find(p => !extractVvId(p));
+      const sampleKeys = missingSample
+        ? Object.keys(missingSample).filter(k => k !== 'passHash' && k !== 'autoLoginUids').join(', ')
+        : '';
 
       $('modal-cloud-body').innerHTML = `
         <div class="flex items-center justify-between">
@@ -2326,56 +1800,18 @@
           <div class="flex justify-between gap-2"><span class="text-zinc-400">Firestore 路徑</span><span class="text-zinc-300 font-mono text-[10px] text-right break-all">${esc(DOC_PATH)}</span></div>
           <div class="flex justify-between gap-2"><span class="text-zinc-400">${isEn?'Local Players':'本機玩家數'}</span><span class="text-white font-bold tabular-nums">${appState.players.length}</span></div>
           <div class="flex justify-between gap-2"><span class="text-zinc-400">${isEn?'Cloud Players':'雲端上次人數'}</span><span class="text-white font-bold tabular-nums">${lastCloudPlayerCount ?? '--'}</span></div>
-          <div class="flex justify-between gap-2"><span class="text-zinc-400">${isEn?'Cloud vvId':'雲端標準 vvId 已填'}</span><span class="${cloudVvFilled > 0 ? 'text-emerald-400' : 'text-red-400'} font-bold tabular-nums">${cloudVvFilled} / ${appState.players.length}</span></div>
-          <div class="flex justify-between gap-2"><span class="text-zinc-400">${isEn?'Displayed VV':'畫面已帶出 VV 數'}</span><span class="${memVvFilled > cloudVvFilled ? 'text-emerald-400' : 'text-white'} font-bold tabular-nums">${memVvFilled} / ${appState.players.length}</span></div>
-          <div class="flex justify-between gap-2"><span class="text-zinc-400">${isEn?'Legacy Fields':'殘留舊 VV 欄位'}</span><span class="${legacyCnt > 0 ? 'text-red-400' : 'text-emerald-400'} font-bold tabular-nums">${legacyCnt}</span></div>
+          <div class="flex justify-between gap-2"><span class="text-zinc-400">${isEn?'VV IDs Loaded':'VV ID 讀取數'}</span><span class="${vvFoundCount > 0 ? 'text-emerald-400' : 'text-red-400'} font-bold tabular-nums">${vvFoundCount} / ${appState.players.length}</span></div>
           <div class="flex justify-between gap-2"><span class="text-zinc-400">${isEn?'Matches':'正式戰報數'}</span><span class="text-white font-bold tabular-nums">${appState.matches.length}</span></div>
           <div class="flex justify-between gap-2"><span class="text-zinc-400">${isEn?'Last Sync':'上次同步'}</span><span class="text-zinc-300 tabular-nums">${esc(syncStr)}</span></div>
           <div class="flex justify-between gap-2"><span class="text-zinc-400">Logo 圖檔</span>${logoLine}</div>
-          ${topKeys ? `<div class="text-[10px] text-zinc-500 font-mono break-all pt-1 border-t border-zinc-800/80">雲端頂層欄位：${esc(topKeys)}</div>` : ''}
-          ${diagBlock}
+          ${missingSample && sampleKeys ? `<div class="text-[10px] text-zinc-500 font-mono break-all pt-1.5 border-t border-zinc-800/80">缺漏抽樣（${esc(missingSample.name)}）：${esc(sampleKeys)}</div>` : ''}
         </div>
         <div class="flex flex-wrap gap-2 pt-2 border-t border-zinc-800">
           <button type="button" class="btn btn-cta flex-1 text-xs" onclick="reconnectCloud()"><i class="fa-solid fa-rotate"></i>${isEn?'Reconnect':'重新連線'}</button>
-          <button type="button" class="btn btn-secondary flex-1 text-xs" onclick="copyCloudDiagnostics()"><i class="fa-regular fa-copy"></i>複製診斷資訊</button>
-          ${isAdmin ? `<button type="button" class="btn btn-primary w-full text-xs" onclick="closeModal('modal-cloud');openVvToolModal()"><i class="fa-solid fa-id-card"></i>VV ID 合併與升級</button>` : ''}
-          ${isAdmin ? `<button type="button" class="btn btn-secondary w-full text-xs" onclick="forcePushToCloud()"><i class="fa-solid fa-upload"></i>推送本機資料至雲端</button>` : ''}
+          <button type="button" class="btn btn-secondary flex-1 text-xs" onclick="copyCloudDiag()"><i class="fa-regular fa-copy"></i>複製診斷資訊</button>
+          ${isAdmin ? `<button type="button" class="btn btn-secondary w-full text-xs" onclick="forcePushToCloud()"><i class="fa-solid fa-upload"></i>推送本機至雲端</button>` : ''}
         </div>`;
       $('modal-cloud').classList.remove('hidden');
-    }
-
-    function copyCloudDiagnostics() {
-      const total = appState.players.length;
-      const cloudVvFilled = Array.isArray(lastCloudRawDoc?.players)
-        ? lastCloudRawDoc.players.filter(p => !!getVv(p)).length
-        : appState.players.filter(p => !!getVv(p)).length;
-      const memVvFilled = appState.players.filter(p => !!getVv(p)).length;
-      const lines = [
-        `DOC_PATH: ${DOC_PATH}`,
-        `玩家數: ${total}（雲端上次: ${lastCloudPlayerCount ?? '--'}）`,
-        `雲端標準 vvId 已填: ${cloudVvFilled} / ${total}`,
-        `畫面已帶出 VV 數: ${memVvFilled} / ${total}`,
-        `殘留舊 VV 欄位: ${legacyReport.legacyKeysFound.concat(legacyReport.legacyTopMaps).join(', ') || '無'}`,
-        `雲端頂層欄位: ${lastCloudRawDoc ? Object.keys(lastCloudRawDoc).join(', ') : '--'}`,
-        `缺漏玩家現有欄位: ${legacyReport.missingKeysUnion.join(', ') || '無'}`,
-        `疑似數字 ID 欄位: ${legacyReport.numericHints.join(', ') || '無'}`,
-        `缺漏範例:\n${legacyReport.missingSamples.join('\n') || '無'}`
-      ];
-      copyText(lines.join('\n'), '已複製診斷資訊，請直接貼回對話');
-    }
-
-    function missingDiagHtml() {
-      const lines = [];
-      if (legacyReport.missingKeysUnion.length) {
-        lines.push(`<div class="text-zinc-500">缺漏玩家現有欄位：${esc(legacyReport.missingKeysUnion.join(', '))}</div>`);
-      }
-      if (legacyReport.numericHints.length) {
-        lines.push(`<div class="text-emerald-400">疑似數字 ID 欄位：${esc(legacyReport.numericHints.join(', '))}</div>`);
-      }
-      if (legacyReport.missingSamples.length) {
-        lines.push(`<div class="text-zinc-400 pt-1 whitespace-pre-line">${esc(legacyReport.missingSamples.join('\n'))}</div>`);
-      }
-      return lines.join('');
     }
 
     /* ===== 6. 靜默 Logo 載入（預設八卦 SVG 防問號） ===== */
@@ -2491,6 +1927,7 @@
       return isLeaderOfSect(currentPlayerId, sectId);
     }
 
+    // 嚴格過濾失效／幽靈申請與邀請（徹底解決通知紅點「1」消不掉）
     function getValidApplications(sectId = '') {
       return appState.sectApplications.filter(a => {
         if (sectId && a.sectId !== sectId) return false;
@@ -2810,8 +2247,11 @@
       xiexiuTimer = setTimeout(() => { xiexiuClicks = 0; }, 1400);
       if (xiexiuClicks >= 5) {
         xiexiuClicks = 0;
-        if (isAdmin) navigate('admin');
-        else openAdminPwModal();
+        if (isAdmin) {
+          navigate('admin');
+        } else {
+          openAdminPwModal();
+        }
       }
     }
 
@@ -2944,7 +2384,7 @@
       if (me) {
         const st = playerStatsMap[me.id];
         const tier = getTierForRating(st.rating);
-        const vv = getVv(me);
+        const vv = extractVvId(me);
         idBar.innerHTML = `
           <div class="flex flex-wrap items-center justify-between gap-2.5">
             <div class="min-w-0 space-y-1">
@@ -2995,7 +2435,7 @@
         const tier = getTierForRating(st.rating);
         const tierIdx = getTierIndex(tier.key);
         const nextTier = tierIdx > 0 ? TIERS[tierIdx - 1] : null;
-        const vv = getVv(me);
+        const vv = extractVvId(me);
         const total = st.wins + st.losses;
         const wr = total > 0 ? Math.round((st.wins / total) * 100) : 0;
 
@@ -3225,7 +2665,7 @@
         list = list.filter(p => {
           const s = p.sectId ? getSectById(p.sectId) : null;
           return p.name.toLowerCase().includes(q)
-            || getVv(p).toLowerCase().includes(q)
+            || extractVvId(p).toLowerCase().includes(q)
             || (s && s.name.toLowerCase().includes(q));
         });
       }
@@ -3248,7 +2688,7 @@
         const isMe = p.id === currentPlayerId;
         const total = st.wins + st.losses;
         const wr = total > 0 ? Math.round((st.wins / total) * 100) : 0;
-        const vv = getVv(p);
+        const vv = extractVvId(p);
         const cardBorder = st.rank === 1 ? 'border-zinc-500' : isMe ? 'border-white' : 'border-zinc-800';
         const rankCls = st.rank === 1 ? 'bg-zinc-100 text-zinc-950' : 'bg-zinc-800 text-zinc-200';
 
@@ -3856,7 +3296,7 @@
         <section class="card space-y-3.5">${body}</section>`;
     }
 
-    /* ===== 14. 視圖：擂台開戰（無「主要致勝方式」＋ BO5 即時記分台） ===== */
+    /* ===== 14. 視圖：擂台開戰（快速記錄無「主要致勝方式」＋ BO5 即時記分台） ===== */
     function switchArenaTab(tab) { arenaTab = tab; renderAll(); }
     function setArenaPlayer(side, val) {
       if (side === 'A') { arenaPreA = val; if (arenaPreB === val) arenaPreB = ''; }
@@ -3984,7 +3424,7 @@
     async function handleMatchSubmission(aId, bId, scoreA, scoreB, note, manualFriendly) {
       if (!currentPlayerId && !isAdmin) { openAuthModal('login'); return; }
       if (!aId || !bId || aId === bId) { toast('請選擇兩位不同的俠客', 'error'); return; }
-      if (!((scoreA === 3 && scoreB >= 0 && scoreB <= 2) || (scoreB === 3 && scoreA >= 0 && scoreA <= 2))) {
+      if (!isValidBo5Score(scoreA, scoreB)) {
         toast('BO5 比數需為一方 3 勝、另一方 0～2 局', 'error');
         return;
       }
@@ -3996,7 +3436,7 @@
       const isFriendly = !!manualFriendly || rest.friendly;
 
       if (isAdmin && currentPlayerId !== aId && currentPlayerId !== bId) {
-        appState.matches.push({
+        const match = {
           id: uid('m'), aId, bId, scoreA, scoreB, isFriendly,
           note: String(note || '').trim(),
           recordedBy: '掌櫃直登',
@@ -4004,7 +3444,8 @@
           confirmerId: '',
           createdAt: Date.now(),
           confirmedAt: Date.now()
-        });
+        };
+        appState.matches.push(match);
         await persistPatch(['matches']);
         toast('掌櫃已直登本場戰報', 'success');
         navigate('matches');
@@ -4045,6 +3486,7 @@
       }
       const normalizedScoreA = pending.aId === aId ? scoreA : scoreB;
       const normalizedScoreB = pending.aId === aId ? scoreB : scoreA;
+      if (!pending.reports || typeof pending.reports !== 'object') pending.reports = {};
       pending.reports[reporter] = { scoreA: normalizedScoreA, scoreB: normalizedScoreB, at: Date.now() };
       if (note && !pending.note) pending.note = String(note).trim();
 
@@ -4091,7 +3533,7 @@
       handleMatchSubmission(liveState.aId, liveState.bId, liveState.scoreA, liveState.scoreB, liveState.note, false);
     }
 
-    /* ===== 15. 視圖：江湖戰報 ===== */
+    /* ===== 15. 視圖：江湖戰報（清楚列出誰已記錄／未記錄＋掌櫃代核修正彈窗＋手動雙人互核） ===== */
     function setMatchFilter(f) { matchFilter = f; renderAll(); }
 
     function renderMatchesView() {
@@ -4105,14 +3547,23 @@
               const pB = getPlayerById(r.bId);
               const repA = r.reports?.[r.aId];
               const repB = r.reports?.[r.bId];
+              const bothMissing = !repA && !repB;
+              const extras = bothMissing ? getPendingReportExtras(r) : [];
               const mismatch = repA && repB && (repA.scoreA !== repB.scoreA || repA.scoreB !== repB.scoreB);
+              const badgeCls = (mismatch || bothMissing) ? 'border-red-600/70 text-red-300' : 'border-zinc-500 text-zinc-300';
+              const badgeTxt = mismatch ? (isEn?'Score Mismatch':'比數不一致') : bothMissing ? (isEn?'Missing Data':'紀錄異常・卡住') : (isEn?'Waiting':'等待互核');
+              const extraNote = bothMissing
+                ? `<div class="text-[11px] text-red-300/90">${extras.length
+                    ? `${isEn?'Legacy/unmatched data: ':'偵測到異常／舊格式比數：'}${extras.map(x => `${esc(x.key === '頂層比數' ? '未指定回報人' : (getPlayerById(x.key)?.name || x.key))} ${x.scoreA}:${x.scoreB}`).join('、')}`
+                    : (isEn?'No valid score found. Admin can tap Admin Approve to enter the real score or Withdraw.':'雙方皆無有效比數紀錄，可點「掌櫃代核」手動輸入正確比數寫入，或按「撤回」後重報。')}</div>`
+                : '';
               const canConfirm = isAdmin || (currentPlayerId && (currentPlayerId === r.aId || currentPlayerId === r.bId) && !r.reports?.[currentPlayerId]);
               const canWithdraw = isAdmin || (currentPlayerId && (r.reports?.[currentPlayerId] || currentPlayerId === r.aId || currentPlayerId === r.bId));
               return `
-                <div class="card-inset ${mismatch ? 'border-red-600/70' : 'border-zinc-700'} space-y-2.5">
+                <div class="card-inset ${(mismatch || bothMissing) ? 'border-red-600/70' : 'border-zinc-700'} space-y-2.5">
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <span class="text-xs sm:text-sm font-black text-white">${esc(pA?.name||'已刪')} vs ${esc(pB?.name||'已刪')}</span>
-                    <span class="pill-tag py-0 text-[10px] ${mismatch ? 'border-red-600/70 text-red-300' : 'border-zinc-500 text-zinc-300'}">${mismatch ? (isEn?'Score Mismatch':'比數不一致') : (isEn?'Waiting':'等待互核')}</span>
+                    <span class="pill-tag py-0 text-[10px] ${badgeCls}">${badgeTxt}</span>
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                     <div class="rounded-lg p-2 border ${repA ? 'border-emerald-500/50 bg-emerald-500/10' : 'border-red-600/50 bg-red-600/10'} flex items-center justify-between gap-2">
@@ -4124,6 +3575,7 @@
                       <span class="shrink-0 font-bold tabular-nums ${repB ? 'text-emerald-300' : 'text-red-300'}">${repB ? `${isEn?'Logged':'已記錄'} ${repB.scoreA}:${repB.scoreB}` : (isEn?'Missing':'未記錄')}</span>
                     </div>
                   </div>
+                  ${extraNote}
                   <div class="flex flex-wrap justify-end gap-1.5">
                     ${canConfirm ? `<button type="button" class="btn btn-cta text-[11px] py-1 px-2.5" onclick="confirmPendingReport('${jsArg(r.id)}')">${isAdmin ? (isEn?'Admin Approve':'掌櫃代核') : (isEn?'Confirm':'確認比數')}</button>` : ''}
                     ${canWithdraw ? `<button type="button" class="btn btn-danger-outline text-[11px] py-1 px-2.5" onclick="withdrawPendingReport('${jsArg(r.id)}')">${isEn?'Withdraw':'撤回'}</button>` : ''}
@@ -4206,27 +3658,24 @@
 
     async function confirmPendingReport(id) {
       const r = appState.pendingReports.find(x => x.id === id);
-      if (!r) return;
+      if (!r) {
+        toast('找不到此筆待核戰報（可能已被撤回或核准）', 'info');
+        renderAll();
+        return;
+      }
+      if (isAdmin) {
+        openResolvePendingModal(id);
+        return;
+      }
       const repA = r.reports?.[r.aId];
       const repB = r.reports?.[r.bId];
       const base = repA || repB;
-      if (!base) return;
-      if (isAdmin) {
-        appState.pendingReports = appState.pendingReports.filter(x => x.id !== id);
-        appState.matches.push({
-          id: uid('m'), aId: r.aId, bId: r.bId,
-          scoreA: base.scoreA, scoreB: base.scoreB,
-          isFriendly: !!r.isFriendly, note: r.note || '',
-          recordedBy: '掌櫃代核',
-          reporterId: repA ? r.aId : r.bId,
-          confirmerId: '',
-          createdAt: r.createdAt || Date.now(),
-          confirmedAt: Date.now()
-        });
-        await persistPatch(['pendingReports', 'matches']);
-        toast('掌櫃已代核並寫入正式戰報', 'success');
-        renderAll();
-      } else if (currentPlayerId === r.aId || currentPlayerId === r.bId) {
+      if (!base || !isValidBo5Score(base.scoreA, base.scoreB)) {
+        toast('此筆待核戰報缺少有效的 BO5 比數，請按「撤回」後重報或請掌櫃代核', 'error');
+        return;
+      }
+      if (currentPlayerId === r.aId || currentPlayerId === r.bId) {
+        if (!r.reports || typeof r.reports !== 'object') r.reports = {};
         r.reports[currentPlayerId] = { scoreA: base.scoreA, scoreB: base.scoreB, at: Date.now() };
         appState.pendingReports = appState.pendingReports.filter(x => x.id !== id);
         appState.matches.push({
@@ -4245,13 +3694,150 @@
       }
     }
 
+    function openResolvePendingModal(id) {
+      if (!isAdmin) { toast('僅客棧掌櫃可執行代核', 'error'); return; }
+      const r = appState.pendingReports.find(x => x.id === id);
+      if (!r) {
+        toast('找不到此筆待核戰報（可能已被撤回或核准）', 'info');
+        renderAll();
+        return;
+      }
+      const pA = getPlayerById(r.aId);
+      const pB = getPlayerById(r.bId);
+      const nameA = pA?.name || '已刪俠客';
+      const nameB = pB?.name || '已刪俠客';
+      const repA = r.reports?.[r.aId];
+      const repB = r.reports?.[r.bId];
+      const extras = (!repA && !repB) ? getPendingReportExtras(r) : [];
+
+      let defA = 3, defB = 0;
+      if (repA && isValidBo5Score(repA.scoreA, repA.scoreB)) { defA = repA.scoreA; defB = repA.scoreB; }
+      else if (repB && isValidBo5Score(repB.scoreA, repB.scoreB)) { defA = repB.scoreA; defB = repB.scoreB; }
+      else if (extras.length && isValidBo5Score(extras[0].scoreA, extras[0].scoreB)) { defA = extras[0].scoreA; defB = extras[0].scoreB; }
+
+      const presetBtns = [];
+      if (repA) presetBtns.push(`<button type="button" class="btn btn-secondary text-[11px] py-1 px-2" onclick="applyResolvePendingPreset(${repA.scoreA},${repA.scoreB})">套用 ${esc(nameA)}（${repA.scoreA}:${repA.scoreB}）</button>`);
+      if (repB) presetBtns.push(`<button type="button" class="btn btn-secondary text-[11px] py-1 px-2" onclick="applyResolvePendingPreset(${repB.scoreA},${repB.scoreB})">套用 ${esc(nameB)}（${repB.scoreA}:${repB.scoreB}）</button>`);
+      extras.forEach(x => {
+        if (isValidBo5Score(x.scoreA, x.scoreB)) {
+          const lbl = x.key === '頂層比數' ? '舊比數' : (getPlayerById(x.key)?.name || '異常紀錄');
+          presetBtns.push(`<button type="button" class="btn btn-secondary text-[11px] py-1 px-2" onclick="applyResolvePendingPreset(${x.scoreA},${x.scoreB})">套用 ${esc(lbl)}（${x.scoreA}:${x.scoreB}）</button>`);
+        }
+      });
+
+      const scoreOpts = sel => [3, 2, 1, 0].map(n => `<option value="${n}" ${Number(sel) === n ? 'selected' : ''}>${n}${n === 3 ? ' 勝（勝方）' : ''}</option>`).join('');
+
+      $('modal-resolve-pending-body').innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-base font-black text-white m-0"><i class="fa-solid fa-gavel mr-1.5"></i>掌櫃代核・確認正確比數</h3>
+          <button type="button" class="modal-close" onclick="closeModal('modal-resolve-pending')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <input type="hidden" id="rp-id" value="${esc(r.id)}">
+        <div class="card-inset space-y-1.5 text-xs">
+          <div class="font-black text-white">${esc(nameA)} vs ${esc(nameB)}</div>
+          <div class="flex justify-between gap-2"><span class="text-zinc-400 truncate">${esc(nameA)}：</span><span class="${repA ? 'text-emerald-300' : 'text-red-300'} font-bold tabular-nums shrink-0">${repA ? `${repA.scoreA}:${repA.scoreB}` : '未記錄'}</span></div>
+          <div class="flex justify-between gap-2"><span class="text-zinc-400 truncate">${esc(nameB)}：</span><span class="${repB ? 'text-emerald-300' : 'text-red-300'} font-bold tabular-nums shrink-0">${repB ? `${repB.scoreA}:${repB.scoreB}` : '未記錄'}</span></div>
+          ${(!repA && !repB && !extras.length) ? `<p class="text-[11px] text-zinc-400 m-0 pt-1 border-t border-zinc-800">雙方無有效比數紀錄，請手動選擇正確局數後確認寫入，或直接撤回。</p>` : ''}
+        </div>
+        ${presetBtns.length ? `<div class="flex flex-wrap gap-1.5">${presetBtns.join('')}</div>` : ''}
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-zinc-300 mb-1 truncate">${esc(nameA)} 局數</label>
+            <select id="rp-sa" class="input-field tabular-nums">${scoreOpts(defA)}</select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-zinc-300 mb-1 truncate">${esc(nameB)} 局數</label>
+            <select id="rp-sb" class="input-field tabular-nums">${scoreOpts(defB)}</select>
+          </div>
+        </div>
+        <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+          <input id="rp-friendly" type="checkbox" class="accent-zinc-200 w-4 h-4" ${r.isFriendly ? 'checked' : ''}>
+          <span>列為友誼賽（不計算積分）</span>
+        </label>
+        <div>
+          <label class="block text-xs font-bold text-zinc-300 mb-1">備註（選填）</label>
+          <input id="rp-note" type="text" maxlength="60" class="input-field text-xs" value="${esc(r.note || '')}" placeholder="例：掌櫃核對更正比數">
+        </div>
+        <p id="rp-error" class="text-xs text-red-400 font-bold hidden m-0"></p>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-zinc-800">
+          <button type="button" class="btn btn-danger-outline text-xs" onclick="withdrawFromResolvePending()">撤回刪除此筆</button>
+          <div class="flex gap-1.5">
+            <button type="button" class="btn btn-secondary text-xs" onclick="closeModal('modal-resolve-pending')">取消</button>
+            <button type="button" class="btn btn-cta text-xs" onclick="submitResolvePending()">確認寫入戰報</button>
+          </div>
+        </div>`;
+      $('modal-resolve-pending').classList.remove('hidden');
+    }
+
+    function applyResolvePendingPreset(sa, sb) {
+      if ($('rp-sa')) $('rp-sa').value = String(sa);
+      if ($('rp-sb')) $('rp-sb').value = String(sb);
+      const errEl = $('rp-error');
+      if (errEl) errEl.classList.add('hidden');
+    }
+
+    async function submitResolvePending() {
+      if (!isAdmin) { toast('僅客棧掌櫃可執行代核', 'error'); return; }
+      const id = $('rp-id')?.value || '';
+      const r = appState.pendingReports.find(x => x.id === id);
+      if (!r) {
+        closeModal('modal-resolve-pending');
+        toast('找不到此筆待核戰報（可能已被處理）', 'info');
+        renderAll();
+        return;
+      }
+      const scoreA = Number($('rp-sa')?.value);
+      const scoreB = Number($('rp-sb')?.value);
+      const errEl = $('rp-error');
+      if (!isValidBo5Score(scoreA, scoreB)) {
+        if (errEl) {
+          errEl.textContent = 'BO5 比數需為一方 3 勝、另一方 0～2 局';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+      const repA = r.reports?.[r.aId];
+      const repB = r.reports?.[r.bId];
+      try {
+        appState.pendingReports = appState.pendingReports.filter(x => x.id !== id);
+        appState.matches.push({
+          id: uid('m'),
+          aId: r.aId,
+          bId: r.bId,
+          scoreA,
+          scoreB,
+          isFriendly: !!$('rp-friendly')?.checked,
+          note: ($('rp-note')?.value || '').trim(),
+          recordedBy: '掌櫃代核',
+          reporterId: repA && !repB ? r.aId : (!repA && repB ? r.bId : (repA ? r.aId : '')),
+          confirmerId: '',
+          createdAt: r.createdAt || Date.now(),
+          confirmedAt: Date.now()
+        });
+        await persistPatch(['pendingReports', 'matches']);
+        closeModal('modal-resolve-pending');
+        toast('掌櫃已代核並寫入正式戰報', 'success');
+        renderAll();
+      } catch (e) {
+        toast(`代核寫入失敗：${e?.message || String(e)}`, 'error');
+      }
+    }
+
+    async function withdrawFromResolvePending() {
+      const id = $('rp-id')?.value || '';
+      if (!id) return;
+      const done = await withdrawPendingReport(id);
+      if (done) closeModal('modal-resolve-pending');
+    }
+
     async function withdrawPendingReport(id) {
       const ok = await askConfirm('確定撤回此筆待核對戰報？', '撤回戰報', '確定撤回', true);
-      if (!ok) return;
+      if (!ok) return false;
       appState.pendingReports = appState.pendingReports.filter(x => x.id !== id);
       await persistPatch(['pendingReports']);
       toast('已撤回待核戰報', 'success');
       renderAll();
+      return true;
     }
 
     async function setMatchDoubleVerified(id, enable) {
@@ -4401,6 +3987,7 @@
           <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             ${list.length ? list.map(ev => {
               const joined = currentPlayerId && ev.participants.includes(currentPlayerId);
+              const maxCap = Number(ev.max) || 0;
               const badgeCls = ev.status === 'open' ? 'border-emerald-500/60 text-emerald-300' : ev.status === 'active' ? 'border-white text-white' : 'border-zinc-700 text-zinc-400';
               return `
                 <div class="card-inset space-y-2.5">
@@ -4413,7 +4000,7 @@
                   </div>
                   ${ev.desc ? `<p class="text-xs text-zinc-400 m-0 line-clamp-2">${esc(ev.desc)}</p>` : ''}
                   <div class="flex items-center justify-between text-xs pt-1">
-                    <span class="text-zinc-400 tabular-nums">已報名：${ev.participants.length}${ev.max ? ` / ${ev.max}` : ''}</span>
+                    <span class="text-zinc-400 tabular-nums">已報名：${ev.participants.length}${maxCap > 0 ? ` / ${maxCap}` : ''}</span>
                     <div class="flex gap-1.5">
                       ${joined ? `<span class="pill-tag border-emerald-500/50 text-emerald-300 py-0 text-[10px]">已報名</span>` : ''}
                       <button type="button" class="btn btn-secondary text-[11px] py-1 px-2.5" onclick="openEventDetail('${jsArg(ev.id)}')">查看詳情</button>
@@ -4435,7 +4022,8 @@
       const ev = appState.events.find(e => e.id === activeEventId);
       if (!ev) return;
       const joined = currentPlayerId && ev.participants.includes(currentPlayerId);
-      const isFull = ev.max > 0 && ev.participants.length >= ev.max;
+      const maxCap = Number(ev.max) || 0;
+      const isFull = maxCap > 0 && ev.participants.length >= maxCap;
 
       let extraHtml = '';
       if (ev.type === 'tower') {
@@ -4496,7 +4084,7 @@
         </div>
         ${ev.desc ? `<div class="card-inset text-xs text-zinc-300 whitespace-pre-line">${esc(ev.desc)}</div>` : ''}
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="text-xs text-zinc-400 tabular-nums">已報名：${ev.participants.length}${ev.max ? ` / ${ev.max}` : ''}</span>
+          <span class="text-xs text-zinc-400 tabular-nums">已報名：${ev.participants.length}${maxCap > 0 ? ` / ${maxCap}` : ''}</span>
           <div class="flex gap-2">
             ${ev.status === 'open' && !joined && !isFull ? `<button type="button" class="btn btn-cta text-xs" onclick="registerForEvent('${jsArg(ev.id)}')">立即報名</button>` : ''}
             ${joined && ev.status === 'open' ? `<button type="button" class="btn btn-danger-outline text-xs" onclick="withdrawFromEvent('${jsArg(ev.id)}')">退出報名</button>` : ''}
@@ -4576,6 +4164,7 @@
       if (!ev) return;
       if (!ev.participants.includes(currentPlayerId)) {
         ev.participants.push(currentPlayerId);
+        if (!ev.towerFloors) ev.towerFloors = {};
         if (ev.type === 'tower' && !ev.towerFloors[currentPlayerId]) ev.towerFloors[currentPlayerId] = 1;
         await persistPatch(['events']);
         toast('報名成功！', 'success');
@@ -4673,15 +4262,12 @@
         content = `
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-sm font-black text-white m-0">俠客名冊與邪修印章管理</h3>
-            <div class="flex flex-wrap gap-1.5">
-              <button type="button" class="btn btn-secondary text-xs py-1.5 px-2.5" onclick="openVvToolModal()"><i class="fa-solid fa-id-card"></i>VV ID 合併與升級</button>
-              <button type="button" class="btn btn-cta text-xs py-1.5 px-3" onclick="openAdminPlayerModal('')">+ 新增俠客</button>
-            </div>
+            <button type="button" class="btn btn-cta text-xs py-1.5 px-3" onclick="openAdminPlayerModal('')">+ 新增俠客</button>
           </div>
           <div class="space-y-1.5">
             ${rankedPlayersCache.map(p => {
               const st = playerStatsMap[p.id];
-              const vv = getVv(p);
+              const vv = extractVvId(p);
               return `
                 <div class="card-inset flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div class="min-w-0 space-y-0.5">
@@ -4950,7 +4536,7 @@
             <div>
               <label class="block text-xs font-bold text-zinc-300 mb-1">${isEn?'VV ID (numbers only)':'VV ID（純數字）'}</label>
               <div class="flex gap-2">
-                <input id="set-vv" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" class="input-field tabular-nums flex-1" value="${esc(getVv(me))}" placeholder="${isEn?'Numbers only':'僅可輸入數字'}" oninput="sanitizeVvIdInput(this)">
+                <input id="set-vv" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" class="input-field tabular-nums flex-1" value="${esc(extractVvId(me))}" placeholder="${isEn?'Numbers only':'僅可輸入數字'}" oninput="sanitizeVvIdInput(this)">
                 <button type="button" class="btn btn-secondary text-xs shrink-0" onclick="pasteVvIdFromClipboard()"><i class="fa-regular fa-paste"></i>${isEn?'Paste':'貼上'}</button>
               </div>
             </div>
@@ -4990,21 +4576,14 @@
       const me = getPlayerById(currentPlayerId);
       if (!me) return;
       const newName = ($('set-name')?.value || '').trim();
-      const oldVv = getVv(me);
       const newVv = ($('set-vv')?.value || '').trim().replace(/\D+/g, '');
       const pw = $('set-pw')?.value || '';
       if (!newName) { toast('名號不可為空', 'error'); return; }
       if (appState.players.some(p => p.id !== me.id && p.name === newName)) { toast('此名號已被他人使用', 'error'); return; }
       if (newVv && !/^\d+$/.test(newVv)) { toast('VV ID 只能輸入純數字', 'error'); return; }
       if (pw && pw.length < 4) { toast('新暗號至少需 4 碼', 'error'); return; }
-      if (oldVv && !newVv) {
-        const ok = await askConfirm(`確定清空您原本的 VV ID（${oldVv}）？`, '確認清空 VV ID', '確定清空', true);
-        if (!ok) return;
-      }
       me.name = newName;
-      me.vvId = newVv;
-      // 僅在確實有填入或確認清空原本 vvId 時才移除舊別名欄位，避免改名／改密碼誤刪未辨識舊值
-      if (oldVv || newVv) removeLegacyVvKeysFromPlayer(me);
+      if (newVv || extractVvId(me)) me.vvId = newVv;
       if (pw) {
         me.passHash = await hashPw(pw);
       }
@@ -5020,7 +4599,7 @@
       const isEn = currentLang === 'en';
       const st = playerStatsMap[p.id];
       const tier = getTierForRating(st.rating);
-      const vv = getVv(p);
+      const vv = extractVvId(p);
       const total = st.wins + st.losses;
       const wr = total > 0 ? Math.round((st.wins / total) * 100) : 0;
       const myMatches = [...appState.matches]
@@ -5315,7 +4894,7 @@
       $('ap-id').value = p ? p.id : '';
       $('ap-modal-title').textContent = p ? '編輯俠客' : '新增俠客';
       $('ap-name').value = p ? p.name : '';
-      $('ap-vv').value = p ? getVv(p) : '';
+      $('ap-vv').value = p ? extractVvId(p) : '';
       $('ap-pw').value = '';
       $('ap-xiexiu').checked = p ? !!p.hasXiexiuStamp : false;
       $('ap-sect').innerHTML = `<option value="">散修（無門派）</option>` +
@@ -5335,21 +4914,15 @@
       if (!name) { errEl.textContent = '請輸入名號'; errEl.classList.remove('hidden'); return; }
       if (appState.players.some(p => p.id !== id && p.name === name)) { errEl.textContent = '名號與他人重複'; errEl.classList.remove('hidden'); return; }
       if (vv && !/^\d+$/.test(vv)) { errEl.textContent = 'VV ID 只能輸入純數字'; errEl.classList.remove('hidden'); return; }
-      if (pw && pw.length < 4) { errEl.textContent = '新暗號至少需 4 碼'; errEl.classList.remove('hidden'); return; }
+      if (id && pw && pw.length < 4) { errEl.textContent = '新暗號至少需 4 碼'; errEl.classList.remove('hidden'); return; }
 
       const patches = ['players'];
       if (id) {
         const p = getPlayerById(id);
         if (!p) return;
-        const oldVv = getVv(p);
-        if (oldVv && !vv) {
-          const ok = await askConfirm(`確定清空「${p.name}」原本的 VV ID（${oldVv}）？`, '確認清空 VV ID', '確定清空', true);
-          if (!ok) return;
-        }
         const oldSect = p.sectId;
         p.name = name;
-        p.vvId = vv;
-        if (oldVv || vv) removeLegacyVvKeysFromPlayer(p);
+        if (vv || extractVvId(p)) p.vvId = vv;
         p.sectId = sectId;
         p.hasXiexiuStamp = hasXiexiu;
         if (pw) {
@@ -5590,7 +5163,6 @@
         const prevAdminAuth = appState.adminAuth;
         const parsed = JSON.parse(await file.text());
         appState = normalizeState(parsed);
-        analyzeLegacyVvReport(parsed);
         if (!appState.adminAuth?.passwordHash && prevAdminAuth?.passwordHash) appState.adminAuth = prevAdminAuth;
         await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons','settings','season']);
         toast('已成功匯入備份檔', 'success');
@@ -5611,7 +5183,6 @@
         const prevAdminAuth = appState.adminAuth;
         const s = JSON.parse(raw);
         appState = normalizeState(s.state || s);
-        analyzeLegacyVvReport(s.state || s);
         if (!appState.adminAuth?.passwordHash && prevAdminAuth?.passwordHash) appState.adminAuth = prevAdminAuth;
         await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons','settings','season']);
         toast('已還原自動快照', 'success');
@@ -5670,11 +5241,8 @@
       openAuthModal, switchAuthTab, submitLogin, submitRegister, logoutPlayer,
       openSettingsModal, setLanguage, pasteVvIdFromClipboard, saveMySettings, sanitizeVvIdInput,
       openProfileModal, copyText, challengePlayer,
-      openCloudModal, copyCloudDiagnostics, reconnectCloud, forcePushToCloud, closeModal, closeEventModal,
+      openCloudModal, reconnectCloud, forcePushToCloud, copyCloudDiag, closeModal, closeEventModal,
       resolveConfirm, toast,
-      openVvToolModal, toggleVvToolFilter, toggleVvCleanLegacy, updateVvDraftInput,
-      stageLegacyAndLocalSources, stageVvFromJsonFile, stageVvFromScreenshotRecords,
-      exportUnifiedVvJson, commitVvMigration,
       setLeaderboardMode, selectLeaderboardTier, setTierIncludeAdj, filterLeaderboardRows,
       pickSectPaletteColor, previewSectPaletteColor, typeSectPaletteHex, blurSectPaletteHex,
       selectCreateSectColor, updateCreateSectPreview, selectManageSectColor, selectAseColor, updateAdminSectPreview,
@@ -5684,7 +5252,7 @@
       kickSectMember, abdicateLeader, leaveMySect, disbandSect, purgeOrphanSectRecords, openSectDetailModal,
       switchArenaTab, setArenaPlayer, swapArenaPlayers, setLivePlayer, adjustLiveScore, resetLiveScore,
       submitQuickReport, submitLiveMatch,
-      setMatchFilter, confirmPendingReport, withdrawPendingReport, openMatchDetail, setMatchDoubleVerified, deleteMatch,
+      setMatchFilter, confirmPendingReport, withdrawPendingReport, openResolvePendingModal, applyResolvePendingPreset, submitResolvePending, withdrawFromResolvePending, openMatchDetail, setMatchDoubleVerified, deleteMatch,
       setEventsFilter, openEventDetail, registerForEvent, withdrawFromEvent,
       setTowerEditingFloor, adjustTowerFloor, saveTowerFloorInline, generateKnockoutBracket, setKnockoutWinner,
       openAdminPwModal, submitAdminPw, exitAdminMode, switchAdminSubTab,
@@ -5698,21 +5266,13 @@
 
     /* ===== 23. 啟動入口 ===== */
     function boot() {
-      try {
-        initHeaderLogo();
-        loadLocalState();
-        restoreAdminSession();
-        restoreAutoLogin();
-        recalcAll();
-        renderAll();
-        initFirebaseIfConfigured();
-      } catch (err) {
-        console.error('Boot error:', err);
-        const main = $('main-content');
-        if (main) {
-          main.innerHTML = `<section class="card border-red-600/70 text-xs text-red-300">系統啟動異常：${esc(err?.message || String(err))}</section>`;
-        }
-      }
+      initHeaderLogo();
+      loadLocalState();
+      restoreAdminSession();
+      restoreAutoLogin();
+      recalcAll();
+      renderAll();
+      initFirebaseIfConfigured();
     }
 
     if (document.readyState === 'loading') {
