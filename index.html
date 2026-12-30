@@ -104,6 +104,15 @@
       box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
     }
 
+    /* 江湖通緝令精簡橫條（僅在進行中時顯示，維持黑白灰＋緋紅語意色） */
+    .wanted-banner {
+      background: linear-gradient(135deg, rgba(69, 10, 10, 0.42), #111113 62%);
+      border: 1px solid rgba(220, 38, 38, 0.72);
+      border-radius: 0.95rem;
+      padding: 0.7rem 0.95rem;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+    }
+
     /* 頁首圓形徽章 */
     .brand-logo-wrap {
       width: 52px;
@@ -637,6 +646,9 @@
       <p id="announcement-text" class="text-xs sm:text-[13px] font-bold leading-relaxed text-zinc-950 m-0 break-words"></p>
     </div>
 
+    <!-- 江湖通緝令橫條（僅於進行中顯示，平時完全隱藏不佔空間） -->
+    <div id="wanted-banner" class="wanted-banner hidden"></div>
+
     <!-- 精簡身分列 -->
     <div id="identity-bar" class="card p-3 sm:px-4"></div>
 
@@ -735,7 +747,7 @@
     <div class="modal-panel modal-md space-y-4" id="modal-profile-body"></div>
   </div>
 
-  <!-- 4. 戰報詳情（含雙人/未互核標示與掌櫃手動補標） -->
+  <!-- 4. 戰報詳情（含雙人/未互核標示、賞金明細與掌櫃手動補標） -->
   <div id="modal-match" class="modal-backdrop hidden" onclick="if(event.target===this)closeModal('modal-match')">
     <div class="modal-panel modal-md space-y-4" id="modal-match-body"></div>
   </div>
@@ -924,7 +936,7 @@
         <h3 class="text-base font-black text-white m-0"><i class="fa-solid fa-trophy mr-1.5"></i>結算並封存本季</h3>
         <button type="button" class="modal-close" onclick="closeModal('modal-settle')"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <p class="text-xs text-zinc-400 leading-relaxed m-0">結算會將本季個人三甲與門派三甲封存至「歷屆殿堂」，並清空本季戰報將所有俠客重置為底分，開啟新賽季。系統會先自動保留一份本機快照。</p>
+      <p class="text-xs text-zinc-400 leading-relaxed m-0">結算會將本季個人三甲與門派三甲封存至「歷屆殿堂」，並清空本季戰報與進行中的通緝令，將所有俠客重置為底分，開啟新賽季。系統會先自動保留一份本機快照。</p>
       <div>
         <label class="block text-xs font-bold text-zinc-300 mb-1">新賽季名稱</label>
         <input id="settle-next-name" type="text" maxlength="30" class="input-field" placeholder="例：第二季・群雄逐鹿">
@@ -1083,12 +1095,43 @@
         announcementText: '【客棧戒律】熟人誠信對戰免截圖；嚴禁互刷、放水、代打或小號餵分，違者掌櫃直接重置分數或註銷刪除帳號。',
         allowPlayerCreateSect: true,
         allowPlayerJoinSect: true,
-        showSectColorOnName: false
+        showSectColorOnName: false,
+        // 核准實裝：江湖通緝令、掌門賞金、單場疊加上限（不含首戰破冰）
+        wantedEnabled: true,
+        wantedDurationHours: 48,
+        wantedMaxMatches: 3,
+        wantedKillBonus: 10,
+        wantedDefendBonus: 8,
+        wantedActivePoolDays: 14,
+        wantedExemptTier: true,
+        leaderBountyEnabled: true,
+        leaderBountyBonus: 10,
+        leaderBountyMinMembers: 3,
+        leaderBountyCooldownDays: 7,
+        maxBonusPerMatch: 15
       };
     }
 
     function defaultSeason() {
       return { name: '第一季・江湖初啟', startDate: '2026-12-28', endDate: '2027-03-28' };
+    }
+
+    function defaultWantedBounty() {
+      return {
+        id: '',
+        active: false,
+        targetId: '',
+        startAt: 0,
+        endAt: 0,
+        maxMatches: 3,
+        killBonus: 10,
+        defendBonus: 8,
+        exemptTier: true,
+        claimedByIds: [],
+        completedMatches: 0,
+        endedReason: '',
+        endedAt: 0
+      };
     }
 
     function emptyState() {
@@ -1103,6 +1146,7 @@
         pastSeasons: [],
         settings: defaultSettings(),
         season: defaultSeason(),
+        wantedBounty: defaultWantedBounty(),
         adminAuth: { passwordHash: '' }
       };
     }
@@ -1113,7 +1157,7 @@
     let currentPlayerId = '';
     let isAdmin = false;
 
-    // 各頁面UI狀態
+    // 各頁面 UI 狀態
     let lbMode = 'players';
     let lbSearch = '';
     let lbSelectedTierKey = '';
@@ -1154,6 +1198,7 @@
     let xiexiuClicks = 0;
     let xiexiuTimer = null;
     let pendingIconSourceImg = null;
+    let wantedTickerId = null;
 
     /* ===== 2. 基礎工具與安全性 ===== */
     const $ = id => document.getElementById(id);
@@ -1176,6 +1221,23 @@
 
     function uid(prefix = 'id') {
       return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function clampInt(val, min, max, fallback) {
+      if (val === '' || val === null || val === undefined || typeof val === 'boolean') return fallback;
+      const n = Math.floor(Number(val));
+      if (!Number.isFinite(n)) return fallback;
+      return Math.max(min, Math.min(max, n));
+    }
+
+    function formatRemainingMs(ms) {
+      const isEn = currentLang === 'en';
+      if (ms <= 0) return isEn ? 'Expired' : '已到期';
+      const totalMin = Math.ceil(ms / 60000);
+      const hrs = Math.floor(totalMin / 60);
+      const mins = totalMin % 60;
+      if (hrs > 0) return isEn ? `${hrs}h ${mins}m` : `${hrs} 小時 ${mins} 分`;
+      return isEn ? `${mins}m` : `${mins} 分`;
     }
 
     function loadLang() {
@@ -1416,7 +1478,7 @@
       return { ok: false, needsUpgrade: false };
     }
 
-    /* ===== 4. 資料正規化（相容舊戰報、異常待核戰報與 VV ID） ===== */
+    /* ===== 4. 資料正規化（相容舊戰報、異常待核戰報、VV ID 與通緝令） ===== */
     function toMillis(val) {
       if (!val) return 0;
       if (typeof val === 'number') return val;
@@ -1570,9 +1632,25 @@
       const pastSeasons = Array.isArray(src.pastSeasons) ? src.pastSeasons : [];
       const settings = { ...defaultSettings(), ...(src.settings && typeof src.settings === 'object' ? src.settings : {}) };
       const season = { ...defaultSeason(), ...(src.season && typeof src.season === 'object' ? src.season : {}) };
+      const rawW = (src.wantedBounty && typeof src.wantedBounty === 'object') ? src.wantedBounty : {};
+      const wantedBounty = {
+        id: String(rawW.id || ''),
+        active: !!rawW.active,
+        targetId: String(rawW.targetId || ''),
+        startAt: toMillis(rawW.startAt) || 0,
+        endAt: toMillis(rawW.endAt) || 0,
+        maxMatches: clampInt(rawW.maxMatches, 1, 50, 3),
+        killBonus: clampInt(rawW.killBonus, 0, 100, 10),
+        defendBonus: clampInt(rawW.defendBonus, 0, 100, 8),
+        exemptTier: rawW.exemptTier !== false,
+        claimedByIds: Array.isArray(rawW.claimedByIds) ? Array.from(new Set(rawW.claimedByIds.filter(Boolean).map(String))) : [],
+        completedMatches: clampInt(rawW.completedMatches, 0, 999, 0),
+        endedReason: String(rawW.endedReason || ''),
+        endedAt: toMillis(rawW.endedAt) || 0
+      };
       const adminAuth = { passwordHash: String(src.adminAuth?.passwordHash || src.adminPasswordHash || '') };
 
-      return { players, sects, matches, pendingReports, sectApplications, sectInvites, events, pastSeasons, settings, season, adminAuth };
+      return { players, sects, matches, pendingReports, sectApplications, sectInvites, events, pastSeasons, settings, season, wantedBounty, adminAuth };
     }
 
     function saveLocalState() {
@@ -1722,7 +1800,7 @@
       }
       const ok = await askConfirm('確定將目前本機資料完整合併推送至雲端？\n建議確認「本機玩家數」與「本季戰報數」正確後再執行。', '推送本機資料至雲端', '確定推送', true);
       if (!ok) return;
-      await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons','settings','season','adminAuth']);
+      await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons','settings','season','wantedBounty','adminAuth']);
       toast('已推送至雲端', 'success');
       openCloudModal();
     }
@@ -1880,7 +1958,7 @@
       } catch (_) {}
     }
 
-    /* ===== 8. 查詢與戰績重算引擎 ===== */
+    /* ===== 8. 查詢、江湖通緝令／掌門賞金規則與戰績重算引擎 ===== */
     const getPlayerById = id => appState.players.find(p => p.id === id) || null;
     const getSectById = id => appState.sects.find(s => s.id === id) || null;
 
@@ -1925,6 +2003,232 @@
     function canManageSect(sectId) {
       if (isAdmin) return true;
       return isLeaderOfSect(currentPlayerId, sectId);
+    }
+
+    // 江湖通緝令狀態判定（自動排除逾期、場次已滿或目標已刪除）
+    function getActiveWanted() {
+      if (appState.settings.wantedEnabled === false) return null;
+      const w = appState.wantedBounty;
+      if (!w || !w.active || !w.targetId) return null;
+      if (!getPlayerById(w.targetId)) return null;
+      if (w.endAt && Date.now() > w.endAt) return null;
+      if (w.completedMatches >= (Number(w.maxMatches) || 3)) return null;
+      return w;
+    }
+
+    function getWantedEligiblePool(excludeId = '') {
+      const days = clampInt(appState.settings.wantedActivePoolDays, 1, 365, 14);
+      const cutoff = Date.now() - days * 86400000;
+      const activeIds = new Set();
+      appState.matches.forEach(m => {
+        if (getMatchTime(m) >= cutoff) {
+          if (getPlayerById(m.aId)) activeIds.add(m.aId);
+          if (getPlayerById(m.bId)) activeIds.add(m.bId);
+        }
+      });
+      let pool = appState.players.filter(p => activeIds.has(p.id) && p.id !== excludeId);
+      let usedFallback = false;
+      if (pool.length < 5) {
+        pool = appState.players.filter(p => p.id !== excludeId);
+        usedFallback = true;
+      }
+      if (!pool.length) {
+        pool = [...appState.players];
+        usedFallback = true;
+      }
+      return { pool, usedFallback, activeCount: activeIds.size, days };
+    }
+
+    function getQualifiedLeaderSect(playerId) {
+      const minMem = clampInt(appState.settings.leaderBountyMinMembers, 1, 20, 3);
+      const s = getLedSect(playerId);
+      if (!s) return null;
+      if (getSectMembers(s.id).length < minMem) return null;
+      return s;
+    }
+
+    function hasLeaderBountyCooldown(winnerId, leaderId, refTime = Date.now()) {
+      const cdDays = clampInt(appState.settings.leaderBountyCooldownDays, 0, 365, 7);
+      if (cdDays <= 0) return false;
+      const cdMs = cdDays * 86400000;
+      return appState.matches.some(em => {
+        if (!em || em.isFriendly) return false;
+        if (em.leaderBountyWinnerId !== winnerId || em.leaderBountyLeaderId !== leaderId) return false;
+        return Math.abs(refTime - getMatchTime(em)) < cdMs;
+      });
+    }
+
+    // 擂台即時預告（不寫入雲端，僅提醒雙方可能觸發的賞金與封頂）
+    function previewMatchBonuses(aId, bId) {
+      const isEn = currentLang === 'en';
+      const lines = [];
+      if (!aId || !bId || aId === bId) return lines;
+      const pA = getPlayerById(aId);
+      const pB = getPlayerById(bId);
+      const stA = playerStatsMap[aId];
+      const stB = playerStatsMap[bId];
+      if (!pA || !pB || !stA || !stB) return lines;
+      const cap = clampInt(appState.settings.maxBonusPerMatch, 0, 200, 15);
+
+      const w = getActiveWanted();
+      if (w && (aId === w.targetId || bId === w.targetId)) {
+        const oppId = aId === w.targetId ? bId : aId;
+        if (w.claimedByIds.includes(oppId)) {
+          lines.push(isEn ? 'Wanted Bounty already claimed by this opponent.' : '此對手在本期通緝令已領過賞金（本次不再重複發放）');
+        } else {
+          lines.push(isEn
+            ? `Wanted Bounty active: Kill +${w.killBonus} / Defend +${w.defendBonus}`
+            : `江湖通緝令：擊敗通緝犯 +${w.killBonus} / 通緝犯守擂 +${w.defendBonus}`);
+        }
+      }
+
+      if (appState.settings.leaderBountyEnabled !== false) {
+        const lb = clampInt(appState.settings.leaderBountyBonus, 0, 100, 10);
+        const checkSide = (challenger, chalSt, leader, leadSt) => {
+          const ledSect = getQualifiedLeaderSect(leader.id);
+          if (!ledSect || challenger.sectId === ledSect.id || chalSt.rating > leadSt.rating) return;
+          if (hasLeaderBountyCooldown(challenger.id, leader.id)) {
+            lines.push(isEn ? `Leader Bounty vs ${leader.name} on cooldown` : `掌門賞金：${challenger.name} vs ${leader.name} 冷卻中`);
+          } else {
+            lines.push(isEn ? `Leader Bounty: ${challenger.name} beats ${leader.name} +${lb}` : `掌門賞金：若 ${challenger.name} 擊敗 ${leader.name} 追加 +${lb}`);
+          }
+        };
+        checkSide(pA, stA, pB, stB);
+        checkSide(pB, stB, pA, stA);
+      }
+
+      if (lines.length && cap > 0) {
+        lines.push(isEn ? `Per-match bonus cap: +${cap}` : `單場額外賞金疊加上限：+${cap}`);
+      }
+      return lines;
+    }
+
+    // 在正式戰報確認寫入當下計算並鎖定賞金快照（舊戰報絕不回溯補發）
+    function buildMatchBonusSnapshot(aId, bId, scoreA, scoreB, isFriendly, matchTime = Date.now()) {
+      const empty = {
+        bonusA: 0,
+        bonusB: 0,
+        bonusTagsA: [],
+        bonusTagsB: [],
+        bonusApplied: true,
+        isWantedMatch: false,
+        wantedId: '',
+        wantedClaimedBy: '',
+        wantedOutcome: '',
+        leaderBountyWinnerId: '',
+        leaderBountyLeaderId: '',
+        leaderBountySectId: ''
+      };
+      if (isFriendly || scoreA === scoreB) return empty;
+      const stA = playerStatsMap[aId];
+      const stB = playerStatsMap[bId];
+      const pA = getPlayerById(aId);
+      const pB = getPlayerById(bId);
+      if (!stA || !stB || !pA || !pB) return empty;
+
+      const aWon = scoreA > scoreB;
+      const winnerId = aWon ? aId : bId;
+      const loserId = aWon ? bId : aId;
+      const winnerP = aWon ? pA : pB;
+      const beforeWinner = aWon ? stA.rating : stB.rating;
+      const beforeLoser = aWon ? stB.rating : stA.rating;
+
+      let rawBonus = 0;
+      const tags = [];
+      const snap = { ...empty };
+
+      // 1. 江湖通緝令賞金
+      const w = getActiveWanted();
+      if (w && (aId === w.targetId || bId === w.targetId)) {
+        const oppId = aId === w.targetId ? bId : aId;
+        if (!w.claimedByIds.includes(oppId)) {
+          snap.isWantedMatch = true;
+          snap.wantedId = w.id || '';
+          snap.wantedClaimedBy = oppId;
+          if (winnerId === oppId) {
+            const kb = clampInt(w.killBonus, 0, 100, 10);
+            if (kb > 0) {
+              rawBonus += kb;
+              tags.push(`通緝斬首 +${kb}`);
+            }
+            snap.wantedOutcome = 'killed';
+          } else {
+            const db = clampInt(w.defendBonus, 0, 100, 8);
+            if (db > 0) {
+              rawBonus += db;
+              tags.push(`通緝守擂 +${db}`);
+            }
+            snap.wantedOutcome = 'defended';
+          }
+        }
+      }
+
+      // 2. 掌門賞金（合格門派掌門、排除同門內戰、挑戰者積分 <= 掌門、同組冷卻天數限制）
+      if (appState.settings.leaderBountyEnabled !== false) {
+        const loserLedSect = getQualifiedLeaderSect(loserId);
+        if (
+          loserLedSect &&
+          winnerP.sectId !== loserLedSect.id &&
+          beforeWinner <= beforeLoser &&
+          !hasLeaderBountyCooldown(winnerId, loserId, matchTime)
+        ) {
+          const lb = clampInt(appState.settings.leaderBountyBonus, 0, 100, 10);
+          if (lb > 0) {
+            rawBonus += lb;
+            tags.push(`擊敗掌門 +${lb}`);
+            snap.leaderBountyWinnerId = winnerId;
+            snap.leaderBountyLeaderId = loserId;
+            snap.leaderBountySectId = loserLedSect.id;
+          }
+        }
+      }
+
+      // 3. 單場額外賞金疊加上限（0 代表不封頂）
+      const cap = clampInt(appState.settings.maxBonusPerMatch, 0, 200, 15);
+      let finalBonus = rawBonus;
+      if (cap > 0 && finalBonus > cap) {
+        finalBonus = cap;
+        tags.push(`上限封頂 +${cap}`);
+      }
+
+      if (aWon) {
+        snap.bonusA = finalBonus;
+        snap.bonusTagsA = tags;
+      } else {
+        snap.bonusB = finalBonus;
+        snap.bonusTagsB = tags;
+      }
+      return snap;
+    }
+
+    function applyWantedProgressAfterMatch(snap) {
+      if (!snap || !snap.isWantedMatch || !snap.wantedClaimedBy) return { changed: false, endedReason: '' };
+      const w = getActiveWanted();
+      if (!w || (snap.wantedId && w.id && snap.wantedId !== w.id)) return { changed: false, endedReason: '' };
+      if (!w.claimedByIds.includes(snap.wantedClaimedBy)) {
+        w.claimedByIds.push(snap.wantedClaimedBy);
+      }
+      w.completedMatches = (Number(w.completedMatches) || 0) + 1;
+      let endedReason = '';
+      if (snap.wantedOutcome === 'killed') {
+        w.active = false;
+        w.endedReason = 'killed';
+        w.endedAt = Date.now();
+        endedReason = 'killed';
+      } else if (w.completedMatches >= (Number(w.maxMatches) || 3)) {
+        w.active = false;
+        w.endedReason = 'max_matches';
+        w.endedAt = Date.now();
+        endedReason = 'max_matches';
+      }
+      return { changed: true, endedReason };
+    }
+
+    function getMatchBonusTags(m) {
+      const list = [];
+      if (Array.isArray(m.bonusTagsA)) m.bonusTagsA.forEach(t => { if (t) list.push(String(t)); });
+      if (Array.isArray(m.bonusTagsB)) m.bonusTagsB.forEach(t => { if (t) list.push(String(t)); });
+      return Array.from(new Set(list));
     }
 
     // 嚴格過濾失效／幽靈申請與邀請（徹底解決通知紅點「1」消不掉）
@@ -2072,14 +2376,22 @@
       sortedMatches.forEach(m => {
         const stA = playerStatsMap[m.aId];
         const stB = playerStatsMap[m.bId];
+        const snapBonusA = (!m.isFriendly && Number.isFinite(Number(m.bonusA))) ? Number(m.bonusA) : 0;
+        const snapBonusB = (!m.isFriendly && Number.isFinite(Number(m.bonusB))) ? Number(m.bonusB) : 0;
         if (!stA || !stB) {
+          const dA = Number(m.deltaA) || 0;
+          const dB = Number(m.deltaB) || 0;
           matchCalcMap[m.id] = {
             beforeA: Number(m.beforeA) || baseRating,
             beforeB: Number(m.beforeB) || baseRating,
             afterA: Number(m.afterA) || baseRating,
             afterB: Number(m.afterB) || baseRating,
-            deltaA: Number(m.deltaA) || 0,
-            deltaB: Number(m.deltaB) || 0
+            deltaA: dA,
+            deltaB: dB,
+            eloDeltaA: dA - snapBonusA,
+            eloDeltaB: dB - snapBonusB,
+            bonusA: snapBonusA,
+            bonusB: snapBonusB
           };
           return;
         }
@@ -2087,7 +2399,8 @@
         const beforeB = stB.rating;
         const aWon = m.scoreA > m.scoreB;
         const bWon = m.scoreB > m.scoreA;
-        let deltaA = 0, deltaB = 0;
+        let eloDeltaA = 0, eloDeltaB = 0;
+        let bonusA = 0, bonusB = 0;
 
         if (m.isFriendly) {
           if (aWon) { stA.friendlyWins++; stB.friendlyLosses++; }
@@ -2097,17 +2410,20 @@
             const isSweep = Math.abs(m.scoreA - m.scoreB) >= 3;
             const winPts = (Number(cfg.fixedWin) || 30) + (isSweep ? (Number(cfg.fixedSweepBonus) || 0) : 0);
             const losePts = Number(cfg.fixedLoss) || -20;
-            deltaA = aWon ? winPts : losePts;
-            deltaB = bWon ? winPts : losePts;
+            eloDeltaA = aWon ? winPts : losePts;
+            eloDeltaB = bWon ? winPts : losePts;
           } else {
             const expA = 1 / (1 + Math.pow(10, (beforeB - beforeA) / 400));
             const diff = Math.abs(m.scoreA - m.scoreB);
             const margin = cfg.eloMarginBonus ? (diff >= 3 ? 1.2 : diff === 2 ? 1.1 : 1.0) : 1.0;
-            deltaA = Math.round(eloK * margin * ((aWon ? 1 : 0) - expA));
-            deltaB = -deltaA;
+            eloDeltaA = Math.round(eloK * margin * ((aWon ? 1 : 0) - expA));
+            eloDeltaB = -eloDeltaA;
           }
-          stA.rating += deltaA;
-          stB.rating += deltaB;
+          // 僅套用戰報寫入當下鎖定的賞金快照（不回溯舊戰報）
+          bonusA = snapBonusA;
+          bonusB = snapBonusB;
+          stA.rating += eloDeltaA + bonusA;
+          stB.rating += eloDeltaB + bonusB;
           if (aWon) {
             stA.wins++; stB.losses++;
             stA.streak = stA.streak >= 0 ? stA.streak + 1 : 1;
@@ -2126,8 +2442,12 @@
           beforeB,
           afterA: stA.rating,
           afterB: stB.rating,
-          deltaA,
-          deltaB
+          deltaA: eloDeltaA + bonusA,
+          deltaB: eloDeltaB + bonusB,
+          eloDeltaA,
+          eloDeltaB,
+          bonusA,
+          bonusB
         };
       });
 
@@ -2173,6 +2493,16 @@
       const stA = playerStatsMap[aId];
       const stB = playerStatsMap[bId];
       if (!stA || !stB) return { allowed: false, friendly: true, reason: '找不到玩家' };
+      // 江湖通緝令豁免 ±1 階級限制
+      const w = getActiveWanted();
+      if (w && w.exemptTier !== false && (aId === w.targetId || bId === w.targetId)) {
+        return {
+          allowed: true,
+          friendly: false,
+          reason: currentLang === 'en' ? 'Wanted Bounty (Tier exempt)' : '江湖通緝令對決（豁免階級限制）',
+          isWantedExempt: true
+        };
+      }
       if (cfg.top3Exempt && stA.rank > 0 && stB.rank > 0 && stA.rank <= 3 && stB.rank <= 3) {
         return { allowed: true, friendly: false, reason: '前三甲豁免' };
       }
@@ -2206,8 +2536,10 @@
       const s = p.sectId ? getSectById(p.sectId) : null;
       const isLeader = s && s.leaderId === p.id;
       const tier = st ? getTierForRating(st.rating) : null;
+      const w = getActiveWanted();
       const parts = [];
       if (p.hasXiexiuStamp) parts.push(`<span class="xiexiu-stamp" title="邪修"><span>邪</span><span>修</span></span>`);
+      if (w && w.targetId === p.id) parts.push(`<span class="pill-tag border border-solid border-red-600/75 bg-red-600/20 text-red-300 font-black py-0 text-[10px]">${currentLang==='en'?'Wanted':'通緝'}</span>`);
       if (s) {
         const col = safeSectColor(s.color);
         parts.push(`<span class="sect-seal" style="color:${col};background:${hexRgba(col, 0.14)};border-color:${hexRgba(col, 0.65)}">${esc(s.name)}</span>`);
@@ -2236,7 +2568,7 @@
       ).join('');
     }
 
-    /* ===== 10. 導覽、抽屜與頁首渲染 ===== */
+    /* ===== 10. 導覽、抽屜、通緝令橫條與頁首渲染 ===== */
     function handleBrandTitleClick() {
       navigate('home');
     }
@@ -2334,6 +2666,66 @@
       }
     }
 
+    function renderWantedBanner() {
+      const box = $('wanted-banner');
+      if (!box) return;
+      const w = getActiveWanted();
+      if (!w) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      const target = getPlayerById(w.targetId);
+      if (!target) {
+        box.classList.add('hidden');
+        return;
+      }
+      const isEn = currentLang === 'en';
+      const remainMs = w.endAt ? (w.endAt - Date.now()) : 0;
+      const isTargetMe = currentPlayerId === target.id;
+      const alreadyClaimed = currentPlayerId && w.claimedByIds.includes(currentPlayerId);
+      const st = playerStatsMap[target.id];
+
+      box.classList.remove('hidden');
+      box.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+          <div class="min-w-0 space-y-1">
+            <div class="flex items-center flex-wrap gap-1.5">
+              <span class="pill-tag border border-solid border-red-500 bg-red-600/25 text-red-200 font-black py-0 text-[10px]"><i class="fa-solid fa-bullseye"></i>${isEn ? 'WANTED' : '江湖通緝令'}</span>
+              <span class="font-black text-white text-sm truncate">${esc(target.name)}</span>
+              ${st ? `<span class="text-[11px] font-bold text-zinc-300 tabular-nums">${st.rating} 分</span>` : ''}
+            </div>
+            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-zinc-300">
+              <span><i class="fa-regular fa-clock mr-1 text-red-400"></i>${isEn ? 'Left' : '剩餘'} <strong data-wanted-countdown="${w.endAt}" class="tabular-nums text-white">${formatRemainingMs(remainMs)}</strong></span>
+              <span class="tabular-nums">${isEn ? 'Matches' : '進度'} ${w.completedMatches}/${w.maxMatches}</span>
+              <span>${isEn ? `Kill +${w.killBonus} / Defend +${w.defendBonus}` : `擊敗 <strong class="text-emerald-300">+${w.killBonus}</strong> / 守擂 <strong class="text-emerald-300">+${w.defendBonus}</strong>`}</span>
+              ${w.exemptTier !== false ? `<span class="text-zinc-400">${isEn ? 'Tier exempt' : '豁免階級限制'}</span>` : ''}
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${isTargetMe
+              ? `<span class="pill-tag border-red-500/70 text-red-300 text-[11px] py-1 px-2.5">${isEn ? 'You are wanted' : '你是通緝目標'}</span>`
+              : alreadyClaimed
+                ? `<span class="pill-tag border-zinc-600 text-zinc-400 text-[11px] py-1 px-2.5">${isEn ? 'Claimed' : '已領賞金'}</span>`
+                : `<button type="button" class="btn btn-primary text-xs py-1.5 px-3" onclick="challengePlayer('${jsArg(target.id)}')"><i class="fa-solid fa-crosshairs"></i>${isEn ? 'Hunt' : '前往約戰'}</button>`}
+          </div>
+        </div>`;
+    }
+
+    function updateWantedCountdowns() {
+      const els = document.querySelectorAll('[data-wanted-countdown]');
+      if (!els.length) return;
+      const w = getActiveWanted();
+      if (!w) {
+        renderWantedBanner();
+        return;
+      }
+      els.forEach(el => {
+        const endAt = Number(el.getAttribute('data-wanted-countdown')) || 0;
+        el.textContent = formatRemainingMs(endAt - Date.now());
+      });
+    }
+
     function renderHeaderAndIdentity() {
       const isEn = currentLang === 'en';
       $('header-subtitle').textContent = isEn ? 'Classic 8-Ball・BO5 Wulin Ranking System' : '經典 8 球・BO5 武林排位積分賽系統';
@@ -2378,6 +2770,8 @@
       } else {
         annWrap.classList.add('hidden');
       }
+
+      renderWantedBanner();
 
       const me = getPlayerById(currentPlayerId);
       const idBar = $('identity-bar');
@@ -2698,7 +3092,7 @@
         } else if (currentPlayerId && playerStatsMap[currentPlayerId]) {
           const rest = checkMatchRestriction(currentPlayerId, p.id);
           matchHintHtml = !rest.friendly
-            ? `<div class="text-[10px] font-bold text-emerald-400 mt-1">${isEn ? 'Matchable' : '可配對'}</div>`
+            ? `<div class="text-[10px] font-bold text-emerald-400 mt-1">${rest.isWantedExempt ? (isEn ? 'Wanted' : '通緝豁免') : (isEn ? 'Matchable' : '可配對')}</div>`
             : `<div class="text-[10px] font-bold text-zinc-500 mt-1">${isEn ? 'Friendly' : '友誼賽'}</div>`;
         }
 
@@ -3296,7 +3690,7 @@
         <section class="card space-y-3.5">${body}</section>`;
     }
 
-    /* ===== 14. 視圖：擂台開戰（快速記錄無「主要致勝方式」＋ BO5 即時記分台） ===== */
+    /* ===== 14. 視圖：擂台開戰（快速記錄無「主要致勝方式」＋ BO5 即時記分台＋賞金即時預告） ===== */
     function switchArenaTab(tab) { arenaTab = tab; renderAll(); }
     function setArenaPlayer(side, val) {
       if (side === 'A') { arenaPreA = val; if (arenaPreB === val) arenaPreB = ''; }
@@ -3342,6 +3736,7 @@
         const pA = getPlayerById(liveState.aId);
         const pB = getPlayerById(liveState.bId);
         const rest = (liveState.aId && liveState.bId) ? checkMatchRestriction(liveState.aId, liveState.bId) : null;
+        const liveBounties = (rest && !rest.friendly) ? previewMatchBonuses(liveState.aId, liveState.bId) : [];
         return `
           ${tabs}
           <section class="card space-y-3.5">
@@ -3366,7 +3761,10 @@
                 <div class="text-xs text-zinc-400 truncate">${pB ? esc(pB.name) : '--'}</div>
               </div>
             </div>
-            ${rest ? `<div class="text-xs text-center ${rest.friendly ? 'text-zinc-400' : 'text-emerald-400'} font-bold">${rest.friendly ? esc(rest.reason) : (isEn?'Ranked Match':'排位計分戰')}</div>` : ''}
+            ${rest ? `<div class="text-xs text-center ${rest.friendly ? 'text-zinc-400' : 'text-emerald-400'} font-bold space-y-1">
+              <div>${rest.friendly ? esc(rest.reason) : (rest.isWantedExempt ? esc(rest.reason) : (isEn?'Ranked Match':'排位計分戰'))}</div>
+              ${liveBounties.length ? `<div class="text-[11px] font-medium text-emerald-300/90">${liveBounties.map(l => esc(l)).join('・')}</div>` : ''}
+            </div>` : ''}
             <div class="flex flex-wrap justify-center gap-2">
               <button type="button" class="btn btn-secondary" onclick="resetLiveScore()">${isEn?'Reset':'歸零'}</button>
               <button type="button" class="btn btn-primary px-5" onclick="submitLiveMatch()">${isEn?'Submit Result':'送出本場戰報'}</button>
@@ -3375,6 +3773,7 @@
       }
 
       const rest = (arenaPreA && arenaPreB && arenaPreA !== arenaPreB) ? checkMatchRestriction(arenaPreA, arenaPreB) : null;
+      const bountyLines = (rest && !rest.friendly) ? previewMatchBonuses(arenaPreA, arenaPreB) : [];
       return `
         ${tabs}
         <section class="card space-y-3.5">
@@ -3402,9 +3801,12 @@
               </select>
             </div>
           </div>
-          ${rest ? `<div class="card-inset text-xs ${rest.friendly ? (rest.allowed ? 'border-zinc-600 text-zinc-300' : 'border-red-600/70 text-red-300') : 'border-emerald-500/50 text-emerald-300'}">
-            <i class="fa-solid ${rest.friendly ? 'fa-circle-info' : 'fa-check-circle'} mr-1"></i>
-            ${rest.friendly ? `${esc(rest.reason)}` : (isEn?'Eligible Ranked Match (Counts for rating)':'符合排位配對範圍（正式計分）')}
+          ${rest ? `<div class="card-inset text-xs space-y-1 ${rest.friendly ? (rest.allowed ? 'border-zinc-600 text-zinc-300' : 'border-red-600/70 text-red-300') : (rest.isWantedExempt ? 'border-red-600/70 text-red-200' : 'border-emerald-500/50 text-emerald-300')}">
+            <div>
+              <i class="fa-solid ${rest.friendly ? 'fa-circle-info' : (rest.isWantedExempt ? 'fa-bullseye' : 'fa-check-circle')} mr-1"></i>
+              ${rest.friendly ? `${esc(rest.reason)}` : (rest.isWantedExempt ? `${esc(rest.reason)}` : (isEn?'Eligible Ranked Match (Counts for rating)':'符合排位配對範圍（正式計分）'))}
+            </div>
+            ${bountyLines.map(l => `<div class="text-[11px] text-emerald-300/95 pl-4">• ${esc(l)}</div>`).join('')}
           </div>` : ''}
           <div>
             <label class="block text-xs font-bold text-zinc-300 mb-1">${isEn?'Note (optional)':'備註（選填）'}</label>
@@ -3412,13 +3814,22 @@
           </div>
           <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
             <input id="qr-friendly" type="checkbox" class="accent-zinc-200 w-4 h-4">
-            <span>${isEn?'Mark as Friendly (no rating change)':'手動標記為友誼賽（不計算積分）'}</span>
+            <span>${isEn?'Mark as Friendly (no rating change)':'手動標記為友誼賽（不計算積分／賞金）'}</span>
           </label>
           <div class="flex flex-wrap justify-between gap-2 pt-1">
             <button type="button" class="btn btn-secondary text-xs" onclick="swapArenaPlayers()"><i class="fa-solid fa-right-left"></i>${isEn?'Swap':'對調雙方'}</button>
             <button type="button" class="btn btn-cta px-5" onclick="submitQuickReport()">${isEn?'Submit Report':'送出戰報'}</button>
           </div>
         </section>`;
+    }
+
+    function formatBonusToastSuffix(bonusSnap, wantedRes) {
+      const pts = Math.max(Number(bonusSnap?.bonusA) || 0, Number(bonusSnap?.bonusB) || 0);
+      const parts = [];
+      if (pts > 0) parts.push(`含賞金 +${pts}`);
+      if (wantedRes?.endedReason === 'killed') parts.push('通緝犯已被斬首，本輪通緝結束');
+      else if (wantedRes?.endedReason === 'max_matches') parts.push('通緝場次已滿，本輪通緝結束');
+      return parts.length ? `（${parts.join('・')}）` : '';
     }
 
     async function handleMatchSubmission(aId, bId, scoreA, scoreB, note, manualFriendly) {
@@ -3436,18 +3847,22 @@
       const isFriendly = !!manualFriendly || rest.friendly;
 
       if (isAdmin && currentPlayerId !== aId && currentPlayerId !== bId) {
+        const now = Date.now();
+        const bonusSnap = buildMatchBonusSnapshot(aId, bId, scoreA, scoreB, isFriendly, now);
         const match = {
           id: uid('m'), aId, bId, scoreA, scoreB, isFriendly,
           note: String(note || '').trim(),
           recordedBy: '掌櫃直登',
           reporterId: '',
           confirmerId: '',
-          createdAt: Date.now(),
-          confirmedAt: Date.now()
+          ...bonusSnap,
+          createdAt: now,
+          confirmedAt: now
         };
         appState.matches.push(match);
-        await persistPatch(['matches']);
-        toast('掌櫃已直登本場戰報', 'success');
+        const wantedRes = applyWantedProgressAfterMatch(bonusSnap);
+        await persistPatch(wantedRes.changed ? ['matches', 'wantedBounty'] : ['matches']);
+        toast(`掌櫃已直登本場戰報${formatBonusToastSuffix(bonusSnap, wantedRes)}`, 'success');
         navigate('matches');
         return;
       }
@@ -3459,17 +3874,21 @@
       }
 
       if (!appState.settings.requireDoubleConfirm) {
+        const now = Date.now();
+        const bonusSnap = buildMatchBonusSnapshot(aId, bId, scoreA, scoreB, isFriendly, now);
         appState.matches.push({
           id: uid('m'), aId, bId, scoreA, scoreB, isFriendly,
           note: String(note || '').trim(),
           recordedBy: '單方登錄',
           reporterId: reporter,
           confirmerId: '',
-          createdAt: Date.now(),
-          confirmedAt: Date.now()
+          ...bonusSnap,
+          createdAt: now,
+          confirmedAt: now
         });
-        await persistPatch(['matches']);
-        toast('已寫入正式戰報', 'success');
+        const wantedRes = applyWantedProgressAfterMatch(bonusSnap);
+        await persistPatch(wantedRes.changed ? ['matches', 'wantedBounty'] : ['matches']);
+        toast(`已寫入正式戰報${formatBonusToastSuffix(bonusSnap, wantedRes)}`, 'success');
         navigate('matches');
         return;
       }
@@ -3493,6 +3912,8 @@
       const repA = pending.reports[pending.aId];
       const repB = pending.reports[pending.bId];
       if (repA && repB && repA.scoreA === repB.scoreA && repA.scoreB === repB.scoreB) {
+        const now = Date.now();
+        const bonusSnap = buildMatchBonusSnapshot(pending.aId, pending.bId, repA.scoreA, repA.scoreB, !!pending.isFriendly, now);
         appState.pendingReports = appState.pendingReports.filter(r => r.id !== pending.id);
         appState.matches.push({
           id: uid('m'),
@@ -3505,11 +3926,13 @@
           recordedBy: '雙人互核',
           reporterId: pending.aId,
           confirmerId: pending.bId,
+          ...bonusSnap,
           createdAt: pending.createdAt,
-          confirmedAt: Date.now()
+          confirmedAt: now
         });
-        await persistPatch(['pendingReports', 'matches']);
-        toast('雙方比數一致！已寫入正式戰報', 'success');
+        const wantedRes = applyWantedProgressAfterMatch(bonusSnap);
+        await persistPatch(wantedRes.changed ? ['pendingReports', 'matches', 'wantedBounty'] : ['pendingReports', 'matches']);
+        toast(`雙方比數一致！已寫入正式戰報${formatBonusToastSuffix(bonusSnap, wantedRes)}`, 'success');
         navigate('matches');
       } else {
         await persistPatch(['pendingReports']);
@@ -3533,7 +3956,7 @@
       handleMatchSubmission(liveState.aId, liveState.bId, liveState.scoreA, liveState.scoreB, liveState.note, false);
     }
 
-    /* ===== 15. 視圖：江湖戰報（清楚列出誰已記錄／未記錄＋掌櫃代核修正彈窗＋手動雙人互核） ===== */
+    /* ===== 15. 視圖：江湖戰報（清楚列出誰已記錄／未記錄＋賞金標籤＋掌櫃代核修正彈窗＋手動雙人互核） ===== */
     function setMatchFilter(f) { matchFilter = f; renderAll(); }
 
     function renderMatchesView() {
@@ -3599,8 +4022,12 @@
       const listHtml = list.length ? list.map(m => {
         const pA = getPlayerById(m.aId);
         const pB = getPlayerById(m.bId);
-        const calc = matchCalcMap[m.id] || { deltaA: 0, deltaB: 0 };
+        const calc = matchCalcMap[m.id] || { deltaA: 0, deltaB: 0, bonusA: 0, bonusB: 0 };
         const rec = getMatchRecordInfo(m);
+        const bTags = getMatchBonusTags(m);
+        const bTagsHtml = bTags.length
+          ? `<div class="flex flex-wrap items-center gap-1">${bTags.map(t => `<span class="pill-tag border border-solid border-emerald-500/50 bg-emerald-500/10 text-emerald-300 py-0 text-[10px]">${esc(t)}</span>`).join('')}</div>`
+          : '';
         const statusLine = rec.isDouble
           ? `<div class="text-[11px] text-emerald-400/90"><i class="fa-solid fa-check-double mr-1"></i>${rec.manualFlag ? (isEn?'Admin marked double verified':'掌櫃手動標記為雙人互核') : (isEn?'Both players recorded':'雙方皆已記錄')}</div>`
           : rec.legacyUnknown
@@ -3623,6 +4050,7 @@
               </div>
             </div>
             ${statusLine}
+            ${bTagsHtml}
             <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
               <span class="tabular-nums">
                 ${m.isFriendly ? '--' : `<span class="${calc.deltaA>=0?'text-emerald-400':'text-red-400'} font-bold">${calc.deltaA>=0?'+':''}${calc.deltaA}</span> / <span class="${calc.deltaB>=0?'text-emerald-400':'text-red-400'} font-bold">${calc.deltaB>=0?'+':''}${calc.deltaB}</span>`}
@@ -3675,8 +4103,10 @@
         return;
       }
       if (currentPlayerId === r.aId || currentPlayerId === r.bId) {
+        const now = Date.now();
+        const bonusSnap = buildMatchBonusSnapshot(r.aId, r.bId, base.scoreA, base.scoreB, !!r.isFriendly, now);
         if (!r.reports || typeof r.reports !== 'object') r.reports = {};
-        r.reports[currentPlayerId] = { scoreA: base.scoreA, scoreB: base.scoreB, at: Date.now() };
+        r.reports[currentPlayerId] = { scoreA: base.scoreA, scoreB: base.scoreB, at: now };
         appState.pendingReports = appState.pendingReports.filter(x => x.id !== id);
         appState.matches.push({
           id: uid('m'), aId: r.aId, bId: r.bId,
@@ -3685,11 +4115,13 @@
           recordedBy: '雙人互核',
           reporterId: repA ? r.aId : r.bId,
           confirmerId: currentPlayerId,
-          createdAt: r.createdAt || Date.now(),
-          confirmedAt: Date.now()
+          ...bonusSnap,
+          createdAt: r.createdAt || now,
+          confirmedAt: now
         });
-        await persistPatch(['pendingReports', 'matches']);
-        toast('已確認比數並寫入正式戰報！', 'success');
+        const wantedRes = applyWantedProgressAfterMatch(bonusSnap);
+        await persistPatch(wantedRes.changed ? ['pendingReports', 'matches', 'wantedBounty'] : ['pendingReports', 'matches']);
+        toast(`已確認比數並寫入正式戰報！${formatBonusToastSuffix(bonusSnap, wantedRes)}`, 'success');
         renderAll();
       }
     }
@@ -3752,7 +4184,7 @@
         </div>
         <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
           <input id="rp-friendly" type="checkbox" class="accent-zinc-200 w-4 h-4" ${r.isFriendly ? 'checked' : ''}>
-          <span>列為友誼賽（不計算積分）</span>
+          <span>列為友誼賽（不計算積分／賞金）</span>
         </label>
         <div>
           <label class="block text-xs font-bold text-zinc-300 mb-1">備註（選填）</label>
@@ -3788,6 +4220,7 @@
       }
       const scoreA = Number($('rp-sa')?.value);
       const scoreB = Number($('rp-sb')?.value);
+      const isFriendly = !!$('rp-friendly')?.checked;
       const errEl = $('rp-error');
       if (!isValidBo5Score(scoreA, scoreB)) {
         if (errEl) {
@@ -3799,6 +4232,8 @@
       const repA = r.reports?.[r.aId];
       const repB = r.reports?.[r.bId];
       try {
+        const now = Date.now();
+        const bonusSnap = buildMatchBonusSnapshot(r.aId, r.bId, scoreA, scoreB, isFriendly, now);
         appState.pendingReports = appState.pendingReports.filter(x => x.id !== id);
         appState.matches.push({
           id: uid('m'),
@@ -3806,17 +4241,19 @@
           bId: r.bId,
           scoreA,
           scoreB,
-          isFriendly: !!$('rp-friendly')?.checked,
+          isFriendly,
           note: ($('rp-note')?.value || '').trim(),
           recordedBy: '掌櫃代核',
           reporterId: repA && !repB ? r.aId : (!repA && repB ? r.bId : (repA ? r.aId : '')),
           confirmerId: '',
-          createdAt: r.createdAt || Date.now(),
-          confirmedAt: Date.now()
+          ...bonusSnap,
+          createdAt: r.createdAt || now,
+          confirmedAt: now
         });
-        await persistPatch(['pendingReports', 'matches']);
+        const wantedRes = applyWantedProgressAfterMatch(bonusSnap);
+        await persistPatch(wantedRes.changed ? ['pendingReports', 'matches', 'wantedBounty'] : ['pendingReports', 'matches']);
         closeModal('modal-resolve-pending');
-        toast('掌櫃已代核並寫入正式戰報', 'success');
+        toast(`掌櫃已代核並寫入正式戰報${formatBonusToastSuffix(bonusSnap, wantedRes)}`, 'success');
         renderAll();
       } catch (e) {
         toast(`代核寫入失敗：${e?.message || String(e)}`, 'error');
@@ -3895,8 +4332,9 @@
       const isEn = currentLang === 'en';
       const pA = getPlayerById(m.aId);
       const pB = getPlayerById(m.bId);
-      const calc = matchCalcMap[m.id] || { beforeA: 0, beforeB: 0, afterA: 0, afterB: 0, deltaA: 0, deltaB: 0 };
+      const calc = matchCalcMap[m.id] || { beforeA: 0, beforeB: 0, afterA: 0, afterB: 0, deltaA: 0, deltaB: 0, eloDeltaA: 0, eloDeltaB: 0, bonusA: 0, bonusB: 0 };
       const rec = getMatchRecordInfo(m);
+      const bTags = getMatchBonusTags(m);
 
       const gamesHtml = Array.isArray(m.games) && m.games.length ? `
         <div class="card-inset space-y-1.5">
@@ -3907,6 +4345,12 @@
               return `<span class="pill-tag text-[10px] py-0.5">第 ${i + 1} 局：${esc(winnerName)} 勝</span>`;
             }).join('')}
           </div>
+        </div>` : '';
+
+      const bonusDetailHtml = bTags.length ? `
+        <div class="card-inset border-emerald-500/40 space-y-1.5">
+          <div class="text-xs font-extrabold text-emerald-300">${isEn?'Match Bounty Breakdown':'本場額外賞金明細（已鎖定快照）'}</div>
+          <div class="flex flex-wrap gap-1.5">${bTags.map(t => `<span class="pill-tag border border-solid border-emerald-500/50 bg-emerald-500/10 text-emerald-300 py-0 text-[10px]">${esc(t)}</span>`).join('')}</div>
         </div>` : '';
 
       $('modal-match-body').innerHTML = `
@@ -3922,16 +4366,23 @@
           <div class="grid grid-cols-3 items-center gap-2">
             <div class="min-w-0">
               <div class="font-black text-white text-sm truncate">${esc(pA?.name||'已刪')}</div>
-              ${m.isFriendly ? '' : `<div class="text-xs tabular-nums ${calc.deltaA>=0?'text-emerald-400':'text-red-400'} font-bold">${calc.deltaA>=0?'+':''}${calc.deltaA}</div><div class="text-[10px] text-zinc-500 tabular-nums">${calc.beforeA}→${calc.afterA}</div>`}
+              ${m.isFriendly ? '' : `
+                <div class="text-xs tabular-nums ${calc.deltaA>=0?'text-emerald-400':'text-red-400'} font-bold">${calc.deltaA>=0?'+':''}${calc.deltaA}</div>
+                ${calc.bonusA > 0 ? `<div class="text-[10px] text-emerald-300/90 tabular-nums">Elo ${calc.eloDeltaA>=0?'+':''}${calc.eloDeltaA}・賞金 +${calc.bonusA}</div>` : ''}
+                <div class="text-[10px] text-zinc-500 tabular-nums">${calc.beforeA}→${calc.afterA}</div>`}
             </div>
             <div class="text-2xl font-black text-white tabular-nums">${m.scoreA} : ${m.scoreB}</div>
             <div class="min-w-0">
               <div class="font-black text-white text-sm truncate">${esc(pB?.name||'已刪')}</div>
-              ${m.isFriendly ? '' : `<div class="text-xs tabular-nums ${calc.deltaB>=0?'text-emerald-400':'text-red-400'} font-bold">${calc.deltaB>=0?'+':''}${calc.deltaB}</div><div class="text-[10px] text-zinc-500 tabular-nums">${calc.beforeB}→${calc.afterB}</div>`}
+              ${m.isFriendly ? '' : `
+                <div class="text-xs tabular-nums ${calc.deltaB>=0?'text-emerald-400':'text-red-400'} font-bold">${calc.deltaB>=0?'+':''}${calc.deltaB}</div>
+                ${calc.bonusB > 0 ? `<div class="text-[10px] text-emerald-300/90 tabular-nums">Elo ${calc.eloDeltaB>=0?'+':''}${calc.eloDeltaB}・賞金 +${calc.bonusB}</div>` : ''}
+                <div class="text-[10px] text-zinc-500 tabular-nums">${calc.beforeB}→${calc.afterB}</div>`}
             </div>
           </div>
           <div class="text-[11px] text-zinc-500 tabular-nums">${new Date(getMatchTime(m)).toLocaleString()}</div>
         </div>
+        ${bonusDetailHtml}
         <div class="grid grid-cols-2 gap-2 text-xs">
           <div class="card-inset ${rec.sideA === true ? 'border-emerald-500/50' : rec.sideA === false ? 'border-red-600/50' : 'border-zinc-700'}">
             <div class="text-zinc-400 truncate">${esc(pA?.name||'已刪')}</div>
@@ -4186,6 +4637,15 @@
     /* ===== 17. 視圖：武林規矩 & 歷屆殿堂 ===== */
     function renderRulesView() {
       const cfg = appState.settings;
+      const cap = clampInt(cfg.maxBonusPerMatch, 0, 200, 15);
+      const wHours = clampInt(cfg.wantedDurationHours, 1, 720, 48);
+      const wMax = clampInt(cfg.wantedMaxMatches, 1, 50, 3);
+      const wKill = clampInt(cfg.wantedKillBonus, 0, 100, 10);
+      const wDef = clampInt(cfg.wantedDefendBonus, 0, 100, 8);
+      const lBonus = clampInt(cfg.leaderBountyBonus, 0, 100, 10);
+      const lMin = clampInt(cfg.leaderBountyMinMembers, 1, 20, 3);
+      const lCd = clampInt(cfg.leaderBountyCooldownDays, 0, 365, 7);
+
       return `
         <section class="card space-y-3.5 text-xs sm:text-sm text-zinc-300 leading-relaxed">
           <h2 class="text-base font-black text-white m-0"><i class="fa-solid fa-book-open mr-1.5 text-zinc-400"></i>武林規矩與計分制度</h2>
@@ -4210,6 +4670,14 @@
           <div class="card-inset space-y-1.5">
             <div class="font-black text-white">四、門派與掌門制度</div>
             <p class="m-0 text-xs text-zinc-400">每派滿編 1 位掌門人＋${MAX_DISCIPLES} 位弟子（共 ${MAX_DISCIPLES + 1} 人）。入榜門檻為 3 人，以派內最高分前 3 名平均分（「鎮派三傑」）排名；同門內戰不計跨派外戰。</p>
+          </div>
+          <div class="card-inset space-y-1.5">
+            <div class="font-black text-white">五、江湖通緝令與掌門賞金</div>
+            <ul class="m-0 pl-4 space-y-1 text-xs text-zinc-400">
+              <li><strong class="text-white">江湖通緝令</strong>（${cfg.wantedEnabled !== false ? '開啟中' : '目前關閉'}）：掌櫃不定期隨機鎖定 1 名活躍俠客，限時 <strong class="text-white">${wHours} 小時</strong> 或滿 <strong class="text-white">${wMax} 場</strong>（或被斬首 1 次）結束。擊敗通緝犯額外 <strong class="text-emerald-300">+${wKill}</strong>、通緝犯守擂成功額外 <strong class="text-emerald-300">+${wDef}</strong>（${cfg.wantedExemptTier !== false ? '豁免 ±1 階級限制・' : ''}同組限 1 次，負方不多扣）。</li>
+              <li><strong class="text-white">掌門賞金</strong>（${cfg.leaderBountyEnabled !== false ? '開啟中' : '目前關閉'}）：挑戰滿 <strong class="text-white">${lMin} 人</strong> 門派的外派掌門（排除內戰、挑戰者賽前積分須 ≤ 掌門），擊敗掌門額外 <strong class="text-emerald-300">+${lBonus}</strong>（掌門不多扣，同組每 ${lCd} 天限 1 次）。</li>
+              <li><strong class="text-white">單場額外賞金疊加上限</strong>：${cap > 0 ? `同時觸發通緝令與掌門賞金時，單場額外賞金封頂 <strong class="text-emerald-300">+${cap}</strong> 分` : '不設上限'}（僅對新確認戰報生效，並鎖定戰報快照）。</li>
+            </ul>
           </div>
         </section>`;
     }
@@ -4244,6 +4712,55 @@
 
     /* ===== 18. 視圖：客棧掌櫃管理後台 ===== */
     function switchAdminSubTab(tab) { adminSubTab = tab; renderAll(); }
+
+    function renderAdminWantedPanel() {
+      const cfg = appState.settings;
+      const w = getActiveWanted();
+      const poolInfo = getWantedEligiblePool(w?.targetId || '');
+      const rawW = appState.wantedBounty || defaultWantedBounty();
+      const lastEndMap = {
+        killed: '上次結果：通緝犯已被斬首結束',
+        max_matches: '上次結果：場次已滿結束',
+        cancelled: '上次結果：掌櫃手動撤銷'
+      };
+      const statusHtml = w
+        ? (() => {
+            const tp = getPlayerById(w.targetId);
+            const claimedNames = w.claimedByIds.map(id => getPlayerById(id)?.name || '已刪').join('、');
+            return `<div class="rounded-lg border border-red-600/70 bg-red-950/25 p-2.5 space-y-1 text-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-black text-white"><i class="fa-solid fa-bullseye text-red-400 mr-1"></i>進行中：${esc(tp?.name || '已刪')}</span>
+                <span class="text-zinc-300 tabular-nums">剩餘 <strong data-wanted-countdown="${w.endAt}">${formatRemainingMs(w.endAt - Date.now())}</strong>・${w.completedMatches}/${w.maxMatches} 場</span>
+              </div>
+              <div class="text-[11px] text-zinc-400">賞金：擊敗 +${w.killBonus} / 守擂 +${w.defendBonus}${w.exemptTier !== false ? '（豁免階級）' : ''}</div>
+              ${claimedNames ? `<div class="text-[11px] text-zinc-400">已交手領賞：${esc(claimedNames)}</div>` : ''}
+            </div>`;
+          })()
+        : `<div class="text-xs text-zinc-400">目前無進行中的通緝令。${rawW.endedReason && lastEndMap[rawW.endedReason] ? `<span class="text-zinc-500 ml-1">（${lastEndMap[rawW.endedReason]}）</span>` : ''}</div>`;
+
+      const playerOpts = rankedPlayersCache.map(p => `<option value="${esc(p.id)}">${esc(p.name)}（${playerStatsMap[p.id].rating}）</option>`).join('');
+
+      return `
+        <div class="card-inset border-red-600/40 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs sm:text-sm font-black text-white"><i class="fa-solid fa-bullseye text-red-400 mr-1.5"></i>江湖通緝令控制台</span>
+            <span class="text-[11px] text-zinc-500">${cfg.wantedEnabled !== false ? `活躍池：近 ${poolInfo.days} 天共 ${poolInfo.activeCount} 人${poolInfo.usedFallback ? '（不足 5 人將放寬全員）' : ''}` : '功能已於「計分與賽季」關閉'}</span>
+          </div>
+          ${statusHtml}
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" class="btn btn-cta text-xs py-1 px-3" onclick="publishRandomWanted(false)" ${appState.players.length < 1 ? 'disabled' : ''}>${w ? '重新隨機發布' : '隨機發布通緝令'}</button>
+            ${w ? `<button type="button" class="btn btn-secondary text-xs py-1 px-2.5" onclick="publishRandomWanted(true)">重抽不同目標</button>` : ''}
+            ${w ? `<button type="button" class="btn btn-danger-outline text-xs py-1 px-2.5" onclick="cancelWantedBounty()">提前撤銷</button>` : ''}
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-zinc-800/80">
+            <select id="wanted-manual-select" class="input-field text-xs py-1 flex-1 min-w-[160px]">
+              <option value="">-- 手動指定通緝目標 --</option>
+              ${playerOpts}
+            </select>
+            <button type="button" class="btn btn-secondary text-xs py-1 px-2.5 shrink-0" onclick="publishSelectedWanted()">指定發布</button>
+          </div>
+        </div>`;
+    }
 
     function renderAdminView() {
       const unverifiedCnt = appState.matches.filter(m => !getMatchRecordInfo(m).isDouble).length;
@@ -4352,7 +4869,8 @@
           </div>`;
       } else if (adminSubTab === 'events') {
         content = `
-          <div class="flex items-center justify-between gap-2">
+          ${renderAdminWantedPanel()}
+          <div class="flex items-center justify-between gap-2 pt-1">
             <h3 class="text-sm font-black text-white m-0">活動賽事管理</h3>
             <button type="button" class="btn btn-cta text-xs py-1 px-2.5" onclick="openAdminEventModal('')">+ 新增活動</button>
           </div>
@@ -4385,6 +4903,28 @@
               <div><label class="block text-zinc-400 mb-1">初始底分</label><input id="adm-init" type="number" class="input-field text-xs tabular-nums" value="${cfg.initialRating}"></div>
               <div><label class="block text-zinc-400 mb-1">Elo K 值</label><input id="adm-k" type="number" class="input-field text-xs tabular-nums" value="${cfg.eloK}"></div>
               <div><label class="block text-zinc-400 mb-1">配對限制</label><select id="adm-rest" class="input-field text-xs"><option value="tier" ${cfg.restrictionMode==='tier'?'selected':''}>同階±1</option><option value="gap" ${cfg.restrictionMode==='gap'?'selected':''}>分差上限</option><option value="none" ${cfg.restrictionMode==='none'?'selected':''}>無限制</option></select></div>
+            </div>
+            <div class="card-inset space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-black text-white">江湖通緝令與掌門賞金參數（僅對新確認戰報生效）</span>
+                <button type="button" class="btn btn-secondary text-[11px] py-0.5 px-2" onclick="switchAdminSubTab('events')">前往發布通緝令</button>
+              </div>
+              <div class="flex flex-wrap gap-x-4 gap-y-2">
+                <label class="flex items-center gap-2 cursor-pointer"><input id="adm-wanted-on" type="checkbox" class="accent-red-600" ${cfg.wantedEnabled!==false?'checked':''}><span>啟用江湖通緝令</span></label>
+                <label class="flex items-center gap-2 cursor-pointer"><input id="adm-wanted-exempt" type="checkbox" class="accent-red-600" ${cfg.wantedExemptTier!==false?'checked':''}><span>通緝豁免 ±1 階級</span></label>
+                <label class="flex items-center gap-2 cursor-pointer"><input id="adm-leader-bounty-on" type="checkbox" class="accent-emerald-500" ${cfg.leaderBountyEnabled!==false?'checked':''}><span>啟用掌門賞金</span></label>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                <div><label class="block text-zinc-400 mb-1">通緝擊敗賞金</label><input id="adm-wanted-kill" type="number" min="0" max="100" class="input-field text-xs tabular-nums" value="${clampInt(cfg.wantedKillBonus,0,100,10)}"></div>
+                <div><label class="block text-zinc-400 mb-1">通緝守擂賞金</label><input id="adm-wanted-defend" type="number" min="0" max="100" class="input-field text-xs tabular-nums" value="${clampInt(cfg.wantedDefendBonus,0,100,8)}"></div>
+                <div><label class="block text-zinc-400 mb-1">通緝限時（小時）</label><input id="adm-wanted-hours" type="number" min="1" max="720" class="input-field text-xs tabular-nums" value="${clampInt(cfg.wantedDurationHours,1,720,48)}"></div>
+                <div><label class="block text-zinc-400 mb-1">通緝場次上限</label><input id="adm-wanted-max" type="number" min="1" max="50" class="input-field text-xs tabular-nums" value="${clampInt(cfg.wantedMaxMatches,1,50,3)}"></div>
+                <div><label class="block text-zinc-400 mb-1">活躍池（近 N 天）</label><input id="adm-wanted-days" type="number" min="1" max="365" class="input-field text-xs tabular-nums" value="${clampInt(cfg.wantedActivePoolDays,1,365,14)}"></div>
+                <div><label class="block text-zinc-400 mb-1">掌門賞金</label><input id="adm-leader-bonus" type="number" min="0" max="100" class="input-field text-xs tabular-nums" value="${clampInt(cfg.leaderBountyBonus,0,100,10)}"></div>
+                <div><label class="block text-zinc-400 mb-1">掌門派別最少人數</label><input id="adm-leader-min" type="number" min="1" max="20" class="input-field text-xs tabular-nums" value="${clampInt(cfg.leaderBountyMinMembers,1,20,3)}"></div>
+                <div><label class="block text-zinc-400 mb-1">掌門冷卻（天）</label><input id="adm-leader-cd" type="number" min="0" max="365" class="input-field text-xs tabular-nums" value="${clampInt(cfg.leaderBountyCooldownDays,0,365,7)}"></div>
+                <div><label class="block text-zinc-400 mb-1">單場賞金上限（0不限）</label><input id="adm-bonus-cap" type="number" min="0" max="200" class="input-field text-xs tabular-nums" value="${clampInt(cfg.maxBonusPerMatch,0,200,15)}"></div>
+              </div>
             </div>
             <div class="card-inset space-y-2">
               <label class="flex items-center gap-2 cursor-pointer"><input id="adm-double" type="checkbox" class="accent-emerald-500" ${cfg.requireDoubleConfirm?'checked':''}><span>啟用雙人戰報互核</span></label>
@@ -4852,7 +5392,81 @@
       $('modal-sect-detail').classList.remove('hidden');
     }
 
-    /* ===== 21. 掌櫃後台操作 ===== */
+    /* ===== 21. 掌櫃後台操作（含江湖通緝令發布／重抽／指定／撤銷） ===== */
+    async function activateWantedTarget(targetPlayer, sourceNote) {
+      const cfg = appState.settings;
+      if (cfg.wantedEnabled === false) {
+        toast('請先於「計分與賽季」勾選啟用江湖通緝令', 'error');
+        return;
+      }
+      const hours = clampInt(cfg.wantedDurationHours, 1, 720, 48);
+      const maxMatches = clampInt(cfg.wantedMaxMatches, 1, 50, 3);
+      const killBonus = clampInt(cfg.wantedKillBonus, 0, 100, 10);
+      const defendBonus = clampInt(cfg.wantedDefendBonus, 0, 100, 8);
+      const now = Date.now();
+      appState.wantedBounty = {
+        id: uid('wb'),
+        active: true,
+        targetId: targetPlayer.id,
+        startAt: now,
+        endAt: now + hours * 3600000,
+        maxMatches,
+        killBonus,
+        defendBonus,
+        exemptTier: cfg.wantedExemptTier !== false,
+        claimedByIds: [],
+        completedMatches: 0,
+        endedReason: '',
+        endedAt: 0
+      };
+      await persistPatch(['wantedBounty']);
+      toast(`已發布江湖通緝令：鎖定「${targetPlayer.name}」（${sourceNote}・限時 ${hours} 小時）`, 'success');
+      renderAll();
+    }
+
+    async function publishRandomWanted(excludeCurrent = false) {
+      if (!isAdmin) { toast('僅客棧掌櫃可發布通緝令', 'error'); return; }
+      if (!appState.players.length) { toast('目前尚無玩家可抽籤', 'error'); return; }
+      const cur = getActiveWanted();
+      if (cur) {
+        const curName = getPlayerById(cur.targetId)?.name || '目前目標';
+        const ok = await askConfirm(`目前已有進行中的通緝令（目標：${curName}）。\n確定覆蓋並重新隨機抽取新目標？`, '重發通緝令', '確定重抽', false);
+        if (!ok) return;
+      }
+      const { pool, usedFallback, days } = getWantedEligiblePool(excludeCurrent && cur ? cur.targetId : '');
+      const target = pool[Math.floor(Math.random() * pool.length)];
+      if (!target) { toast('找不到可抽取的玩家', 'error'); return; }
+      await activateWantedTarget(target, usedFallback ? '全員隨機' : `近 ${days} 天活躍池隨機`);
+    }
+
+    async function publishSelectedWanted() {
+      if (!isAdmin) { toast('僅客棧掌櫃可發布通緝令', 'error'); return; }
+      const pid = $('wanted-manual-select')?.value || '';
+      const target = getPlayerById(pid);
+      if (!target) { toast('請先從下拉選單選擇要通緝的俠客', 'error'); return; }
+      const cur = getActiveWanted();
+      if (cur) {
+        const curName = getPlayerById(cur.targetId)?.name || '目前目標';
+        const ok = await askConfirm(`確定結束「${curName}」的通緝令，改為鎖定「${target.name}」？`, '指定通緝目標', '確定發布', false);
+        if (!ok) return;
+      }
+      await activateWantedTarget(target, '掌櫃指定');
+    }
+
+    async function cancelWantedBounty() {
+      if (!isAdmin) { toast('僅客棧掌櫃可撤銷通緝令', 'error'); return; }
+      const cur = getActiveWanted();
+      if (!cur) { toast('目前無進行中的通緝令', 'info'); return; }
+      const ok = await askConfirm('確定提前撤銷目前的江湖通緝令？（已完成戰報的賞金不受影響）', '撤銷通緝令', '確定撤銷', true);
+      if (!ok) return;
+      appState.wantedBounty.active = false;
+      appState.wantedBounty.endedReason = 'cancelled';
+      appState.wantedBounty.endedAt = Date.now();
+      await persistPatch(['wantedBounty']);
+      toast('已撤銷江湖通緝令', 'info');
+      renderAll();
+    }
+
     function openAdminPwModal() {
       $('admin-pw-input').value = '';
       $('admin-pw-error').classList.add('hidden');
@@ -4981,8 +5595,15 @@
       appState.sectApplications = appState.sectApplications.filter(a => a.playerId !== pid);
       appState.sectInvites = appState.sectInvites.filter(i => i.playerId !== pid);
       appState.events.forEach(e => { e.participants = e.participants.filter(x => x !== pid); });
+      const patches = ['players', 'sects', 'sectApplications', 'sectInvites', 'events'];
+      if (appState.wantedBounty?.targetId === pid && appState.wantedBounty.active) {
+        appState.wantedBounty.active = false;
+        appState.wantedBounty.endedReason = 'cancelled';
+        appState.wantedBounty.endedAt = Date.now();
+        patches.push('wantedBounty');
+      }
       if (currentPlayerId === pid) savePlayerSession('');
-      await persistPatch(['players', 'sects', 'sectApplications', 'sectInvites', 'events']);
+      await persistPatch(patches);
       toast(`已刪除 ${p.name}`, 'success');
       renderAll();
     }
@@ -5088,8 +5709,21 @@
       appState.settings.requireDoubleConfirm = $('adm-double').checked;
       appState.settings.showAnnouncement = $('adm-ann-show').checked;
       appState.settings.announcementText = $('adm-ann-text').value;
+      // 賞金與江湖通緝令參數（安全範圍夾限，允許設 0，僅影響新確認戰報）
+      appState.settings.wantedEnabled = $('adm-wanted-on').checked;
+      appState.settings.wantedExemptTier = $('adm-wanted-exempt').checked;
+      appState.settings.wantedKillBonus = clampInt($('adm-wanted-kill').value, 0, 100, 10);
+      appState.settings.wantedDefendBonus = clampInt($('adm-wanted-defend').value, 0, 100, 8);
+      appState.settings.wantedDurationHours = clampInt($('adm-wanted-hours').value, 1, 720, 48);
+      appState.settings.wantedMaxMatches = clampInt($('adm-wanted-max').value, 1, 50, 3);
+      appState.settings.wantedActivePoolDays = clampInt($('adm-wanted-days').value, 1, 365, 14);
+      appState.settings.leaderBountyEnabled = $('adm-leader-bounty-on').checked;
+      appState.settings.leaderBountyBonus = clampInt($('adm-leader-bonus').value, 0, 100, 10);
+      appState.settings.leaderBountyMinMembers = clampInt($('adm-leader-min').value, 1, 20, 3);
+      appState.settings.leaderBountyCooldownDays = clampInt($('adm-leader-cd').value, 0, 365, 7);
+      appState.settings.maxBonusPerMatch = clampInt($('adm-bonus-cap').value, 0, 200, 15);
       await persistPatch(['season', 'settings']);
-      toast('設定已儲存並完成重算', 'success');
+      toast('設定已儲存並完成重算（已鎖定賞金快照之戰報不受影響）', 'success');
       renderAll();
     }
 
@@ -5116,12 +5750,13 @@
       });
       appState.matches = [];
       appState.pendingReports = [];
+      appState.wantedBounty = defaultWantedBounty();
       appState.season = {
         name: ($('settle-next-name').value || '').trim() || '新賽季',
         startDate: $('settle-next-start').value,
         endDate: $('settle-next-end').value
       };
-      await persistPatch(['pastSeasons', 'matches', 'pendingReports', 'season']);
+      await persistPatch(['pastSeasons', 'matches', 'pendingReports', 'wantedBounty', 'season']);
       closeModal('modal-settle');
       toast('已封存本季並開啟新賽季！', 'success');
       navigate('hall');
@@ -5164,7 +5799,7 @@
         const parsed = JSON.parse(await file.text());
         appState = normalizeState(parsed);
         if (!appState.adminAuth?.passwordHash && prevAdminAuth?.passwordHash) appState.adminAuth = prevAdminAuth;
-        await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons','settings','season']);
+        await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons','settings','season','wantedBounty']);
         toast('已成功匯入備份檔', 'success');
         renderAll();
       } catch (e) {
@@ -5184,7 +5819,7 @@
         const s = JSON.parse(raw);
         appState = normalizeState(s.state || s);
         if (!appState.adminAuth?.passwordHash && prevAdminAuth?.passwordHash) appState.adminAuth = prevAdminAuth;
-        await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons','settings','season']);
+        await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons','settings','season','wantedBounty']);
         toast('已還原自動快照', 'success');
         renderAll();
       } catch (_) {
@@ -5259,6 +5894,7 @@
       openAdminPlayerModal, saveAdminPlayer, toggleXiexiuStamp, resetPlayerStats, deletePlayer,
       openAdminSectModal, saveAdminSect,
       openAdminEventModal, saveAdminEvent, deleteEvent,
+      publishRandomWanted, publishSelectedWanted, cancelWantedBounty,
       saveScoringSettings, openSettleModal, confirmSettleSeason, deletePastSeason,
       saveAdminPassword, exportBackupJson, importBackupJson, restorePrevSnapshot,
       handleIconFileSelect, downloadAllIcons
@@ -5273,6 +5909,8 @@
       recalcAll();
       renderAll();
       initFirebaseIfConfigured();
+      if (wantedTickerId) clearInterval(wantedTickerId);
+      wantedTickerId = setInterval(updateWantedCountdowns, 30000);
     }
 
     if (document.readyState === 'loading') {
