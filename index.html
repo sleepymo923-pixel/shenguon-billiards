@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270101-08">
+  <meta name="app-build" content="20270101-10">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
@@ -1510,7 +1510,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270101-08';
+    const APP_BUILD = '20270101-10';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -1528,6 +1528,7 @@
     const KEY_PLAYER_ID = 'shenguon_inn_player_id';
     const KEY_DEVICE_UID = 'shenguon_inn_device_uid';
     const KEY_LANG = 'shenguon_inn_lang_v1';
+    const KEY_EVENTS_SEEN = 'shenguon_inn_events_seen_v1';
 
     const MAX_DISCIPLES = 5;
     const SECT_MAX_EXTRA_SLOTS = 3;
@@ -1819,6 +1820,7 @@
         playerBadges: {},
         equippedBadges: {},
         factionLeaders: { righteousLeaderId: '', evilLeaderId: '' },
+        factionInvites: [],
         factionLogs: [],
         settings: defaultSettings(),
         season: defaultSeason(),
@@ -2326,6 +2328,7 @@
         bracket: Array.isArray(e.bracket) ? e.bracket : [],
         towerFloors: (e.towerFloors && typeof e.towerFloors === 'object') ? e.towerFloors : {},
         rewardBadgeId: String(e.rewardBadgeId || ''),
+        updatedAt: Math.round(toMillis(e.updatedAt || e.createdAt || 0)),
         doublesTeams: Array.isArray(e.doublesTeams) ? e.doublesTeams.filter(t => t && t.id && (t.p1Id || t.p2Id)).map(t => ({
           id: String(t.id),
           name: String(t.name || '').trim().slice(0, 24),
@@ -2558,6 +2561,14 @@
         righteousLeaderId: String(rawFl.righteousLeaderId || ''),
         evilLeaderId: String(rawFl.evilLeaderId || '')
       };
+      const factionInvites = Array.isArray(src.factionInvites) ? src.factionInvites.filter(i => i && i.playerId && (i.faction === 'zhengpai' || i.faction === 'xiexiu')).map(i => ({
+        id: String(i.id || uid('fi')),
+        playerId: String(i.playerId),
+        faction: i.faction === 'xiexiu' ? 'xiexiu' : 'zhengpai',
+        invitedById: String(i.invitedById || ''),
+        invitedByRole: String(i.invitedByRole || ''),
+        createdAt: toMillis(i.createdAt) || Date.now()
+      })) : [];
       const factionLogs = Array.isArray(src.factionLogs) ? src.factionLogs.filter(Boolean).slice(-80) : [];
 
       const season = { ...defaultSeason(), ...(src.season && typeof src.season === 'object' ? src.season : {}) };
@@ -2567,7 +2578,7 @@
         players, sects, matches, pendingReports, sectApplications, sectInvites, events, pastSeasons,
         wantedBounty, wantedHistory, leaderBountyLog, playerBuffs, sectWars, sectVaultLogs, privateBounties,
         badgeDefs, playerBadges, equippedBadges,
-        factionLeaders, factionLogs,
+        factionLeaders, factionInvites, factionLogs,
         settings: mergedSettings, season, adminAuth
       };
     }
@@ -2742,7 +2753,7 @@
         'players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons',
         'wantedBounty','wantedHistory','leaderBountyLog','playerBuffs','sectWars','sectVaultLogs','privateBounties',
         'badgeDefs','playerBadges','equippedBadges',
-        'factionLeaders','factionLogs',
+        'factionLeaders','factionInvites','factionLogs',
         'settings','season','adminAuth'
       ]);
       toast('已推送至雲端', 'success');
@@ -2914,6 +2925,26 @@
       });
       if (appState.factionLogs.length > 80) appState.factionLogs = appState.factionLogs.slice(-80);
     }
+    function getValidFactionInvites(playerId = '') {
+      const list = Array.isArray(appState.factionInvites) ? appState.factionInvites : [];
+      return list.filter(i => {
+        if (!i || !i.playerId) return false;
+        if (playerId && i.playerId !== playerId) return false;
+        const p = getPlayerById(i.playerId);
+        if (!p || getPlayerFaction(p) !== 'none') return false;
+        return i.faction === 'zhengpai' || i.faction === 'xiexiu';
+      });
+    }
+    function getPendingFactionInviteCountForUser(pid = currentPlayerId) {
+      if (!pid) return 0;
+      return getValidFactionInvites(pid).length;
+    }
+    function getFactionInviteForPlayer(pid) {
+      if (!pid) return null;
+      const list = getValidFactionInvites(pid);
+      return list.length ? list[list.length - 1] : null;
+    }
+
     function getVisibleMatches() { return appState.matches.filter(m => !m.isFriendly); }
 
     function ensurePlayerBuff(pid) {
@@ -4543,8 +4574,37 @@
       else { renderDrawerNav(); $('drawer-backdrop').classList.add('open'); d.classList.add('open'); }
     }
     function closeDrawer() { $('drawer-backdrop').classList.remove('open'); $('nav-drawer').classList.remove('open'); }
+    function getEventsLatestUpdateMs() {
+      if (!Array.isArray(appState.events) || !appState.events.length) return 0;
+      let maxTs = 0;
+      appState.events.forEach(e => {
+        const ts = Math.round(toMillis(e?.updatedAt || e?.createdAt || 0));
+        if (ts > maxTs) maxTs = ts;
+      });
+      return maxTs;
+    }
+    function getSeenEventsMs() {
+      try {
+        const v = Number(localStorage.getItem(KEY_EVENTS_SEEN) || 0);
+        return Number.isFinite(v) && v > 0 ? v : 0;
+      } catch (_) { return 0; }
+    }
+    function hasNewEventsUpdate() {
+      if (!Array.isArray(appState.events) || !appState.events.length) return false;
+      const latest = getEventsLatestUpdateMs();
+      if (latest <= 0) return false;
+      return latest > getSeenEventsMs();
+    }
+    function markEventsSeen() {
+      try {
+        const ts = Math.max(getEventsLatestUpdateMs(), Math.round(getNowMs()));
+        localStorage.setItem(KEY_EVENTS_SEEN, String(ts));
+      } catch (_) {}
+    }
+
     function navigate(view) {
       currentView = view;
+      if (view === 'events') markEventsSeen();
       closeDrawer();
       renderAll();
       try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) { window.scrollTo(0, 0); }
@@ -4555,15 +4615,17 @@
       const me = getPlayerById(currentPlayerId);
       const sectCnt = getSectActionCount();
       const pendingCnt = getPendingReportsForUser().length;
+      const myFactionInvCnt = getPendingFactionInviteCountForUser();
+      const eventAlertCnt = hasNewEventsUpdate() ? 1 : 0;
       const unverifiedCnt = isAdmin ? getVisibleMatches().filter(m => !getMatchRecordInfo(m).isDouble).length : 0;
       $('drawer-title').textContent = isEn ? 'Menu' : '客棧目錄';
       const items = [
-        { id: 'home', icon: 'fa-house', label: isEn ? 'Overview' : '首頁總覽', badge: 0 },
+        { id: 'home', icon: 'fa-house', label: isEn ? 'Overview' : '首頁總覽', badge: myFactionInvCnt },
         { id: 'leaderboard', icon: 'fa-crown', label: isEn ? 'Rankings' : '江湖英雄榜', badge: 0 },
         { id: 'arena', icon: 'fa-crosshairs', label: isEn ? 'Arena & Report' : '擂台開戰', badge: 0 },
         { id: 'matches', icon: 'fa-scroll', label: isEn ? 'Match Log' : '江湖戰報', badge: pendingCnt },
         { id: 'sects', icon: 'fa-flag', label: isEn ? 'Sects' : '門派分組', badge: sectCnt },
-        { id: 'events', icon: 'fa-star', label: isEn ? 'Events' : '活動賽事', badge: 0 },
+        { id: 'events', icon: 'fa-star', label: isEn ? 'Events' : '活動賽事', badge: eventAlertCnt },
         { id: 'badges', icon: 'fa-award', label: isEn ? 'Medal Catalog' : '勳章圖鑑', badge: 0 },
         ...(canManageAnyFaction() ? [{ id: 'faction', icon: 'fa-yin-yang', label: isEn ? 'Faction Seals' : '陣營管理', badge: 0 }] : []),
         { id: 'rules', icon: 'fa-book-open', label: isEn ? 'Rules' : '武林規矩', badge: 0 },
@@ -4588,7 +4650,7 @@
       $('footer-copy').textContent = isEn ? 'Shenguon Inn・Classic 8-Ball Ranking System' : '神棍客棧・經典 8 球武林排位賽系統';
       updateCloudBadge();
 
-      const totalBadge = getSectActionCount() + getPendingReportsForUser().length;
+      const totalBadge = getSectActionCount() + getPendingReportsForUser().length + (hasNewEventsUpdate() ? 1 : 0) + getPendingFactionInviteCountForUser();
       const badgeEl = $('drawer-trigger-badge');
       if (badgeEl) { badgeEl.textContent = String(totalBadge); badgeEl.classList.toggle('hidden', totalBadge <= 0); }
 
@@ -4811,7 +4873,27 @@
         })
       ].join('') || `<div class="card-inset text-center text-xs text-zinc-500 py-4">暫無最新動態</div>`;
 
+      let factionInviteCardHtml = '';
+      if (me && getPlayerFaction(me) === 'none') {
+        const myInv = getFactionInviteForPlayer(me.id);
+        if (myInv) {
+          const sideName = myInv.faction === 'zhengpai' ? '正派' : '邪修';
+          const sideCls = myInv.faction === 'zhengpai' ? 'border-emerald-500/70 bg-emerald-950/20' : 'border-red-600/70 bg-red-950/20';
+          factionInviteCardHtml = `
+            <section class="card ${sideCls} flex flex-wrap items-center justify-between gap-3">
+              <div class="space-y-0.5 min-w-0">
+                <div class="text-xs sm:text-sm font-black text-white"><i class="fa-solid fa-envelope-open-text mr-1.5 text-amber-300"></i>你收到「${sideName}」陣營印章邀請</div>
+                <div class="text-[11px] text-zinc-300">確認接受後才會正式蓋上 ${sideName} 印章；婉拒則維持無印中立。</div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" class="btn btn-cta text-xs py-1.5 px-3" onclick="respondFactionInvite('${jsArg(myInv.id)}',true)">接受並蓋印</button>
+                <button type="button" class="btn btn-danger-outline text-xs py-1.5 px-3" onclick="respondFactionInvite('${jsArg(myInv.id)}',false)">婉拒</button>
+              </div>
+            </section>`;
+        }
+      }
       return `
+        ${factionInviteCardHtml}
         ${personalCardHtml}
         ${statsGridHtml}
         <section class="card space-y-2.5">
@@ -6500,6 +6582,15 @@
         const st = playerStatsMap[p.id];
         const fac = p.hasXiexiuStamp ? 'xiexiu' : (p.hasZhengpaiStamp ? 'zhengpai' : 'none');
         let ctrlHtml = '';
+        const pendingInv = fac === 'none' ? getFactionInviteForPlayer(p.id) : null;
+        const isLeaderView = !isAdmin && (canR || canE);
+        const statusText = isLeaderView && pendingInv
+          ? '等待確認'
+          : factionLabel(fac);
+        const statusCls = isLeaderView && pendingInv
+          ? 'text-amber-300'
+          : fac === 'zhengpai' ? 'text-emerald-400' : fac === 'xiexiu' ? 'text-red-400' : 'text-zinc-400';
+
         if (isAdmin) {
           ctrlHtml = `<div class="inline-flex items-center gap-1 p-0.5 rounded-lg bg-zinc-950 border border-zinc-800">
             <button type="button" class="btn ${fac === 'none' ? 'btn-primary' : 'btn-secondary'} py-0.5 px-2 text-[10px]" onclick="setPlayerFaction('${jsArg(p.id)}','none')">無</button>
@@ -6509,17 +6600,19 @@
         } else if (canR) {
           if (fac === 'xiexiu') ctrlHtml = `<span class="pill-tag border-red-900/70 text-red-300/80 py-0.5 px-2 text-[10px]"><i class="fa-solid fa-lock text-[9px]"></i>邪修（無權操作）</span>`;
           else if (fac === 'zhengpai') ctrlHtml = `<button type="button" class="btn btn-secondary py-1 px-2.5 text-[11px]" onclick="setPlayerFaction('${jsArg(p.id)}','none')">卸除正派印</button>`;
-          else ctrlHtml = `<button type="button" class="btn btn-cta py-1 px-2.5 text-[11px]" onclick="setPlayerFaction('${jsArg(p.id)}','zhengpai')">蓋正派印</button>`;
+          else if (pendingInv) ctrlHtml = `<span class="pill-tag border-amber-500/70 text-amber-300 py-0.5 px-2 text-[10px]">等待確認</span>`;
+          else ctrlHtml = `<button type="button" class="btn btn-cta py-1 px-2.5 text-[11px]" onclick="invitePlayerFaction('${jsArg(p.id)}','zhengpai')">蓋正派印</button>`;
         } else if (canE) {
           if (fac === 'zhengpai') ctrlHtml = `<span class="pill-tag border-emerald-900/70 text-emerald-300/80 py-0.5 px-2 text-[10px]"><i class="fa-solid fa-lock text-[9px]"></i>正派（無權操作）</span>`;
           else if (fac === 'xiexiu') ctrlHtml = `<button type="button" class="btn btn-secondary py-1 px-2.5 text-[11px]" onclick="setPlayerFaction('${jsArg(p.id)}','none')">卸除邪修印</button>`;
-          else ctrlHtml = `<button type="button" class="btn btn-danger-outline py-1 px-2.5 text-[11px]" onclick="setPlayerFaction('${jsArg(p.id)}','xiexiu')">蓋邪修印</button>`;
+          else if (pendingInv) ctrlHtml = `<span class="pill-tag border-amber-500/70 text-amber-300 py-0.5 px-2 text-[10px]">等待確認</span>`;
+          else ctrlHtml = `<button type="button" class="btn btn-danger-outline py-1 px-2.5 text-[11px]" onclick="invitePlayerFaction('${jsArg(p.id)}','xiexiu')">蓋邪修印</button>`;
         }
         return `
           <div class="card-inset flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="min-w-0 space-y-0.5">
               <div class="flex items-center flex-wrap gap-1.5">${renderPlayerInline(p)} <span class="font-bold text-zinc-300 tabular-nums">${st ? st.rating : 0}分</span></div>
-              <div class="text-[10px] text-zinc-500">目前陣營：<strong class="${fac === 'zhengpai' ? 'text-emerald-400' : fac === 'xiexiu' ? 'text-red-400' : 'text-zinc-400'}">${factionLabel(fac)}</strong>${isRighteousLeader(p.id) ? '・<span class="text-emerald-300 font-bold">武林盟主</span>' : ''}${isEvilLeader(p.id) ? '・<span class="text-red-300 font-bold">邪修教主</span>' : ''}</div>
+              <div class="text-[10px] text-zinc-500">目前陣營：<strong class="${statusCls}">${statusText}</strong>${isRighteousLeader(p.id) ? '・<span class="text-emerald-300 font-bold">武林盟主</span>' : ''}${isEvilLeader(p.id) ? '・<span class="text-red-300 font-bold">邪修教主</span>' : ''}</div>
             </div>
             <div class="shrink-0">${ctrlHtml}</div>
           </div>`;
@@ -6620,6 +6713,57 @@
       await persistPatch(['factionLeaders', 'factionLogs']);
       toast(`已將「${titleTxt}」禪讓給 ${target.name}`, 'success');
       currentView = 'home';
+      renderAll();
+    }
+
+    async function invitePlayerFaction(pid, faction) {
+      const p = getPlayerById(pid); if (!p) return;
+      if (getPlayerFaction(p) !== 'none') { toast('該俠客已有陣營印章', 'error'); return; }
+      if (faction !== 'zhengpai' && faction !== 'xiexiu') return;
+      const canR = isAdmin || isRighteousLeader();
+      const canE = isAdmin || isEvilLeader();
+      if (faction === 'zhengpai' && !canR) { toast('僅武林盟主或掌櫃可發出正派邀請', 'error'); return; }
+      if (faction === 'xiexiu' && !canE) { toast('僅邪修教主或掌櫃可發出邪修邀請', 'error'); return; }
+      if (!Array.isArray(appState.factionInvites)) appState.factionInvites = [];
+      if (appState.factionInvites.some(i => i.playerId === pid && i.faction === faction)) {
+        toast('已送出邀請，等待確認', 'info');
+        renderAll();
+        return;
+      }
+      const role = isAdmin ? '客棧掌櫃' : faction === 'zhengpai' ? '武林盟主' : '邪修教主';
+      appState.factionInvites.push({
+        id: uid('fi'),
+        playerId: pid,
+        faction,
+        invitedById: currentPlayerId || '',
+        invitedByRole: role,
+        createdAt: getNowMs()
+      });
+      addFactionLog(p, '送出陣營邀請（等待確認）', 'none', 'pending');
+      await persistPatch(['factionInvites', 'factionLogs']);
+      toast(`已對 ${p.name} 送出邀請，等待確認`, 'success');
+      renderAll();
+    }
+
+    async function respondFactionInvite(inviteId, accept) {
+      if (!currentPlayerId) { openAuthModal('login'); return; }
+      const list = Array.isArray(appState.factionInvites) ? appState.factionInvites : [];
+      const inv = list.find(i => i.id === inviteId && i.playerId === currentPlayerId);
+      if (!inv) { toast('此邀請已失效或不存在', 'info'); renderAll(); return; }
+      const p = getPlayerById(currentPlayerId); if (!p) return;
+      appState.factionInvites = list.filter(i => i.playerId !== currentPlayerId);
+      if (accept && getPlayerFaction(p) === 'none') {
+        const isR = inv.faction === 'zhengpai';
+        p.hasZhengpaiStamp = isR;
+        p.hasXiexiuStamp = !isR;
+        addFactionLog(p, `確認接受並蓋上${isR ? '正派' : '邪修'}印`, 'pending', inv.faction);
+        await persistPatch(['players', 'factionInvites', 'factionLogs']);
+        toast(`已確認加入「${isR ? '正派' : '邪修'}」並蓋上印章！`, 'success');
+      } else {
+        addFactionLog(p, `婉拒${inv.faction === 'zhengpai' ? '正派' : '邪修'}邀請`, 'pending', 'none');
+        await persistPatch(['factionInvites', 'factionLogs']);
+        toast('已婉拒陣營邀請，維持無印中立', 'info');
+      }
       renderAll();
     }
 
@@ -7607,9 +7751,10 @@
       }
       p.hasXiexiuStamp = faction === 'xiexiu';
       p.hasZhengpaiStamp = faction === 'zhengpai';
+      appState.factionInvites = (appState.factionInvites || []).filter(i => i.playerId !== pid);
       const actionTxt = faction === 'xiexiu' ? '蓋上邪修印' : faction === 'zhengpai' ? '蓋上正派印' : `卸除${cur === 'xiexiu' ? '邪修' : '正派'}印`;
       addFactionLog(p, actionTxt, cur, faction);
-      await persistPatch(['players', 'factionLogs']);
+      await persistPatch(['players', 'factionInvites', 'factionLogs']);
       const msg = faction === 'xiexiu' ? `已設為「邪修紅印」：${p.name}` : faction === 'zhengpai' ? `已設為「正派翠綠」：${p.name}` : `已清除陣營前置印：${p.name}`;
       toast(msg, 'success');
       renderAll();
@@ -7629,6 +7774,7 @@
       if (appState.factionLeaders?.evilLeaderId === pid) appState.factionLeaders.evilLeaderId = '';
       appState.sectApplications = appState.sectApplications.filter(a => a.playerId !== pid);
       appState.sectInvites = appState.sectInvites.filter(i => i.playerId !== pid);
+      appState.factionInvites = (appState.factionInvites || []).filter(i => i.playerId !== pid);
       appState.events.forEach(e => {
         e.participants = e.participants.filter(x => x !== pid);
         if (Array.isArray(e.doublesTeams)) {
@@ -7728,11 +7874,12 @@
         rewardBadgeId: $('ae-reward-badge')?.value || '',
         desc: ($('ae-desc').value || '').trim()
       };
+      const _evTs = Math.round(getNowMs());
       if (id) {
         const ev = appState.events.find(e => e.id === id);
-        if (ev) Object.assign(ev, data);
+        if (ev) Object.assign(ev, data, { updatedAt: _evTs });
       } else {
-        appState.events.push({ id: uid('ev'), ...data, participants: [], bracket: [], towerFloors: {}, doublesTeams: [] });
+        appState.events.push({ id: uid('ev'), ...data, updatedAt: _evTs, participants: [], bracket: [], towerFloors: {}, doublesTeams: [] });
       }
       await persistPatch(['events']); closeModal('modal-admin-event'); toast('已儲存活動', 'success'); renderAll();
     }
@@ -7810,6 +7957,7 @@
         const prevPlayerBadges = appState.playerBadges;
         const prevEquippedBadges = appState.equippedBadges;
         const prevFactionLeaders = appState.factionLeaders;
+        const prevFactionInvites = appState.factionInvites;
         const prevFactionLogs = appState.factionLogs;
         const parsed = JSON.parse(await file.text());
         const parsedObj = (parsed && typeof parsed === 'object') ? parsed : {};
@@ -7819,8 +7967,9 @@
         if (!Object.prototype.hasOwnProperty.call(parsedObj, 'playerBadges') && prevPlayerBadges && Object.keys(prevPlayerBadges).length) appState.playerBadges = prevPlayerBadges;
         if (!Object.prototype.hasOwnProperty.call(parsedObj, 'equippedBadges') && prevEquippedBadges && Object.keys(prevEquippedBadges).length) appState.equippedBadges = prevEquippedBadges;
         if (!Object.prototype.hasOwnProperty.call(parsedObj, 'factionLeaders') && prevFactionLeaders) appState.factionLeaders = prevFactionLeaders;
+        if (!Object.prototype.hasOwnProperty.call(parsedObj, 'factionInvites') && prevFactionInvites?.length) appState.factionInvites = prevFactionInvites;
         if (!Object.prototype.hasOwnProperty.call(parsedObj, 'factionLogs') && prevFactionLogs?.length) appState.factionLogs = prevFactionLogs;
-        await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons','wantedBounty','wantedHistory','leaderBountyLog','playerBuffs','sectWars','sectVaultLogs','privateBounties','badgeDefs','playerBadges','equippedBadges','factionLeaders','factionLogs','settings','season']);
+        await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons','wantedBounty','wantedHistory','leaderBountyLog','playerBuffs','sectWars','sectVaultLogs','privateBounties','badgeDefs','playerBadges','equippedBadges','factionLeaders','factionInvites','factionLogs','settings','season']);
         toast('已成功匯入備份檔', 'success'); renderAll();
       } catch (_) { toast('匯入失敗：JSON 格式錯誤', 'error'); } finally { input.value = ''; }
     }
@@ -7833,6 +7982,7 @@
         const prevPlayerBadges = appState.playerBadges;
         const prevEquippedBadges = appState.equippedBadges;
         const prevFactionLeaders = appState.factionLeaders;
+        const prevFactionInvites = appState.factionInvites;
         const prevFactionLogs = appState.factionLogs;
         const s = JSON.parse(raw);
         const snapObj = (s.state || s);
@@ -7843,8 +7993,9 @@
         if (!Object.prototype.hasOwnProperty.call(safeObj, 'playerBadges') && prevPlayerBadges && Object.keys(prevPlayerBadges).length) appState.playerBadges = prevPlayerBadges;
         if (!Object.prototype.hasOwnProperty.call(safeObj, 'equippedBadges') && prevEquippedBadges && Object.keys(prevEquippedBadges).length) appState.equippedBadges = prevEquippedBadges;
         if (!Object.prototype.hasOwnProperty.call(safeObj, 'factionLeaders') && prevFactionLeaders) appState.factionLeaders = prevFactionLeaders;
+        if (!Object.prototype.hasOwnProperty.call(safeObj, 'factionInvites') && prevFactionInvites?.length) appState.factionInvites = prevFactionInvites;
         if (!Object.prototype.hasOwnProperty.call(safeObj, 'factionLogs') && prevFactionLogs?.length) appState.factionLogs = prevFactionLogs;
-        await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons','wantedBounty','wantedHistory','leaderBountyLog','playerBuffs','sectWars','sectVaultLogs','privateBounties','badgeDefs','playerBadges','equippedBadges','factionLeaders','factionLogs','settings','season']);
+        await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons','wantedBounty','wantedHistory','leaderBountyLog','playerBuffs','sectWars','sectVaultLogs','privateBounties','badgeDefs','playerBadges','equippedBadges','factionLeaders','factionInvites','factionLogs','settings','season']);
         toast('已還原自動快照', 'success'); renderAll();
       } catch (_) { toast('快照損毀，還原失敗', 'error'); }
     }
@@ -7904,7 +8055,7 @@
       openAdminBadgeGrantModal, updateModalBadgeGrantPreview, mbgSyncCount, mbgSelectPreset, confirmModalBadgeGrant,
       openAdminPwModal, submitAdminPw, exitAdminMode, switchAdminSubTab, toggleWantedHistoryExpand,
       publishRandomWanted, publishSelectedWanted, cancelWantedBounty,
-      setFactionFilter, filterFactionRows, saveFactionLeaders, abdicateFactionLeader,
+      setFactionFilter, filterFactionRows, invitePlayerFaction, respondFactionInvite, saveFactionLeaders, abdicateFactionLeader,
       openAdminPlayerModal, saveAdminPlayer, setPlayerFaction, toggleXiexiuStamp, resetPlayerStats, deletePlayer,
       openAdminSectModal, saveAdminSect, openAdminEventModal, saveAdminEvent, deleteEvent,
       saveScoringSettings, openSettleModal, confirmSettleSeason, deletePastSeason,
