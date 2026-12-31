@@ -183,6 +183,140 @@
       white-space: nowrap;
     }
 
+    /* 門派商店道具小印章／符令／令牌／丹丸（嚴格黑白灰＋翠綠／緋紅語意色） */
+    .shop-emblem {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      font-weight: 900;
+      flex-shrink: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+    .shop-emblem > span,
+    .shop-emblem > i {
+      position: relative;
+      z-index: 1;
+    }
+    /* 符令（直式道符＋頂端符頭橫紋） */
+    .shop-emblem-talisman {
+      min-width: 25px;
+      height: 30px;
+      padding: 4px 2px 0;
+      border-radius: 0.26rem;
+      transform: rotate(-3deg);
+    }
+    .shop-emblem-talisman::before {
+      content: '';
+      position: absolute;
+      top: 3px;
+      left: 5px;
+      right: 5px;
+      height: 1.5px;
+      border-radius: 1px;
+      background: currentColor;
+      opacity: 0.55;
+      pointer-events: none;
+    }
+    /* 方印（朱文／素文印章＋內框刻紋） */
+    .shop-emblem-seal {
+      width: 27px;
+      height: 27px;
+      border-radius: 0.3rem;
+      transform: rotate(-5deg);
+    }
+    .shop-emblem-seal::before {
+      content: '';
+      position: absolute;
+      inset: 2px;
+      border: 1px solid currentColor;
+      border-radius: 0.16rem;
+      opacity: 0.42;
+      pointer-events: none;
+    }
+    /* 圓丹（丹藥高光＋內環光澤） */
+    .shop-emblem-pill {
+      width: 27px;
+      height: 27px;
+      border-radius: 9999px;
+      background-image: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.32), transparent 58%);
+    }
+    .shop-emblem-pill::before {
+      content: '';
+      position: absolute;
+      inset: 2px;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      pointer-events: none;
+    }
+    /* 令牌（直式腰牌＋頂端吊繩孔） */
+    .shop-emblem-token {
+      width: 26px;
+      height: 30px;
+      padding-top: 6px;
+      border-radius: 0.4rem 0.4rem 0.68rem 0.68rem;
+    }
+    .shop-emblem-token::before {
+      content: '';
+      position: absolute;
+      top: 3px;
+      left: 50%;
+      width: 4px;
+      height: 4px;
+      transform: translateX(-50%);
+      border-radius: 9999px;
+      background: #09090b;
+      border: 1px solid currentColor;
+      opacity: 0.85;
+      pointer-events: none;
+    }
+    /* 趣印（虛線幽默方印＋虛線內框） */
+    .shop-emblem-funny {
+      width: 27px;
+      height: 27px;
+      border-radius: 0.3rem;
+      transform: rotate(4deg);
+    }
+    .shop-emblem-funny::before {
+      content: '';
+      position: absolute;
+      inset: 2px;
+      border: 1px dashed currentColor;
+      border-radius: 0.16rem;
+      opacity: 0.38;
+      pointer-events: none;
+    }
+    .shop-emblem.tone-jade {
+      color: #6ee7b7;
+      background-color: rgba(16, 185, 129, 0.14);
+      border: 1.5px solid rgba(16, 185, 129, 0.72);
+    }
+    .shop-emblem.tone-crimson {
+      color: #fca5a5;
+      background-color: rgba(127, 29, 29, 0.30);
+      border: 1.5px solid #dc2626;
+    }
+    .shop-emblem.tone-silver {
+      color: #fafafa;
+      background-color: rgba(244, 244, 245, 0.09);
+      border: 1.5px solid #a1a1aa;
+    }
+    .shop-emblem.tone-zinc {
+      color: #d4d4d8;
+      background-color: #27272a;
+      border: 1.5px solid #71717a;
+    }
+    .shop-emblem.shop-emblem-talisman {
+      border-top-width: 3px;
+    }
+    .shop-emblem.shop-emblem-funny,
+    .shop-emblem.shop-emblem-dashed {
+      border-style: dashed;
+    }
+
     /* 按鈕預設樣式（零權重基底 + 語意變體） */
     :where(.btn) {
       display: inline-flex;
@@ -693,7 +827,7 @@
     <div id="drawer-footer" class="pt-3 mt-2 border-t border-zinc-800 space-y-2"></div>
   </aside>
 
-  <!-- ===== 彈窗區（共 19 個，ID 唯一且成對） ===== -->
+  <!-- ===== 彈窗區（共 20 個，ID 唯一且成對） ===== -->
   <!-- 1. 登入 / 註冊 -->
   <div id="modal-auth" class="modal-backdrop hidden" onclick="if(event.target===this)closeModal('modal-auth')">
     <div class="modal-panel modal-sm space-y-4">
@@ -820,7 +954,7 @@
     </div>
   </div>
 
-  <!-- 7. 掌櫃：新增 / 編輯門派（含 24 色 + 自訂色盤 + 銀兩與探子令調節） -->
+  <!-- 7. 掌櫃：新增 / 編輯門派（含 24 色 + 自訂色盤 + 銀兩與道具庫存調節） -->
   <div id="modal-admin-sect" class="modal-backdrop hidden" onclick="if(event.target===this)closeModal('modal-admin-sect')">
     <div class="modal-panel modal-lg space-y-3.5">
       <div class="flex items-center justify-between">
@@ -838,18 +972,32 @@
           <select id="ase-leader" class="input-field"></select>
         </div>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div class="sm:col-span-1">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
           <label class="block text-xs font-bold text-zinc-300 mb-1">銀兩餘額（兩）</label>
-          <input id="ase-silver" type="number" min="0" max="999999" class="input-field tabular-nums" value="100">
+          <input id="ase-silver" type="number" min="0" max="999999" class="input-field tabular-nums" value="0">
         </div>
-        <div class="sm:col-span-1">
-          <label class="block text-xs font-bold text-zinc-300 mb-1">探子令庫存（張）</label>
-          <input id="ase-scout" type="number" min="0" max="999" class="input-field tabular-nums" value="0">
-        </div>
-        <div class="sm:col-span-1">
+        <div>
           <label class="block text-xs font-bold text-zinc-300 mb-1">門派宗旨 / 簡介</label>
           <input id="ase-desc" type="text" maxlength="80" class="input-field" placeholder="選填">
+        </div>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div>
+          <label class="block text-xs font-bold text-zinc-300 mb-1">探子令（張）</label>
+          <input id="ase-scout" type="number" min="0" max="999" class="input-field tabular-nums" value="0">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-zinc-300 mb-1">迷霧陣符（張）</label>
+          <input id="ase-fog" type="number" min="0" max="999" class="input-field tabular-nums" value="0">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-zinc-300 mb-1">易位令（張）</label>
+          <input id="ase-swap" type="number" min="0" max="999" class="input-field tabular-nums" value="0">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-zinc-300 mb-1">加注戰書（張）</label>
+          <input id="ase-high-stakes" type="number" min="0" max="999" class="input-field tabular-nums" value="0">
         </div>
       </div>
       <div id="ase-palette-host" class="card-inset"></div>
@@ -1031,6 +1179,11 @@
     <div class="modal-panel modal-md space-y-3.5" id="modal-war-lineup-body"></div>
   </div>
 
+  <!-- 20. 暗牌 3v3：使用易位令臨陣換棒 -->
+  <div id="modal-war-swap" class="modal-backdrop hidden" onclick="if(event.target===this)closeModal('modal-war-swap')">
+    <div class="modal-panel modal-sm space-y-3.5" id="modal-war-swap-body"></div>
+  </div>
+
   <!-- Toast 容器 -->
   <div id="toast-container"></div>
 
@@ -1060,64 +1213,154 @@
 
     const MAX_DISCIPLES = 5; // 不含掌門人，滿編 1 掌門 + 5 弟子 = 6 人
 
-    // 門派銀兩庫與商店常數（已拍板首波 6 組共 7 項）
+    // 門派銀兩庫與商店常數（已實裝首波 6 組＋後續 A／D 類＋防刷漏洞護欄）
     const SECT_DEFAULT_SILVER = 100;
     const DAILY_WIN_SILVER = 5;
     const DAILY_SILVER_CAP = 25;
     const MAX_VAULT_LOGS = 150;
     const WAR_HANDICAP_GAP = 50; // 兩派均分差 > 50 分先讓 1 局
+    const WAR_BASE_MAX_WAGER = 500;
+    const WAR_HIGH_STAKES_MAX = 800; // 附帶加注戰書時最高賭注上限
+    const MIN_SECT_MEMBERS_FOR_SHOP = 3; // 滿 3 人正式門派才開放銀兩商店
+    const SECT_CREATE_COOLDOWN_DAYS = 7; // 退派／解散後創派冷卻天數
+    const PRIVATE_BOUNTY_PRICE = 90;
+    const PRIVATE_BOUNTY_HOURS = 24;
 
     const PRESET_TITLES = ['夜戰王', '不敗神棍', '破派先鋒', '台桌清道夫', '絕殺大師', '黑馬新星', '長勝將軍', '江湖老鳥'];
     const PRESET_FUNNY_STAMPS = ['慢熱', '手氣黑', '被虐狂', '水鬼', '夜貓'];
 
+    // 門派商店三大分類（依實際玩法與數值影響明確切分）
+    const SHOP_CATEGORIES = [
+      {
+        key: 'war',
+        name: '門派戰術',
+        icon: 'fa-chess-knight',
+        desc: '暗牌 3v3 門派對賭專用，購買後存入門派庫存。'
+      },
+      {
+        key: 'ranked',
+        name: '排位懸賞',
+        icon: 'fa-bolt',
+        desc: '影響正式排位賽積分、通緝保護或懸賞銀兩。'
+      },
+      {
+        key: 'fun',
+        name: '娛樂榮譽',
+        icon: 'fa-masks-theater',
+        desc: '連勝展示、稱號外觀與趣味互動，不改 Elo 與對賭勝負。'
+      }
+    ];
+
     const SHOP_ITEMS = [
-      {
-        key: 'double',
-        name: '加碼雙倍令',
-        price: 80,
-        tag: '每派週限 1',
-        desc: '派發給本派成員：下 1 場正式排位贏球時正常 Elo ×2（敗方不多扣，獨立於賞金上限）；輸球或友誼賽保留不消耗。'
-      },
-      {
-        key: 'truce',
-        name: '免戰令（避戰牌）',
-        price: 50,
-        tag: '每人月限 2',
-        desc: '派發給本派成員：48 小時內免疫被「江湖通緝令」隨機抽中並顯示「免戰」（不可用於拒絕個人排位約戰）。'
-      },
-      {
-        key: 'shield',
-        name: '止損符（護體丹）',
-        price: 70,
-        tag: '每人週效 1',
-        desc: '派發給本派成員：下 1 場正式排位落敗扣分減半（勝方照拿）；贏球或友誼賽保留不消耗。'
-      },
+      // 一、門派戰術（暗牌 3v3 專用・4 項）
       {
         key: 'scout',
+        category: 'war',
         name: '探子令（偵察符）',
         price: 45,
         tag: '存入庫存',
+        emblem: { shape: 'token', tone: 'silver', icon: 'fa-eye' },
         desc: '暗牌 3v3 對賭翻牌前，若敵方已鎖定暗牌，可隨機窺探其中 1 名出戰者（不揭露第幾棒）；每場每派限 1 次。'
       },
       {
+        key: 'fog',
+        category: 'war',
+        name: '迷霧陣符（反偵察）',
+        price: 45,
+        tag: '存入庫存・戰術',
+        emblem: { shape: 'talisman', tone: 'zinc', icon: 'fa-smog', dashed: true },
+        desc: '暗牌 3v3 鎖定己方暗牌後可布設：自動抵銷敵方 1 次「探子令」，令對方撲空且照常消耗探子令（每場每派限 1 張）。'
+      },
+      {
+        key: 'swap',
+        category: 'war',
+        name: '易位令（臨陣換棒）',
+        price: 60,
+        tag: '存入庫存・戰術',
+        emblem: { shape: 'token', tone: 'jade', icon: 'fa-right-left' },
+        desc: '暗牌 3v3 翻牌後、第一棒尚未登錄比數前，可對調己方 3 棒中任意 2 人順序（每場每派限 1 次，不影響均分讓局）。'
+      },
+      {
+        key: 'high_stakes',
+        category: 'war',
+        name: '加注戰書',
+        price: 30,
+        tag: '存入庫存・戰術',
+        emblem: { shape: 'seal', tone: 'crimson', text: '戰' },
+        desc: '發起暗牌 3v3 對賭時附帶，可將單場最高賭注上限由 500 兩提升至 800 兩（須敵方掌門確認，拒接自動降至 500 兩）。'
+      },
+      // 二、排位懸賞（實戰與銀兩委託・4 項）
+      {
+        key: 'double',
+        category: 'ranked',
+        name: '加碼雙倍令',
+        price: 80,
+        tag: '派週限1・人持1',
+        emblem: { shape: 'talisman', tone: 'jade', text: '×2' },
+        desc: '派發給本派成員：下 1 場正式排位贏球時正常 Elo ×2（敗方不多扣，獨立於賞金上限）；輸球保留不消耗。每派每週限購 1 張、每人每週限獲發 1 張且最多持 1 張。'
+      },
+      {
+        key: 'shield',
+        category: 'ranked',
+        name: '止損符（護體丹）',
+        price: 70,
+        tag: '週效1・人持1',
+        emblem: { shape: 'talisman', tone: 'silver', text: '護' },
+        desc: '派發給本派成員：下 1 場正式排位落敗扣分減半（勝方照拿）；贏球保留不消耗。每人最多同時持有 1 張。'
+      },
+      {
+        key: 'truce',
+        category: 'ranked',
+        name: '免戰令（避戰牌）',
+        price: 50,
+        tag: '每人月限 2',
+        emblem: { shape: 'seal', tone: 'zinc', text: '免' },
+        desc: '派發給本派成員：48 小時內免疫被「江湖通緝令」隨機抽中並顯示「免戰」（不可用於拒絕個人排位約戰）。'
+      },
+      {
+        key: 'private_bounty',
+        category: 'ranked',
+        name: '私人懸賞令（自費發獎）',
+        price: PRIVATE_BOUNTY_PRICE,
+        tag: '24 小時・發銀兩',
+        emblem: { shape: 'seal', tone: 'crimson', text: '賞' },
+        desc: '自費預付 90 兩懸賞一名非本派玩家：24 小時內首位在正式排位賽擊敗他的有門派對手（非目標同派），其門派獲 90 兩；無人擊敗到期可領回退還。不增加個人排位分。'
+      },
+      // 三、娛樂榮譽（外觀與互動・4 項）
+      {
+        key: 'streak_guard',
+        category: 'fun',
+        name: '連勝護脈丹',
+        price: 65,
+        tag: '純榮譽・人持1',
+        emblem: { shape: 'pill', tone: 'silver', text: '丹' },
+        desc: '派發給本派成員：下 1 場正式排位落敗時（須正處連勝中才消耗），保留個人卡片上的連勝展示不中斷。純榮譽展示，不改動任何 Elo 扣分。'
+      },
+      {
         key: 'title',
+        category: 'fun',
         name: '專屬江湖稱號膠囊',
         price: 40,
         tag: '限期 30 天',
+        emblem: { shape: 'token', tone: 'silver', icon: 'fa-award' },
         desc: '派發預設稱號膠囊給本派成員（夜戰王、不敗神棍、破派先鋒等）。玩家名號維持純白不染色。'
       },
       {
         key: 'funny_stamp',
+        category: 'fun',
         name: '幽默方印',
         price: 30,
-        tag: '限期 48 小時',
-        desc: '可幫本派兄弟或敵派目標貼一個趣味預設方印（慢熱／手氣黑／被虐狂／水鬼／夜貓）；不可疊加。'
+        tag: '48h・派日限1',
+        emblem: { shape: 'funny', tone: 'zinc', text: '趣' },
+        desc: '可幫本派兄弟或敵派目標貼一個趣味預設方印（慢熱／手氣黑／被虐狂／水鬼／夜貓）；不可疊加，同門派每日限購 1 個。'
       },
       {
         key: 'purify',
+        category: 'fun',
         name: '洗白符（清淨丹）',
         price: 15,
         tag: '立即卸除',
+        emblem: { shape: 'talisman', tone: 'jade', text: '淨' },
         desc: '立刻移除本派成員身上掛著的「幽默方印」，恢復乾淨空白。'
       }
     ];
@@ -1194,14 +1437,13 @@
         requireDoubleConfirm: true,
         restrictionMode: 'tier',
         maxRatingGap: 250,
-        outOfRangeAction: 'friendly',
+        outOfRangeAction: 'block',
         top3Exempt: true,
         showAnnouncement: true,
         announcementText: '【客棧戒律】熟人誠信對戰免截圖；嚴禁互刷、放水、代打或小號餵分，違者掌櫃直接重置分數或註銷刪除帳號。',
         allowPlayerCreateSect: true,
         allowPlayerJoinSect: true,
         showSectColorOnName: false,
-        // 江湖通緝令、掌門賞金、單場疊加上限
         wantedEnabled: true,
         wantedDurationHours: 48,
         wantedMaxMatches: 3,
@@ -1250,6 +1492,7 @@
         sectWars: [],
         sectVaultLogs: [],
         playerBuffs: {},
+        privateBounties: [],
         events: [],
         pastSeasons: [],
         settings: defaultSettings(),
@@ -1276,13 +1519,14 @@
     let manageSectPreviewColor = '#d4d4d8';
     let createSectPreviewColor = '#34d399';
     let shopActingSectId = '';
+    let shopCategory = 'all'; // 'all' | 'war' | 'ranked' | 'fun'
     let vaultLogsShowAll = false;
     let adminSpoilerWarIds = new Set();
     let arenaTab = 'quick';
     let arenaPreA = '';
     let arenaPreB = '';
     let liveState = { aId: '', bId: '', scoreA: 0, scoreB: 0, note: '' };
-    let matchFilter = 'all';
+    let matchFilter = 'all'; // 'all' | 'unverified'
     let eventsFilter = 'all';
     let activeEventId = '';
     let towerEditingFloor = null;
@@ -1683,6 +1927,8 @@
         sectId: String(p.sectId || ''),
         passHash: String(p.passHash || ''),
         hasXiexiuStamp: !!p.hasXiexiuStamp,
+        startupGrantClaimed: !!p.startupGrantClaimed,
+        lastSectLeftAt: toMillis(p.lastSectLeftAt) || 0,
         autoLoginUids: Array.isArray(p.autoLoginUids) ? p.autoLoginUids : []
       })) : [];
 
@@ -1698,9 +1944,15 @@
           leaderId: String(s.leaderId || ''),
           desc: String(s.desc || ''),
           silver,
+          startupGrantClaimed: s.startupGrantClaimed !== undefined ? !!s.startupGrantClaimed : true,
           scoutTokens: clampInt(s.scoutTokens, 0, 999, 0),
+          fogTokens: clampInt(s.fogTokens, 0, 999, 0),
+          swapTokens: clampInt(s.swapTokens, 0, 999, 0),
+          highStakesTokens: clampInt(s.highStakesTokens, 0, 999, 0),
           dailySilverDate: String(s.dailySilverDate || ''),
           dailySilverEarned: clampInt(s.dailySilverEarned, 0, 999, 0),
+          dailyFunnyDate: String(s.dailyFunnyDate || ''),
+          dailyFunnyCount: clampInt(s.dailyFunnyCount, 0, 99, 0),
           weeklyKey: String(s.weeklyKey || ''),
           weeklyCounts: (s.weeklyCounts && typeof s.weeklyCounts === 'object') ? { ...s.weeklyCounts } : {}
         };
@@ -1775,18 +2027,39 @@
       const sectInvites = Array.isArray(src.sectInvites) ? src.sectInvites.filter(i => i && i.id && i.sectId && i.playerId) : [];
       const sectWars = Array.isArray(src.sectWars) ? src.sectWars.filter(w => w && w.id && w.sectAId && w.sectBId).map(w => ({
         ...w,
-        wager: clampInt(w.wager, 10, 500, 50),
+        wager: clampInt(w.wager, 10, WAR_HIGH_STAKES_MAX, 50),
         status: String(w.status || 'waiting_lineups'),
         lineupA: Array.isArray(w.lineupA) ? w.lineupA.filter(Boolean).map(String) : [],
         lineupB: Array.isArray(w.lineupB) ? w.lineupB.filter(Boolean).map(String) : [],
+        fogByA: !!w.fogByA,
+        fogByB: !!w.fogByB,
+        fogUsedByA: !!w.fogUsedByA,
+        fogUsedByB: !!w.fogUsedByB,
+        fogBlockedByA: !!w.fogBlockedByA,
+        fogBlockedByB: !!w.fogBlockedByB,
+        swapUsedByA: !!w.swapUsedByA,
+        swapUsedByB: !!w.swapUsedByB,
+        highStakes: !!w.highStakes,
+        highStakesProposedBy: String(w.highStakesProposedBy || ''),
+        highStakesStatus: String(w.highStakesStatus || ''),
         bouts: Array.isArray(w.bouts) ? w.bouts : [],
         note: String(w.note || ''),
         handicapSide: String(w.handicapSide || ''),
         winnerSide: String(w.winnerSide || ''),
-        actualTransfer: clampInt(w.actualTransfer, 0, 500, 0),
+        actualTransfer: clampInt(w.actualTransfer, 0, WAR_HIGH_STAKES_MAX, 0),
         createdAt: toMillis(w.createdAt) || Date.now()
       })) : [];
       const sectVaultLogs = Array.isArray(src.sectVaultLogs) ? src.sectVaultLogs.filter(l => l && l.id).slice(-MAX_VAULT_LOGS) : [];
+      const privateBounties = Array.isArray(src.privateBounties) ? src.privateBounties.filter(pb => pb && pb.id && pb.targetId && pb.issuerSectId).map(pb => ({
+        ...pb,
+        reward: clampInt(pb.reward, 1, 9999, PRIVATE_BOUNTY_PRICE),
+        status: String(pb.status || 'active'),
+        startAt: toMillis(pb.startAt) || Date.now(),
+        endAt: toMillis(pb.endAt) || Date.now(),
+        claimedAt: toMillis(pb.claimedAt) || 0,
+        winnerId: String(pb.winnerId || ''),
+        winnerSectId: String(pb.winnerSectId || '')
+      })) : [];
       const playerBuffs = {};
       if (src.playerBuffs && typeof src.playerBuffs === 'object' && !Array.isArray(src.playerBuffs)) {
         Object.keys(src.playerBuffs).forEach(pid => {
@@ -1794,8 +2067,10 @@
           if (!b || typeof b !== 'object') return;
           playerBuffs[pid] = {
             doubleTokens: clampInt(b.doubleTokens, 0, 99, 0),
+            lastDoubleBuyWeek: String(b.lastDoubleBuyWeek || ''),
             shieldTokens: clampInt(b.shieldTokens, 0, 99, 0),
             lastShieldWeek: String(b.lastShieldWeek || ''),
+            streakGuardTokens: clampInt(b.streakGuardTokens, 0, 99, 0),
             truceUntil: toMillis(b.truceUntil) || 0,
             truceMonthKey: String(b.truceMonthKey || ''),
             truceMonthCount: clampInt(b.truceMonthCount, 0, 99, 0),
@@ -1812,7 +2087,11 @@
         towerFloors: (e.towerFloors && typeof e.towerFloors === 'object') ? e.towerFloors : {}
       })) : [];
       const pastSeasons = Array.isArray(src.pastSeasons) ? src.pastSeasons : [];
-      const settings = { ...defaultSettings(), ...(src.settings && typeof src.settings === 'object' ? src.settings : {}) };
+      const settings = {
+        ...defaultSettings(),
+        ...(src.settings && typeof src.settings === 'object' ? src.settings : {}),
+        outOfRangeAction: 'block'
+      };
       const season = { ...defaultSeason(), ...(src.season && typeof src.season === 'object' ? src.season : {}) };
       const rawW = (src.wantedBounty && typeof src.wantedBounty === 'object') ? src.wantedBounty : {};
       const wantedBounty = {
@@ -1832,7 +2111,7 @@
       };
       const adminAuth = { passwordHash: String(src.adminAuth?.passwordHash || src.adminPasswordHash || '') };
 
-      return { players, sects, matches, pendingReports, sectApplications, sectInvites, sectWars, sectVaultLogs, playerBuffs, events, pastSeasons, settings, season, wantedBounty, adminAuth };
+      return { players, sects, matches, pendingReports, sectApplications, sectInvites, sectWars, sectVaultLogs, playerBuffs, privateBounties, events, pastSeasons, settings, season, wantedBounty, adminAuth };
     }
 
     function saveLocalState() {
@@ -1982,7 +2261,7 @@
       }
       const ok = await askConfirm('確定將目前本機資料完整合併推送至雲端？\n建議確認「本機玩家數」與「本季戰報數」正確後再執行。', '推送本機資料至雲端', '確定推送', true);
       if (!ok) return;
-      await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','sectWars','sectVaultLogs','playerBuffs','events','pastSeasons','settings','season','wantedBounty','adminAuth']);
+      await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','sectWars','sectVaultLogs','playerBuffs','privateBounties','events','pastSeasons','settings','season','wantedBounty','adminAuth']);
       toast('已推送至雲端', 'success');
       openCloudModal();
     }
@@ -2007,6 +2286,10 @@
       }
     }
 
+    function getOfficialMatches() {
+      return appState.matches.filter(m => !m.isFriendly);
+    }
+
     function buildSafeDiagPayload() {
       const vvMissing = appState.players.filter(p => !extractVvId(p));
       const rawPlayers = Array.isArray(lastCloudRawDoc?.players) ? lastCloudRawDoc.players : [];
@@ -2023,9 +2306,10 @@
         docPath: DOC_PATH,
         playerCount: appState.players.length,
         vvLoaded: appState.players.length - vvMissing.length,
-        matchCount: appState.matches.length,
+        matchCount: getOfficialMatches().length,
         pendingCount: appState.pendingReports.length,
         sectWarsCount: appState.sectWars.length,
+        privateBountiesCount: appState.privateBounties.length,
         topKeys: lastCloudRawDoc ? Object.keys(lastCloudRawDoc).filter(k => k !== 'adminAuth') : [],
         sampleMissing
       };
@@ -2062,7 +2346,7 @@
           <div class="flex justify-between gap-2"><span class="text-zinc-400">${isEn?'Local Players':'本機玩家數'}</span><span class="text-white font-bold tabular-nums">${appState.players.length}</span></div>
           <div class="flex justify-between gap-2"><span class="text-zinc-400">${isEn?'Cloud Players':'雲端上次人數'}</span><span class="text-white font-bold tabular-nums">${lastCloudPlayerCount ?? '--'}</span></div>
           <div class="flex justify-between gap-2"><span class="text-zinc-400">${isEn?'VV IDs Loaded':'VV ID 讀取數'}</span><span class="${vvFoundCount > 0 ? 'text-emerald-400' : 'text-red-400'} font-bold tabular-nums">${vvFoundCount} / ${appState.players.length}</span></div>
-          <div class="flex justify-between gap-2"><span class="text-zinc-400">${isEn?'Matches':'正式戰報數'}</span><span class="text-white font-bold tabular-nums">${appState.matches.length}</span></div>
+          <div class="flex justify-between gap-2"><span class="text-zinc-400">${isEn?'Matches':'正式戰報數'}</span><span class="text-white font-bold tabular-nums">${getOfficialMatches().length}</span></div>
           <div class="flex justify-between gap-2"><span class="text-zinc-400">${isEn?'Last Sync':'上次同步'}</span><span class="text-zinc-300 tabular-nums">${esc(syncStr)}</span></div>
           <div class="flex justify-between gap-2"><span class="text-zinc-400">Logo 圖檔</span>${logoLine}</div>
           ${missingSample && sampleKeys ? `<div class="text-[10px] text-zinc-500 font-mono break-all pt-1.5 border-t border-zinc-800/80">缺漏抽樣（${esc(missingSample.name)}）：${esc(sampleKeys)}</div>` : ''}
@@ -2156,8 +2440,10 @@
       if (!appState.playerBuffs[pid] || typeof appState.playerBuffs[pid] !== 'object') {
         appState.playerBuffs[pid] = {
           doubleTokens: 0,
+          lastDoubleBuyWeek: '',
           shieldTokens: 0,
           lastShieldWeek: '',
+          streakGuardTokens: 0,
           truceUntil: 0,
           truceMonthKey: '',
           truceMonthCount: 0,
@@ -2166,6 +2452,30 @@
         };
       }
       return appState.playerBuffs[pid];
+    }
+
+    function getSectCreateCooldownRemainingMs(player) {
+      if (!player || !player.lastSectLeftAt) return 0;
+      const unlockAt = player.lastSectLeftAt + SECT_CREATE_COOLDOWN_DAYS * 86400000;
+      return Math.max(0, unlockAt - Date.now());
+    }
+
+    function getStartupGrantStatus(sect) {
+      if (!sect || sect.startupGrantClaimed) return { claimed: true, eligibleCount: 0, memberCount: 0, canClaim: false };
+      const members = getSectMembers(sect.id);
+      const eligible = members.filter(m => !m.startupGrantClaimed);
+      return {
+        claimed: false,
+        memberCount: members.length,
+        eligibleCount: eligible.length,
+        canClaim: eligible.length >= MIN_SECT_MEMBERS_FOR_SHOP
+      };
+    }
+
+    function getActivePrivateBountyForTarget(targetId) {
+      if (!targetId || !Array.isArray(appState.privateBounties)) return null;
+      const now = Date.now();
+      return appState.privateBounties.find(pb => pb.status === 'active' && pb.targetId === targetId && pb.endAt > now) || null;
     }
 
     function getActiveTitle(pid) {
@@ -2204,6 +2514,26 @@
       if (appState.sectVaultLogs.length > MAX_VAULT_LOGS) {
         appState.sectVaultLogs = appState.sectVaultLogs.slice(-MAX_VAULT_LOGS);
       }
+    }
+
+    function renderShopEmblem(item) {
+      const em = item?.emblem;
+      if (!em) return '';
+      const shapeCls = em.shape === 'talisman'
+        ? 'shop-emblem-talisman'
+        : em.shape === 'seal'
+          ? 'shop-emblem-seal'
+          : em.shape === 'funny'
+            ? 'shop-emblem-funny'
+            : em.shape === 'pill'
+              ? 'shop-emblem-pill'
+              : 'shop-emblem-token';
+      const toneCls = `tone-${em.tone || 'zinc'}`;
+      const extraCls = em.dashed ? 'shop-emblem-dashed' : '';
+      const inner = em.icon
+        ? `<i class="fa-solid ${em.icon} text-[11px]" aria-hidden="true"></i>`
+        : `<span class="${String(em.text || '').length > 1 ? 'text-[10px] tracking-tighter tabular-nums' : 'text-[12px]'}">${esc(em.text || '')}</span>`;
+      return `<span class="shop-emblem ${shapeCls} ${toneCls} ${extraCls}" aria-hidden="true">${inner}</span>`;
     }
 
     function getTierForRating(rating) {
@@ -2268,7 +2598,7 @@
       const days = clampInt(appState.settings.wantedActivePoolDays, 1, 365, 14);
       const cutoff = Date.now() - days * 86400000;
       const activeIds = new Set();
-      appState.matches.forEach(m => {
+      getOfficialMatches().forEach(m => {
         if (getMatchTime(m) >= cutoff) {
           if (getPlayerById(m.aId)) activeIds.add(m.aId);
           if (getPlayerById(m.bId)) activeIds.add(m.bId);
@@ -2330,7 +2660,7 @@
       return { eloDeltaA, eloDeltaB: -eloDeltaA };
     }
 
-    // 擂台即時預告（含通緝令、掌門賞金、雙倍令 ×2、止損符減半）
+    // 擂台即時預告（含通緝令、掌門賞金、雙倍令 ×2、止損符減半、護脈丹與私賞）
     function previewMatchBonuses(aId, bId) {
       const isEn = currentLang === 'en';
       const lines = [];
@@ -2374,19 +2704,25 @@
         lines.push(isEn ? `Per-match bounty cap: +${cap}` : `單場額外賞金疊加上限：+${cap}（雙倍令獨立計算）`);
       }
 
-      // 商店道具預告
       const bA = appState.playerBuffs?.[aId];
       const bB = appState.playerBuffs?.[bId];
       if (bA?.doubleTokens > 0) lines.push(`加碼雙倍令：若 ${pA.name} 獲勝，當場正常 Elo ×2（敗方不多扣）`);
       if (bB?.doubleTokens > 0) lines.push(`加碼雙倍令：若 ${pB.name} 獲勝，當場正常 Elo ×2（敗方不多扣）`);
       if (bA?.shieldTokens > 0 && bA.lastShieldWeek !== curWeek) lines.push(`止損符：若 ${pA.name} 落敗，當場扣分減半`);
       if (bB?.shieldTokens > 0 && bB.lastShieldWeek !== curWeek) lines.push(`止損符：若 ${pB.name} 落敗，當場扣分減半`);
+      if (bA?.streakGuardTokens > 0 && stA.displayStreak > 0) lines.push(`連勝護脈丹：若 ${pA.name} 落敗，保留 ${stA.displayStreak} 連勝展示（不改動扣分）`);
+      if (bB?.streakGuardTokens > 0 && stB.displayStreak > 0) lines.push(`連勝護脈丹：若 ${pB.name} 落敗，保留 ${stB.displayStreak} 連勝展示（不改動扣分）`);
+
+      const pbA = getActivePrivateBountyForTarget(aId);
+      const pbB = getActivePrivateBountyForTarget(bId);
+      if (pbA && pB.sectId && pB.sectId !== pA.sectId) lines.push(`私人懸賞令：若 ${pB.name} 擊敗 ${pA.name}，其門派獲得 ${pbA.reward} 兩銀兩（不增排位分）`);
+      if (pbB && pA.sectId && pA.sectId !== pB.sectId) lines.push(`私人懸賞令：若 ${pA.name} 擊敗 ${pB.name}，其門派獲得 ${pbB.reward} 兩銀兩（不增排位分）`);
 
       return lines;
     }
 
-    // 在正式戰報確認寫入當下計算並鎖定賞金＋雙倍令＋止損符快照（舊戰報絕不回溯）
-    function buildMatchBonusSnapshot(aId, bId, scoreA, scoreB, isFriendly, matchTime = Date.now()) {
+    // 在正式戰報確認寫入當下計算並鎖定賞金＋雙倍令＋止損符＋連勝護脈丹快照（舊戰報絕不回溯）
+    function buildMatchBonusSnapshot(aId, bId, scoreA, scoreB, matchTime = Date.now()) {
       const empty = {
         bonusA: 0,
         bonusB: 0,
@@ -2402,9 +2738,10 @@
         leaderBountySectId: '',
         doubleTokenUsedBy: '',
         shieldTokenUsedBy: '',
-        shieldWeekKey: ''
+        shieldWeekKey: '',
+        streakGuardUsedBy: ''
       };
-      if (isFriendly || scoreA === scoreB) return empty;
+      if (scoreA === scoreB) return empty;
       const stA = playerStatsMap[aId];
       const stB = playerStatsMap[bId];
       const pA = getPlayerById(aId);
@@ -2502,6 +2839,13 @@
         }
       }
 
+      // 6. 連勝護脈丹（純榮譽展示：僅當敗方正處於連勝中時觸發，不改動扣分）
+      const stLoser = aWon ? stB : stA;
+      if (loseBuff && loseBuff.streakGuardTokens > 0 && stLoser && stLoser.displayStreak > 0) {
+        loseTags.push(`連勝護脈（保住 ${stLoser.displayStreak} 連勝）`);
+        snap.streakGuardUsedBy = loserId;
+      }
+
       if (aWon) {
         snap.bonusA = finalBounty + doubleExtra;
         snap.bonusB = shieldSaved;
@@ -2517,10 +2861,12 @@
     }
 
     function applyWantedProgressAfterMatch(snap) {
-      if (!snap || !snap.isWantedMatch || !snap.wantedClaimedBy) return { changed: false, endedReason: '' };
-      const w = getActiveWanted();
-      if (!w || (snap.wantedId && w.id && snap.wantedId !== w.id)) return { changed: false, endedReason: '' };
-      if (!w.claimedByIds.includes(snap.wantedClaimedBy)) {
+      if (!snap || !snap.isWantedMatch) return { changed: false, endedReason: '' };
+      const w = appState.wantedBounty;
+      if (!w || !w.active) return { changed: false, endedReason: '' };
+      if (snap.wantedId && w.id && snap.wantedId !== w.id) return { changed: false, endedReason: '' };
+      if (!Array.isArray(w.claimedByIds)) w.claimedByIds = [];
+      if (snap.wantedClaimedBy && !w.claimedByIds.includes(snap.wantedClaimedBy)) {
         w.claimedByIds.push(snap.wantedClaimedBy);
       }
       w.completedMatches = (Number(w.completedMatches) || 0) + 1;
@@ -2539,8 +2885,8 @@
       return { changed: true, endedReason };
     }
 
-    // 正式戰報確認後統一套用：通緝令進度、道具消耗、跨派勝場日常進帳 +5 兩（日上限 25 兩）
-    function applyMatchPostEffects(snap, aId, bId, scoreA, scoreB, isFriendly, matchTime = Date.now()) {
+    // 正式戰報確認後統一套用：通緝令進度、道具消耗、私人懸賞令結算、跨派勝場日常進帳 +5 兩（日上限 25 兩）
+    function applyMatchPostEffects(snap, aId, bId, scoreA, scoreB, matchTime = Date.now(), matchObj = null) {
       const patches = [];
       const wantedRes = applyWantedProgressAfterMatch(snap);
       if (wantedRes.changed) patches.push('wantedBounty');
@@ -2556,10 +2902,48 @@
         b.lastShieldWeek = snap.shieldWeekKey || getIsoWeekKey(matchTime);
         patches.push('playerBuffs');
       }
+      if (snap?.streakGuardUsedBy) {
+        const b = ensurePlayerBuff(snap.streakGuardUsedBy);
+        b.streakGuardTokens = Math.max(0, (b.streakGuardTokens || 0) - 1);
+        patches.push('playerBuffs');
+      }
+
+      let privateBountyReward = 0;
+      let privateBountySectName = '';
+      if (scoreA !== scoreB) {
+        const aWon = scoreA > scoreB;
+        const winnerId = aWon ? aId : bId;
+        const loserId = aWon ? bId : aId;
+        const winnerP = getPlayerById(winnerId);
+        const loserP = getPlayerById(loserId);
+
+        const pb = (Array.isArray(appState.privateBounties) ? appState.privateBounties : [])
+          .find(x => x.status === 'active' && x.targetId === loserId && x.endAt > matchTime);
+        if (pb && winnerP && winnerP.sectId && (!loserP || loserP.sectId !== winnerP.sectId)) {
+          const ws = getSectById(winnerP.sectId);
+          if (ws) {
+            pb.status = 'claimed';
+            pb.winnerId = winnerId;
+            pb.winnerSectId = ws.id;
+            pb.claimedAt = matchTime;
+            ws.silver = getSectSilver(ws) + pb.reward;
+            privateBountyReward = pb.reward;
+            privateBountySectName = ws.name;
+            const issuerName = getSectById(pb.issuerSectId)?.name || '未知門派';
+            addVaultLog(ws.id, pb.reward, 'private_bounty_win', `完成「${issuerName}」私人懸賞（擊敗 ${loserP?.name || '目標'}）`, winnerP.name);
+            patches.push('privateBounties', 'sects', 'sectVaultLogs');
+            if (matchObj) {
+              const tagKey = aWon ? 'bonusTagsA' : 'bonusTagsB';
+              if (!Array.isArray(matchObj[tagKey])) matchObj[tagKey] = [];
+              matchObj[tagKey].push(`私賞 +${pb.reward}兩`);
+            }
+          }
+        }
+      }
 
       let silverEarned = 0;
       let silverSectName = '';
-      if (!isFriendly && scoreA !== scoreB) {
+      if (scoreA !== scoreB) {
         const winnerP = scoreA > scoreB ? getPlayerById(aId) : getPlayerById(bId);
         const loserP = scoreA > scoreB ? getPlayerById(bId) : getPlayerById(aId);
         if (winnerP && winnerP.sectId && (!loserP || loserP.sectId !== winnerP.sectId)) {
@@ -2584,7 +2968,7 @@
         }
       }
 
-      return { patches: Array.from(new Set(patches)), wantedRes, silverEarned, silverSectName };
+      return { patches: Array.from(new Set(patches)), wantedRes, silverEarned, silverSectName, privateBountyReward, privateBountySectName };
     }
 
     function getMatchBonusTags(m) {
@@ -2726,9 +3110,9 @@
           rating: baseRating,
           wins: 0,
           losses: 0,
-          friendlyWins: 0,
-          friendlyLosses: 0,
           streak: 0,
+          displayStreak: 0,
+          bestDisplayStreak: 0,
           history: [],
           rank: 0
         };
@@ -2736,10 +3120,14 @@
 
       const sortedMatches = [...appState.matches].sort((a, b) => getMatchTime(a) - getMatchTime(b));
       sortedMatches.forEach(m => {
+        if (m.isFriendly) {
+          matchCalcMap[m.id] = { beforeA: baseRating, beforeB: baseRating, afterA: baseRating, afterB: baseRating, deltaA: 0, deltaB: 0, eloDeltaA: 0, eloDeltaB: 0, bonusA: 0, bonusB: 0 };
+          return;
+        }
         const stA = playerStatsMap[m.aId];
         const stB = playerStatsMap[m.bId];
-        const snapBonusA = (!m.isFriendly && Number.isFinite(Number(m.bonusA))) ? Number(m.bonusA) : 0;
-        const snapBonusB = (!m.isFriendly && Number.isFinite(Number(m.bonusB))) ? Number(m.bonusB) : 0;
+        const snapBonusA = Number.isFinite(Number(m.bonusA)) ? Number(m.bonusA) : 0;
+        const snapBonusB = Number.isFinite(Number(m.bonusB)) ? Number(m.bonusB) : 0;
         if (!stA || !stB) {
           const dA = Number(m.deltaA) || 0;
           const dB = Number(m.deltaB) || 0;
@@ -2764,10 +3152,7 @@
         let eloDeltaA = 0, eloDeltaB = 0;
         let bonusA = 0, bonusB = 0;
 
-        if (m.isFriendly) {
-          if (aWon) { stA.friendlyWins++; stB.friendlyLosses++; }
-          else if (bWon) { stB.friendlyWins++; stA.friendlyLosses++; }
-        } else if (aWon || bWon) {
+        if (aWon || bWon) {
           const base = computeBaseMatchDeltas(beforeA, beforeB, m.scoreA, m.scoreB);
           eloDeltaA = base.eloDeltaA;
           eloDeltaB = base.eloDeltaB;
@@ -2779,11 +3164,21 @@
             stA.wins++; stB.losses++;
             stA.streak = stA.streak >= 0 ? stA.streak + 1 : 1;
             stB.streak = stB.streak <= 0 ? stB.streak - 1 : -1;
+            stA.displayStreak = stA.displayStreak >= 0 ? stA.displayStreak + 1 : 1;
+            if (m.streakGuardUsedBy !== m.bId) {
+              stB.displayStreak = stB.displayStreak <= 0 ? stB.displayStreak - 1 : -1;
+            }
+            stA.bestDisplayStreak = Math.max(stA.bestDisplayStreak || 0, stA.displayStreak);
             stA.history.push('W'); stB.history.push('L');
           } else {
             stB.wins++; stA.losses++;
             stB.streak = stB.streak >= 0 ? stB.streak + 1 : 1;
             stA.streak = stA.streak <= 0 ? stA.streak - 1 : -1;
+            stB.displayStreak = stB.displayStreak >= 0 ? stB.displayStreak + 1 : 1;
+            if (m.streakGuardUsedBy !== m.aId) {
+              stA.displayStreak = stA.displayStreak <= 0 ? stA.displayStreak - 1 : -1;
+            }
+            stB.bestDisplayStreak = Math.max(stB.bestDisplayStreak || 0, stB.displayStreak);
             stB.history.push('W'); stA.history.push('L');
           }
         }
@@ -2819,8 +3214,7 @@
         const qualified = members.length >= 3;
         const avg = top3.length > 0 ? Math.round(top3.reduce((sum, p) => sum + playerStatsMap[p.id].rating, 0) / top3.length) : 0;
         let extWins = 0, extLosses = 0;
-        appState.matches.forEach(m => {
-          if (m.isFriendly) return;
+        getOfficialMatches().forEach(m => {
           const pA = getPlayerById(m.aId);
           const pB = getPlayerById(m.bId);
           if (!pA || !pB) return;
@@ -2840,43 +3234,40 @@
 
     function checkMatchRestriction(aId, bId) {
       const cfg = appState.settings;
-      if (cfg.restrictionMode === 'none') return { allowed: true, friendly: false, reason: '' };
+      if (cfg.restrictionMode === 'none') return { allowed: true, reason: '' };
       const stA = playerStatsMap[aId];
       const stB = playerStatsMap[bId];
-      if (!stA || !stB) return { allowed: false, friendly: true, reason: '找不到玩家' };
+      if (!stA || !stB) return { allowed: false, reason: '找不到玩家' };
       const w = getActiveWanted();
       if (w && w.exemptTier !== false && (aId === w.targetId || bId === w.targetId)) {
         return {
           allowed: true,
-          friendly: false,
           reason: currentLang === 'en' ? 'Wanted Bounty (Tier exempt)' : '江湖通緝令對決（豁免階級限制）',
           isWantedExempt: true
         };
       }
       if (cfg.top3Exempt && stA.rank > 0 && stB.rank > 0 && stA.rank <= 3 && stB.rank <= 3) {
-        return { allowed: true, friendly: false, reason: '前三甲豁免' };
+        return { allowed: true, reason: '前三甲豁免' };
       }
       if (cfg.restrictionMode === 'tier') {
         const idxA = getTierIndex(getTierForRating(stA.rating).key);
         const idxB = getTierIndex(getTierForRating(stB.rating).key);
         if (Math.abs(idxA - idxB) > 1) {
           return {
-            allowed: cfg.outOfRangeAction !== 'block',
-            friendly: true,
-            reason: currentLang === 'en' ? 'Tier gap > 1 (Friendly)' : '境界相差超過 1 階（列為友誼賽）'
+            allowed: false,
+            reason: currentLang === 'en' ? 'Tier gap > 1 (Ranked unavailable)' : '境界相差超過 1 階，無法開打排位賽（前 3 名與通緝目標豁免）'
           };
         }
       } else if (cfg.restrictionMode === 'gap') {
         const maxGap = Number(cfg.maxRatingGap) || 250;
         if (Math.abs(stA.rating - stB.rating) > maxGap) {
           return {
-            allowed: cfg.outOfRangeAction !== 'block',
-            friendly: true,
-            reason: currentLang === 'en' ? `Gap > ${maxGap} (Friendly)` : `分差超過 ${maxGap} 分（列為友誼賽）`
+            allowed: false,
+            reason: currentLang === 'en' ? `Gap > ${maxGap} (Ranked unavailable)` : `分差超過 ${maxGap} 分，無法開打排位賽`
           };
         }
       }
-      return { allowed: true, friendly: false, reason: '' };
+      return { allowed: true, reason: '' };
     }
 
     /* ===== 9. 共用渲染元件（玩家名號永遠固定純白，絕不被染色） ===== */
@@ -2890,10 +3281,12 @@
       const title = getActiveTitle(p.id);
       const funny = getActiveFunnyStamp(p.id);
       const truced = hasActiveTruce(p.id);
+      const privBounty = getActivePrivateBountyForTarget(p.id);
       const parts = [];
       if (p.hasXiexiuStamp) parts.push(`<span class="xiexiu-stamp" title="邪修"><span>邪</span><span>修</span></span>`);
       if (funny) parts.push(`<span class="funny-stamp" title="幽默方印（${esc(formatRemainingMs(funny.expiresAt - Date.now()))}）">${esc(funny.text)}</span>`);
       if (w && w.targetId === p.id) parts.push(`<span class="pill-tag border border-solid border-red-600/75 bg-red-600/20 text-red-300 font-black py-0 text-[10px]">${currentLang==='en'?'Wanted':'通緝'}</span>`);
+      if (privBounty) parts.push(`<span class="pill-tag border border-solid border-zinc-400 bg-zinc-900 text-zinc-200 font-black py-0 text-[10px]" title="私人懸賞 ${privBounty.reward} 兩">私賞</span>`);
       if (truced) parts.push(`<span class="pill-tag border border-solid border-zinc-500 bg-zinc-800 text-zinc-300 py-0 text-[10px]" title="免疫通緝抽籤">${currentLang==='en'?'Truce':'免戰'}</span>`);
       if (s) {
         const col = safeSectColor(s.color);
@@ -2965,7 +3358,7 @@
       const me = getPlayerById(currentPlayerId);
       const sectCnt = getSectActionCount();
       const pendingCnt = getPendingReportsForUser().length;
-      const unverifiedCnt = isAdmin ? appState.matches.filter(m => !getMatchRecordInfo(m).isDouble).length : 0;
+      const unverifiedCnt = isAdmin ? getOfficialMatches().filter(m => !getMatchRecordInfo(m).isDouble).length : 0;
 
       $('drawer-title').textContent = isEn ? 'Menu' : '客棧目錄';
 
@@ -3167,6 +3560,7 @@
       const me = getPlayerById(currentPlayerId);
       const myTierKey = me && playerStatsMap[me.id] ? getTierForRating(playerStatsMap[me.id].rating).key : '';
       const myTierIdx = myTierKey ? getTierIndex(myTierKey) : -1;
+      const officialMatches = getOfficialMatches();
 
       let personalCardHtml = '';
       if (me && playerStatsMap[me.id]) {
@@ -3193,7 +3587,7 @@
         const activeChips = [];
         if (myBuff?.doubleTokens > 0) activeChips.push(`<span class="pill-tag border border-solid border-emerald-500/60 bg-emerald-500/10 text-emerald-300 py-0 text-[10px]">雙倍令 ×${myBuff.doubleTokens}</span>`);
         if (myBuff?.shieldTokens > 0) activeChips.push(`<span class="pill-tag border border-solid border-zinc-400/60 bg-zinc-800 text-zinc-200 py-0 text-[10px]">止損符 ×${myBuff.shieldTokens}</span>`);
-
+        if (myBuff?.streakGuardTokens > 0) activeChips.push(`<span class="pill-tag border border-solid border-zinc-400/60 bg-zinc-900 text-zinc-200 py-0 text-[10px]">護脈丹 ×${myBuff.streakGuardTokens}</span>`);
         personalCardHtml = `
           <section class="card space-y-3">
             <div class="flex items-start justify-between gap-2.5">
@@ -3254,7 +3648,7 @@
           </button>
           <button type="button" class="bg-[#111113] p-3.5 text-left flex flex-col justify-between cursor-pointer hover:bg-zinc-900/80 transition border-0" onclick="navigate('matches')">
             <div class="text-xs text-zinc-400">${isEn ? 'Season Matches' : '本季正式戰報'}</div>
-            <div class="text-2xl font-black text-white tabular-nums mt-2">${appState.matches.length}</div>
+            <div class="text-2xl font-black text-white tabular-nums mt-2">${officialMatches.length}</div>
           </button>
           <button type="button" class="bg-[#111113] p-3.5 text-left flex flex-col justify-between cursor-pointer hover:bg-zinc-900/80 transition border-0" onclick="switchSectTab('all');navigate('sects')">
             <div class="flex items-center justify-between text-xs text-zinc-400"><span>${isEn ? 'Sects' : '在冊門派'}</span><i class="fa-solid fa-chevron-right text-[10px]"></i></div>
@@ -3307,7 +3701,7 @@
           </button>`;
       }).join('') : `<div class="card-inset text-center text-xs text-zinc-500 py-4">${isEn ? 'No players yet.' : '尚無俠客資料'}</div>`;
 
-      const latestMatches = [...appState.matches].sort((a, b) => getMatchTime(b) - getMatchTime(a)).slice(0, 3);
+      const latestMatches = [...officialMatches].sort((a, b) => getMatchTime(b) - getMatchTime(a)).slice(0, 3);
       const latestEvents = appState.events.filter(e => e.status === 'open' || e.status === 'active').slice(0, 2);
       const feedHtml = [
         ...latestEvents.map(ev => `
@@ -3442,9 +3836,9 @@
           matchHintHtml = `<div class="text-[10px] font-bold text-zinc-400 mt-1">${isEn ? 'You' : '本人'}</div>`;
         } else if (currentPlayerId && playerStatsMap[currentPlayerId]) {
           const rest = checkMatchRestriction(currentPlayerId, p.id);
-          matchHintHtml = !rest.friendly
+          matchHintHtml = rest.allowed
             ? `<div class="text-[10px] font-bold text-emerald-400 mt-1">${rest.isWantedExempt ? (isEn ? 'Wanted' : '通緝豁免') : (isEn ? 'Matchable' : '可配對')}</div>`
-            : `<div class="text-[10px] font-bold text-zinc-500 mt-1">${isEn ? 'Friendly' : '友誼賽'}</div>`;
+            : `<div class="text-[10px] font-bold text-zinc-500 mt-1">${isEn ? 'Out of Tier' : '不可配對'}</div>`;
         }
 
         return `
@@ -3617,7 +4011,7 @@
         <section id="lb-rows-host" class="space-y-2">${buildLeaderboardRowsHtml()}</section>`;
     }
 
-    /* ===== 13. 視圖：門派分組（含 24 色盤、銀兩庫、首波 6 組銀兩商店、暗牌 3v3 對賭） ===== */
+    /* ===== 13. 視圖：門派分組（含 24 色盤、銀兩庫、12 項銀兩商店、暗牌 3v3 對賭） ===== */
     function getPaletteIds(scope) {
       if (scope === 'create') return { colorId: 'cs-color', hexId: 'cs-hex', pickerId: 'cs-picker', sealId: 'cs-preview-seal', metaId: 'cs-color-meta', warnId: 'cs-dark-warn', gridId: 'cs-palette-grid', hintId: 'cs-save-hint' };
       if (scope === 'manage') return { colorId: 'ms-color', hexId: 'ms-hex', pickerId: 'ms-picker', sealId: 'ms-preview-seal', metaId: 'ms-color-meta', warnId: 'ms-dark-warn', gridId: 'ms-palette-grid', hintId: 'manage-sect-save-hint' };
@@ -3781,6 +4175,11 @@
       renderAll();
     }
 
+    function setShopCategory(cat) {
+      shopCategory = SHOP_CATEGORIES.some(c => c.key === cat) ? cat : 'all';
+      renderAll();
+    }
+
     function toggleVaultLogsExpanded() {
       vaultLogsShowAll = !vaultLogsShowAll;
       renderAll();
@@ -3879,38 +4278,64 @@
 
         const scoutA = w.scoutedByA?.fighterId ? getPlayerById(w.scoutedByA.fighterId)?.name : '';
         const scoutB = w.scoutedByB?.fighterId ? getPlayerById(w.scoutedByB.fighterId)?.name : '';
+        const scoutABlocked = !!w.scoutedByA?.blocked;
+        const scoutBBlocked = !!w.scoutedByB?.blocked;
 
         const statusMap = {
           waiting_lineups: { cls: 'border-zinc-500 text-zinc-300', txt: '等待暗牌鎖定' },
-          ready_to_reveal: { cls: 'border-emerald-500/70 text-emerald-300', txt: '雙牌就緒・可翻牌' },
+          ready_to_reveal: { cls: 'border-emerald-500/70 text-emerald-300', txt: w.highStakesStatus === 'pending' ? '待確認加注戰書' : '雙牌就緒・可翻牌' },
           revealed: { cls: 'border-white text-white', txt: '已翻牌・進行中' },
           settled: { cls: 'border-emerald-500/50 text-emerald-300', txt: '已結算銀兩' },
           cancelled: { cls: 'border-red-600/60 text-red-300', txt: '已取消／流局' }
         };
         const stInfo = statusMap[w.status] || statusMap.waiting_lineups;
 
+        const highStakesPendingBanner = (w.highStakes && w.highStakesStatus === 'pending' && w.status !== 'cancelled' && w.status !== 'settled')
+          ? `<div class="rounded-lg border border-solid border-zinc-400/80 bg-zinc-900 px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-200">
+              <span><i class="fa-solid fa-scroll mr-1"></i>對方附帶「加注戰書」，本場賭注提升為 <strong class="text-white tabular-nums">${w.wager} 兩</strong>（拒接將自動降至 ${WAR_BASE_MAX_WAGER} 兩，戰書不退還）。</span>
+              ${(isAdmin || isLeaderOfSect(currentPlayerId, w.highStakesProposedBy === w.sectAId ? w.sectBId : w.sectAId))
+                ? `<div class="flex gap-1.5 shrink-0">
+                    <button type="button" class="btn btn-cta py-0.5 px-2 text-[10px]" onclick="respondWarHighStakes('${jsArg(w.id)}',true)">接受加注</button>
+                    <button type="button" class="btn btn-danger-outline py-0.5 px-2 text-[10px]" onclick="respondWarHighStakes('${jsArg(w.id)}',false)">拒接（降 ${WAR_BASE_MAX_WAGER} 兩）</button>
+                  </div>`
+                : `<span class="text-zinc-400 shrink-0">等待對手確認</span>`}
+            </div>`
+          : '';
+
         let lineupSection = '';
         if (!isRevealed && w.status !== 'cancelled') {
           const showSlot = (side) => {
             const locked = side === 'A' ? lockedA : lockedB;
             const list = side === 'A' ? w.lineupA : w.lineupB;
-            const canSee = (side === 'A' ? (isLeaderOfSect(currentPlayerId, w.sectAId)) : (isLeaderOfSect(currentPlayerId, w.sectBId))) || spoilerOpen;
-            const myScoutHint = side === 'A' ? (scoutB && !canSee ? `探子窺探到敵陣含：${esc(scoutB)}` : '') : (scoutA && !canSee ? `探子窺探到敵陣含：${esc(scoutA)}` : '');
-            const scoutedWarn = side === 'A' ? (w.scoutedByB?.fighterId ? '已被敵方探子打探 1 人' : '') : (w.scoutedByA?.fighterId ? '已被敵方探子打探 1 人' : '');
+            const canSee = (side === 'A' ? isLeaderOfSect(currentPlayerId, w.sectAId) : isLeaderOfSect(currentPlayerId, w.sectBId)) || spoilerOpen;
+            const myScoutHint = side === 'A'
+              ? (scoutBBlocked && !canSee ? '探子誤入迷霧陣，無功而返' : (scoutB && !canSee ? `探子窺探到敵陣含：${esc(scoutB)}` : ''))
+              : (scoutABlocked && !canSee ? '探子誤入迷霧陣，無功而返' : (scoutA && !canSee ? `探子窺探到敵陣含：${esc(scoutA)}` : ''));
+            const fogActiveSelf = side === 'A' ? !!w.fogByA : !!w.fogByB;
+            const fogBlockedSelf = side === 'A' ? !!w.fogBlockedByA : !!w.fogBlockedByB;
+            const scoutedWarn = side === 'A'
+              ? (fogBlockedSelf ? '迷霧陣已擋下敵方 1 次偵察！' : (w.scoutedByB?.fighterId ? '已被敵方探子打探 1 人' : ''))
+              : (fogBlockedSelf ? '迷霧陣已擋下敵方 1 次偵察！' : (w.scoutedByA?.fighterId ? '已被敵方探子打探 1 人' : ''));
             if (!locked) return `<div class="text-[11px] text-zinc-500">尚未提交暗牌（需選滿 3 人）</div>`;
             if (canSee) {
-              return `<div class="space-y-1 text-[11px]">${list.map((pid, idx) => `<div class="text-zinc-200">第 ${idx + 1} 棒：<strong class="text-white">${esc(getPlayerById(pid)?.name || '已刪')}</strong></div>`).join('')}</div>${scoutedWarn ? `<div class="text-[10px] text-red-300 mt-1"><i class="fa-solid fa-eye mr-0.5"></i>${scoutedWarn}</div>` : ''}`;
+              return `<div class="space-y-1 text-[11px]">${list.map((pid, idx) => `<div class="text-zinc-200">第 ${idx + 1} 棒：<strong class="text-white">${esc(getPlayerById(pid)?.name || '已刪')}</strong></div>`).join('')}</div>${fogActiveSelf ? `<div class="text-[10px] text-zinc-300 mt-1"><i class="fa-solid fa-smog mr-0.5"></i>迷霧陣已布設（敵方探子將撲空）</div>` : ''}${scoutedWarn ? `<div class="text-[10px] ${fogBlockedSelf ? 'text-emerald-300' : 'text-red-300'} mt-1"><i class="fa-solid ${fogBlockedSelf ? 'fa-shield' : 'fa-eye'} mr-0.5"></i>${scoutedWarn}</div>` : ''}`;
             }
-            return `<div class="text-[11px] text-emerald-300 font-bold"><i class="fa-solid fa-lock mr-1"></i>已鎖定暗牌（${w[`lineup${side}At`] ? new Date(w[`lineup${side}At`]).toLocaleTimeString() : '待翻牌'}）</div>${myScoutHint ? `<div class="text-[11px] text-zinc-200 mt-1 border border-zinc-600 rounded px-2 py-0.5 bg-zinc-900"><i class="fa-solid fa-user-secret mr-1"></i>${myScoutHint}</div>` : ''}`;
+            return `<div class="text-[11px] text-emerald-300 font-bold"><i class="fa-solid fa-lock mr-1"></i>已鎖定暗牌（${w[`lineup${side}At`] ? new Date(w[`lineup${side}At`]).toLocaleTimeString() : '待翻牌'}）</div>${myScoutHint ? `<div class="text-[11px] text-zinc-200 mt-1 border border-solid border-zinc-600 rounded px-2 py-0.5 bg-zinc-900"><i class="fa-solid fa-user-secret mr-1"></i>${myScoutHint}</div>` : ''}`;
           };
 
-          const mySideScout = (myLedSect && myLedSect.id === w.sectAId && lockedB && !w.scoutedByA?.fighterId && (sA?.scoutTokens || 0) > 0)
+          const mySideScout = (myLedSect && myLedSect.id === w.sectAId && lockedB && !w.scoutedByA?.fighterId && !w.scoutedByA?.blocked && (sA?.scoutTokens || 0) > 0)
             ? 'A'
-            : (myLedSect && myLedSect.id === w.sectBId && lockedA && !w.scoutedByB?.fighterId && (sB?.scoutTokens || 0) > 0)
+            : (myLedSect && myLedSect.id === w.sectBId && lockedA && !w.scoutedByB?.fighterId && !w.scoutedByB?.blocked && (sB?.scoutTokens || 0) > 0)
+              ? 'B'
+              : '';
+          const mySideFog = (canActA && lockedA && !w.fogUsedByA && !w.fogByA && (sA?.fogTokens || 0) > 0)
+            ? 'A'
+            : (canActB && lockedB && !w.fogUsedByB && !w.fogByB && (sB?.fogTokens || 0) > 0)
               ? 'B'
               : '';
 
           lineupSection = `
+            ${highStakesPendingBanner}
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
               <div class="rounded-lg border border-zinc-800 bg-zinc-950/60 p-2.5 space-y-1.5">
                 <div class="flex items-center justify-between gap-2">
@@ -3928,15 +4353,24 @@
               </div>
             </div>
             <div class="flex flex-wrap items-center justify-end gap-1.5">
+              ${mySideFog ? `<button type="button" class="btn btn-secondary text-[11px] py-1 px-2.5" onclick="useFogTokenOnWar('${jsArg(w.id)}','${mySideFog}')"><i class="fa-solid fa-smog"></i>布設迷霧陣</button>` : ''}
               ${mySideScout ? `<button type="button" class="btn btn-secondary text-[11px] py-1 px-2.5" onclick="useScoutTokenOnWar('${jsArg(w.id)}','${mySideScout}')"><i class="fa-solid fa-user-secret"></i>使用探子令偵察 1 人</button>` : ''}
               ${isAdmin && (lockedA || lockedB) ? `<button type="button" class="btn btn-secondary text-[11px] py-1 px-2" onclick="toggleAdminSpoilerWar('${jsArg(w.id)}')">${spoilerOpen ? '隱藏暗牌' : '掌櫃檢視'}</button>` : ''}
-              ${w.status === 'ready_to_reveal' && (canActA || canActB) ? `<button type="button" class="btn btn-primary text-xs py-1 px-3" onclick="revealWar('${jsArg(w.id)}')"><i class="fa-solid fa-wand-magic-sparkles"></i>開賽翻牌！</button>` : ''}
+              ${w.status === 'ready_to_reveal' && w.highStakesStatus !== 'pending' && (canActA || canActB) ? `<button type="button" class="btn btn-primary text-xs py-1 px-3" onclick="revealWar('${jsArg(w.id)}')"><i class="fa-solid fa-wand-magic-sparkles"></i>開賽翻牌！</button>` : ''}
               ${(canActA || canActB) ? `<button type="button" class="btn btn-danger-outline text-[11px] py-1 px-2" onclick="cancelWar('${jsArg(w.id)}')">取消流局</button>` : ''}
             </div>`;
         } else if (isRevealed) {
           const bouts = Array.isArray(w.bouts) && w.bouts.length === 3 ? w.bouts : [{}, {}, {}];
           let winsA = 0, winsB = 0;
           bouts.forEach(b => { if (b.winner === 'A') winsA++; else if (b.winner === 'B') winsB++; });
+          const noScoresYet = bouts.every(b => !b || (b.winner !== 'A' && b.winner !== 'B'));
+          const mySideSwap = (w.status === 'revealed' && noScoresYet)
+            ? ((canActA && !w.swapUsedByA && (sA?.swapTokens || 0) > 0)
+              ? 'A'
+              : (canActB && !w.swapUsedByB && (sB?.swapTokens || 0) > 0)
+                ? 'B'
+                : '')
+            : '';
           const canSettle = w.status === 'revealed' && (canActA || canActB) && (winsA >= 2 || winsB >= 2);
           const scoreOpts = (sel) => [0, 1, 2, 3].map(n => `<option value="${n}" ${String(sel) === String(n) ? 'selected' : ''}>${n}</option>`).join('');
 
@@ -3974,6 +4408,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs pt-1">
               <span class="text-zinc-400 tabular-nums">總比數：<strong class="text-white">${esc(nameA)} ${winsA}</strong> - <strong class="text-white">${winsB} ${esc(nameB)}</strong>${w.status === 'settled' ? `・勝方獲得 <strong class="text-emerald-300">+${w.actualTransfer} 兩</strong>` : ''}</span>
               <div class="flex flex-wrap gap-1.5">
+                ${mySideSwap ? `<button type="button" class="btn btn-secondary text-[11px] py-1 px-2.5" onclick="openWarSwapModal('${jsArg(w.id)}','${mySideSwap}')"><i class="fa-solid fa-right-left"></i>易位令換棒</button>` : ''}
                 ${canSettle ? `<button type="button" class="btn btn-cta text-xs py-1 px-3" onclick="settleWar('${jsArg(w.id)}')"><i class="fa-solid fa-coins"></i>結算銀兩（${w.wager} 兩）</button>` : ''}
                 ${w.status === 'revealed' && isAdmin ? `<button type="button" class="btn btn-danger-outline text-[11px] py-1 px-2" onclick="cancelWar('${jsArg(w.id)}')">中止流局</button>` : ''}
               </div>
@@ -3988,6 +4423,7 @@
                 <span class="text-xs font-black text-zinc-500">VS</span>
                 <span class="sect-seal" style="color:${colB};background:${hexRgba(colB,0.14)};border-color:${hexRgba(colB,0.7)}">${esc(nameB)}</span>
                 <span class="pill-tag py-0 text-[10px] border-zinc-600 text-white tabular-nums"><i class="fa-solid fa-coins text-[9px] mr-0.5"></i>賭注 ${w.wager} 兩</span>
+                ${w.highStakes ? `<span class="pill-tag py-0 text-[10px] border-zinc-500 text-zinc-200">加注戰書</span>` : ''}
               </div>
               <span class="pill-tag py-0 text-[10px] ${stInfo.cls}">${stInfo.txt}</span>
             </div>
@@ -4020,15 +4456,31 @@
     function renderSectShopTab() {
       const target = getShopActingSect();
       const canBuy = target ? canManageSect(target.id) : false;
+      const targetMemberCnt = target ? getSectMembers(target.id).length : 0;
+      const meetsShopMin = isAdmin || (target && targetMemberCnt >= MIN_SECT_MEMBERS_FOR_SHOP);
       const curWeek = getIsoWeekKey();
+      const curDay = getDayKey();
       const weeklyDoubleUsed = target && target.weeklyKey === curWeek ? (Number(target.weeklyCounts?.double) || 0) : 0;
+      const dailyFunnyUsed = target && target.dailyFunnyDate === curDay ? (Number(target.dailyFunnyCount) || 0) : 0;
+      const grantSt = target ? getStartupGrantStatus(target) : { claimed: true };
+
+      const grantBanner = (target && !grantSt.claimed)
+        ? `<div class="card-inset border border-solid ${grantSt.canClaim ? 'border-emerald-500/60' : 'border-zinc-700'} flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="${grantSt.canClaim ? 'text-emerald-300 font-bold' : 'text-zinc-300'}"><i class="fa-solid fa-gift mr-1"></i>一次性創派啟動金（${SECT_DEFAULT_SILVER} 兩）：需滿 ${MIN_SECT_MEMBERS_FOR_SHOP} 位未領過之成員（目前 ${grantSt.eligibleCount}/${MIN_SECT_MEMBERS_FOR_SHOP}）</span>
+            ${grantSt.canClaim && canBuy ? `<button type="button" class="btn btn-cta text-[11px] py-1 px-2.5" onclick="claimSectStartupGrant('${jsArg(target.id)}')">領取 +${SECT_DEFAULT_SILVER} 兩</button>` : ''}
+          </div>`
+        : '';
+
+      const shopGateNote = (target && targetMemberCnt < MIN_SECT_MEMBERS_FOR_SHOP)
+        ? `<div class="card-inset border border-solid border-red-600/60 text-xs text-red-300"><i class="fa-solid fa-lock mr-1"></i>本派目前僅 ${targetMemberCnt} 人；須滿 ${MIN_SECT_MEMBERS_FOR_SHOP} 人成為正式門派後才開放使用銀兩商店（防止開小派洗道具）。</div>`
+        : '';
 
       const vaultBar = appState.sects.length ? `
         <div class="card-inset space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center flex-wrap gap-2">
               <span class="text-xs font-extrabold text-white"><i class="fa-solid fa-coins mr-1 text-zinc-400"></i>各派銀兩庫存</span>
-              ${target ? `<span class="pill-tag border-zinc-500 text-white py-0 text-[10px] tabular-nums">${esc(target.name)}：${getSectSilver(target)} 兩・探子令 ${target.scoutTokens || 0}</span>` : ''}
+              ${target ? `<span class="pill-tag border-zinc-500 text-white py-0 text-[10px] tabular-nums">${esc(target.name)}：${getSectSilver(target)} 兩・探子 ${target.scoutTokens || 0}・迷霧 ${target.fogTokens || 0}・易位 ${target.swapTokens || 0}・戰書 ${target.highStakesTokens || 0}</span>` : ''}
             </div>
             ${isAdmin && appState.sects.length > 1 ? `
               <select class="input-field w-auto py-1 px-2 text-xs" onchange="selectShopActingSect(this.value)">
@@ -4045,38 +4497,102 @@
               </span>`;
             }).join('')}
           </div>
-          <div class="text-[11px] text-zinc-500">跨派排位勝場自動進帳 +${DAILY_WIN_SILVER} 兩（每派每日上限 ${DAILY_SILVER_CAP} 兩）；暗牌 3v3 對賭贏家通吃賭注銀兩，由掌門自由採購派發。</div>
+          <div class="text-[11px] text-zinc-500">新創門派起始 0 兩（滿 3 位未領過之成員可領一次 100 兩）；跨派排位勝場自動進帳 +${DAILY_WIN_SILVER} 兩（每派每日上限 ${DAILY_SILVER_CAP} 兩）；暗牌 3v3 對賭贏家通吃賭注銀兩。</div>
         </div>` : `<div class="card-inset text-xs text-zinc-500">尚無門派。</div>`;
 
-      const shopGrid = `
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          ${SHOP_ITEMS.map(it => {
-            const affordable = target ? getSectSilver(target) >= it.price : false;
-            const hitWeekly = it.key === 'double' && weeklyDoubleUsed >= 1;
-            const disabled = !canBuy || !target || !affordable || hitWeekly;
-            let btnTxt = '購買並派發';
-            if (!target || !canBuy) btnTxt = '僅限掌門購買';
-            else if (hitWeekly) btnTxt = '本週已限購';
-            else if (!affordable) btnTxt = '銀兩不足';
-            else if (it.key === 'scout') btnTxt = '購買入庫';
-            return `
-              <div class="card-inset flex flex-col justify-between gap-2.5">
-                <div class="space-y-1.5">
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="min-w-0">
-                      <div class="text-xs sm:text-sm font-black text-white">${esc(it.name)}</div>
-                      <span class="pill-tag py-0 text-[10px] text-zinc-400 mt-1">${esc(it.tag)}</span>
-                    </div>
-                    <span class="text-sm font-black text-white tabular-nums shrink-0">${it.price} 兩</span>
+      const nowMs = Date.now();
+      const liveOrRefundBounties = (appState.privateBounties || []).filter(pb => pb.status === 'active');
+      const privateBountyPanel = liveOrRefundBounties.length ? `
+        <div class="card-inset space-y-2">
+          <div class="text-xs font-extrabold text-white"><i class="fa-solid fa-crosshairs mr-1 text-zinc-400"></i>私人懸賞令（自費銀兩託管・${liveOrRefundBounties.length} 筆）</div>
+          <div class="space-y-1.5">
+            ${liveOrRefundBounties.map(pb => {
+              const tp = getPlayerById(pb.targetId);
+              const issuer = getSectById(pb.issuerSectId);
+              const expired = nowMs > pb.endAt;
+              const canRefund = expired && (isAdmin || isLeaderOfSect(currentPlayerId, pb.issuerSectId));
+              return `
+                <div class="flex flex-wrap items-center justify-between gap-2 py-1.5 border-t border-zinc-800/80 text-[11px]">
+                  <div class="min-w-0">
+                    <span class="font-bold text-white">${esc(tp?.name || '已刪')}</span>
+                    <span class="text-zinc-400 ml-1">由「${esc(issuer?.name || '已解散')}」懸賞 <strong class="text-emerald-300 tabular-nums">${pb.reward} 兩</strong></span>
+                    <span class="text-zinc-500 ml-1 tabular-nums">${expired ? '已過期無人領取' : `剩 ${formatRemainingMs(pb.endAt - nowMs)}`}</span>
                   </div>
-                  <p class="text-[11px] text-zinc-400 leading-relaxed m-0">${esc(it.desc)}</p>
+                  ${canRefund ? `<button type="button" class="btn btn-secondary py-0.5 px-2 text-[10px]" onclick="refundPrivateBounty('${jsArg(pb.id)}')">領回退還 ${pb.reward} 兩</button>` : ''}
+                </div>`;
+            }).join('')}
+          </div>
+        </div>` : '';
+
+      const isInventoryKey = k => k === 'scout' || k === 'fog' || k === 'swap' || k === 'high_stakes';
+
+      // 單項道具卡渲染
+      const renderShopItemCard = (it) => {
+        const affordable = target ? getSectSilver(target) >= it.price : false;
+        const hitWeekly = it.key === 'double' && weeklyDoubleUsed >= 1;
+        const hitFunnyDaily = it.key === 'funny_stamp' && dailyFunnyUsed >= 1;
+        const disabled = !canBuy || !target || !meetsShopMin || !affordable || hitWeekly || hitFunnyDaily;
+        let btnTxt = '購買並派發';
+        if (!target || !canBuy) btnTxt = '僅限掌門購買';
+        else if (!meetsShopMin) btnTxt = `需滿 ${MIN_SECT_MEMBERS_FOR_SHOP} 人`;
+        else if (hitWeekly) btnTxt = '本週已限購';
+        else if (hitFunnyDaily) btnTxt = '今日已限購';
+        else if (!affordable) btnTxt = '銀兩不足';
+        else if (isInventoryKey(it.key)) btnTxt = '購買入庫';
+        else if (it.key === 'private_bounty') btnTxt = '預付發布懸賞';
+        return `
+          <div class="card-inset flex flex-col justify-between gap-2.5">
+            <div class="space-y-1.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    ${renderShopEmblem(it)}
+                    <span class="text-xs sm:text-sm font-black text-white leading-snug">${esc(it.name)}</span>
+                  </div>
+                  <span class="pill-tag py-0 text-[10px] text-zinc-400 mt-1.5">${esc(it.tag)}</span>
                 </div>
-                <div class="flex justify-end pt-1">
-                  <button type="button" class="btn ${disabled ? 'btn-secondary' : 'btn-cta'} text-[11px] py-1 px-3" ${disabled ? 'disabled' : ''} onclick="openShopBuyModal('${it.key}')">${btnTxt}</button>
-                </div>
-              </div>`;
+                <span class="text-sm font-black text-white tabular-nums shrink-0">${it.price} 兩</span>
+              </div>
+              <p class="text-[11px] text-zinc-400 leading-relaxed m-0">${esc(it.desc)}</p>
+            </div>
+            <div class="flex justify-end pt-1">
+              <button type="button" class="btn ${disabled ? 'btn-secondary' : 'btn-cta'} text-[11px] py-1 px-3" ${disabled ? 'disabled' : ''} onclick="openShopBuyModal('${it.key}')">${btnTxt}</button>
+            </div>
+          </div>`;
+      };
+
+      // 商店分類切換膠囊列
+      const shopCategoryTabs = `
+        <div class="flex flex-wrap items-center gap-1.5 pt-0.5" role="tablist" aria-label="商店道具分類">
+          <button type="button" class="chip py-1.5 px-3 text-xs ${shopCategory === 'all' ? 'active' : ''}" onclick="setShopCategory('all')">全部分類 (${SHOP_ITEMS.length})</button>
+          ${SHOP_CATEGORIES.map(cat => {
+            const cnt = SHOP_ITEMS.filter(it => it.category === cat.key).length;
+            return `<button type="button" class="chip py-1.5 px-3 text-xs ${shopCategory === cat.key ? 'active' : ''}" onclick="setShopCategory('${cat.key}')"><i class="fa-solid ${cat.icon} text-[10px]"></i>${esc(cat.name)} (${cnt})</button>`;
           }).join('')}
         </div>`;
+
+      // 依選定分類分區顯示（選「全部分類」時仍各自獨立標題區塊）
+      const visibleCategories = shopCategory === 'all'
+        ? SHOP_CATEGORIES
+        : SHOP_CATEGORIES.filter(cat => cat.key === shopCategory);
+
+      const shopSectionsHtml = visibleCategories.map(cat => {
+        const items = SHOP_ITEMS.filter(it => it.category === cat.key);
+        return `
+          <div class="space-y-2.5 pt-1">
+            <div class="flex flex-wrap items-end justify-between gap-2 pb-1.5 border-b border-zinc-800/90">
+              <div class="flex items-center gap-2 min-w-0">
+                <i class="fa-solid ${cat.icon} text-zinc-300 text-xs shrink-0"></i>
+                <h3 class="text-xs sm:text-sm font-black text-white m-0">${esc(cat.name)}</h3>
+                <span class="pill-tag py-0 text-[10px] text-zinc-400 tabular-nums">${items.length} 項</span>
+              </div>
+              <span class="text-[11px] text-zinc-500">${esc(cat.desc)}</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              ${items.map(renderShopItemCard).join('')}
+            </div>
+          </div>`;
+      }).join('');
 
       const logs = [...(appState.sectVaultLogs || [])].reverse();
       const shownLogs = vaultLogsShowAll ? logs : logs.slice(0, 12);
@@ -4102,9 +4618,13 @@
 
       return `
         <div class="space-y-3">
-          <h2 class="text-sm font-black text-white m-0"><i class="fa-solid fa-store mr-1.5 text-zinc-400"></i>門派銀兩商店（首波 6 組商品）</h2>
+          <h2 class="text-sm font-black text-white m-0"><i class="fa-solid fa-store mr-1.5 text-zinc-400"></i>門派銀兩商店（${SHOP_CATEGORIES.length} 大分類・${SHOP_ITEMS.length} 項）</h2>
+          ${grantBanner}
+          ${shopGateNote}
           ${vaultBar}
-          ${shopGrid}
+          ${shopCategoryTabs}
+          ${(shopCategory === 'all' || shopCategory === 'ranked') ? privateBountyPanel : ''}
+          <div class="space-y-4">${shopSectionsHtml}</div>
           ${logsHtml}
         </div>`;
     }
@@ -4252,13 +4772,21 @@
                 <div class="flex items-center flex-wrap gap-2">
                   <span class="text-sm font-black text-white">${isEn?'Manage Sect':'掌門事務'}</span>
                   ${switcherHtml}
-                  <span class="pill-tag border-zinc-700 text-zinc-200 text-[10px] tabular-nums">銀兩 ${getSectSilver(target)} 兩・探子令 ${target.scoutTokens || 0}</span>
+                  <span class="pill-tag border-zinc-700 text-zinc-200 text-[10px] tabular-nums">銀兩 ${getSectSilver(target)} 兩・探子 ${target.scoutTokens || 0}・迷霧 ${target.fogTokens || 0}・易位 ${target.swapTokens || 0}・戰書 ${target.highStakesTokens || 0}</span>
                 </div>
                 <div class="flex flex-wrap gap-1.5">
-                  <button type="button" class="btn btn-secondary text-[11px] py-1 px-2.5" onclick="shopActingSectId='${jsArg(target.id)}';switchSectTab('shop')">銀兩商店</button>
+                  <button type="button" class="btn btn-secondary text-[11px] py-1 px-2.5" onclick="selectShopActingSect('${jsArg(target.id)}');switchSectTab('shop')">銀兩商店</button>
                   <button type="button" class="btn btn-danger-outline text-[11px] py-1 px-2.5" onclick="disbandSect('${jsArg(target.id)}')">${isEn?'Disband':'解散門派'}</button>
                 </div>
               </div>
+              ${(() => {
+                const gs = getStartupGrantStatus(target);
+                if (gs.claimed) return '';
+                return `<div class="card-inset border border-solid ${gs.canClaim ? 'border-emerald-500/60' : 'border-zinc-700'} flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span class="${gs.canClaim ? 'text-emerald-300 font-bold' : 'text-zinc-300'}"><i class="fa-solid fa-gift mr-1"></i>創派啟動金（${SECT_DEFAULT_SILVER} 兩）：滿 ${MIN_SECT_MEMBERS_FOR_SHOP} 位未領過之成員可領一次（目前 ${gs.eligibleCount}/${MIN_SECT_MEMBERS_FOR_SHOP}）</span>
+                  ${gs.canClaim ? `<button type="button" class="btn btn-cta text-[11px] py-1 px-2.5" onclick="claimSectStartupGrant('${jsArg(target.id)}')">領取 +${SECT_DEFAULT_SILVER} 兩</button>` : ''}
+                </div>`;
+              })()}
               ${otherSectApps.length ? `<div class="card-inset border-red-600/70 flex flex-wrap items-center justify-between gap-2 text-xs text-red-300">
                 <span><i class="fa-solid fa-bell mr-1"></i>${isEn?'Pending apps in other sect(s):':'其他門派有待審拜帖：'}${otherSectApps.map(s => `${esc(s.name)}(${getValidApplications(s.id).length})`).join('、')}</span>
                 <button type="button" class="btn btn-secondary text-[11px] py-1 px-2" onclick="selectManageSectId('${jsArg(otherSectApps[0].id)}')">${isEn?'Switch':'前往審核'}</button>
@@ -4313,24 +4841,33 @@
         if (!currentPlayerId && !isAdmin) {
           body = `<div class="card-inset text-center py-6 space-y-2"><p class="text-xs text-zinc-400 m-0">${isEn?'Sign in to found a sect.':'請先登入後再創立門派。'}</p><button type="button" class="btn btn-primary text-xs" onclick="openAuthModal('login')">${isEn?'Sign In':'登入'}</button></div>`;
         } else {
-          body = `
-            <div class="card-inset space-y-3">
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label class="block text-xs font-bold text-zinc-300 mb-1">${isEn?'Sect Name':'門派名稱（最多 16 字）'}</label>
-                  <input id="cs-name" type="text" maxlength="16" class="input-field" placeholder="例：起床教" oninput="updateCreateSectPreview()">
+          const createMe = getPlayerById(currentPlayerId);
+          const cdMs = (!isAdmin && createMe) ? getSectCreateCooldownRemainingMs(createMe) : 0;
+          const notFreelancer = !isAdmin && createMe && !!createMe.sectId;
+          if (notFreelancer) {
+            body = `<div class="card-inset border border-solid border-red-600/60 text-xs text-red-300 py-5 text-center space-y-2"><i class="fa-solid fa-ban mr-1"></i>須為「散修身分」才可創立門派；您目前已加入門派，請先退出後再試（退出後須冷卻 ${SECT_CREATE_COOLDOWN_DAYS} 天）。</div>`;
+          } else if (cdMs > 0) {
+            body = `<div class="card-inset border border-solid border-red-600/60 text-xs text-red-300 py-5 text-center space-y-2"><i class="fa-regular fa-clock mr-1"></i>離派／解散創派冷卻中：尚需 <strong class="text-white tabular-nums">${esc(formatRemainingMs(cdMs))}</strong> 才可創立新門派。</div>`;
+          } else {
+            body = `
+              <div class="card-inset space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">${isEn?'Sect Name':'門派名稱（最多 16 字）'}</label>
+                    <input id="cs-name" type="text" maxlength="16" class="input-field" placeholder="例：起床教" oninput="updateCreateSectPreview()">
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">${isEn?'Description':'宗旨 / 簡介（選填）'}</label>
+                    <input id="cs-desc" type="text" maxlength="80" class="input-field" placeholder="例：快樂打球">
+                  </div>
                 </div>
-                <div>
-                  <label class="block text-xs font-bold text-zinc-300 mb-1">${isEn?'Description':'宗旨 / 簡介（選填）'}</label>
-                  <input id="cs-desc" type="text" maxlength="80" class="input-field" placeholder="例：快樂打球">
+                <div class="pt-2 border-t border-zinc-800">${renderPaletteBlock('create', createSectPreviewColor, '新門派', '')}</div>
+                <p class="text-[11px] text-zinc-400 m-0">門派印色可跨派重複選用；新創門派起始銀兩為 <strong class="text-white">0 兩</strong>，待滿 ${MIN_SECT_MEMBERS_FOR_SHOP} 位皆未領過補助金的成員後，可一次領取 ${SECT_DEFAULT_SILVER} 兩啟動金（離派／解散後 ${SECT_CREATE_COOLDOWN_DAYS} 天冷卻）。</p>
+                <div class="flex justify-end">
+                  <button type="button" class="btn btn-cta text-xs py-2 px-4" onclick="submitCreateSect()">${isEn?'Create Sect':'開宗立派'}</button>
                 </div>
-              </div>
-              <div class="pt-2 border-t border-zinc-800">${renderPaletteBlock('create', createSectPreviewColor, '新門派', '')}</div>
-              <p class="text-[11px] text-zinc-400 m-0">門派印色可跨派重複選用；創立者將自動成為掌門人，並獲贈啟動銀兩 ${SECT_DEFAULT_SILVER} 兩。</p>
-              <div class="flex justify-end">
-                <button type="button" class="btn btn-cta text-xs py-2 px-4" onclick="submitCreateSect()">${isEn?'Create Sect':'開宗立派'}</button>
-              </div>
-            </div>`;
+              </div>`;
+          }
         }
       }
 
@@ -4393,7 +4930,7 @@
         const pA = getPlayerById(liveState.aId);
         const pB = getPlayerById(liveState.bId);
         const rest = (liveState.aId && liveState.bId) ? checkMatchRestriction(liveState.aId, liveState.bId) : null;
-        const liveBounties = (rest && !rest.friendly) ? previewMatchBonuses(liveState.aId, liveState.bId) : [];
+        const liveBounties = (rest && rest.allowed) ? previewMatchBonuses(liveState.aId, liveState.bId) : [];
         return `
           ${tabs}
           <section class="card space-y-3.5">
@@ -4418,8 +4955,8 @@
                 <div class="text-xs text-zinc-400 truncate">${pB ? esc(pB.name) : '--'}</div>
               </div>
             </div>
-            ${rest ? `<div class="text-xs text-center ${rest.friendly ? 'text-zinc-400' : 'text-emerald-400'} font-bold space-y-1">
-              <div>${rest.friendly ? esc(rest.reason) : (rest.isWantedExempt ? esc(rest.reason) : (isEn?'Ranked Match':'排位計分戰'))}</div>
+            ${rest ? `<div class="text-xs text-center ${!rest.allowed ? 'text-red-400' : 'text-emerald-400'} font-bold space-y-1">
+              <div>${!rest.allowed ? esc(rest.reason) : (rest.isWantedExempt ? esc(rest.reason) : (isEn?'Ranked Match':'排位計分戰'))}</div>
               ${liveBounties.length ? `<div class="text-[11px] font-medium text-emerald-300/90">${liveBounties.map(l => esc(l)).join('・')}</div>` : ''}
             </div>` : ''}
             <div class="flex flex-wrap justify-center gap-2">
@@ -4430,7 +4967,7 @@
       }
 
       const rest = (arenaPreA && arenaPreB && arenaPreA !== arenaPreB) ? checkMatchRestriction(arenaPreA, arenaPreB) : null;
-      const bountyLines = (rest && !rest.friendly) ? previewMatchBonuses(arenaPreA, arenaPreB) : [];
+      const bountyLines = (rest && rest.allowed) ? previewMatchBonuses(arenaPreA, arenaPreB) : [];
       return `
         ${tabs}
         <section class="card space-y-3.5">
@@ -4458,10 +4995,10 @@
               </select>
             </div>
           </div>
-          ${rest ? `<div class="card-inset text-xs space-y-1 ${rest.friendly ? (rest.allowed ? 'border-zinc-600 text-zinc-300' : 'border-red-600/70 text-red-300') : (rest.isWantedExempt ? 'border-red-600/70 text-red-200' : 'border-emerald-500/50 text-emerald-300')}">
+          ${rest ? `<div class="card-inset text-xs space-y-1 ${!rest.allowed ? 'border-red-600/70 text-red-300' : (rest.isWantedExempt ? 'border-red-600/70 text-red-200' : 'border-emerald-500/50 text-emerald-300')}">
             <div>
-              <i class="fa-solid ${rest.friendly ? 'fa-circle-info' : (rest.isWantedExempt ? 'fa-bullseye' : 'fa-check-circle')} mr-1"></i>
-              ${rest.friendly ? `${esc(rest.reason)}` : (rest.isWantedExempt ? `${esc(rest.reason)}` : (isEn?'Eligible Ranked Match (Counts for rating)':'符合排位配對範圍（正式計分）'))}
+              <i class="fa-solid ${!rest.allowed ? 'fa-ban' : (rest.isWantedExempt ? 'fa-bullseye' : 'fa-check-circle')} mr-1"></i>
+              ${!rest.allowed ? esc(rest.reason) : (rest.isWantedExempt ? esc(rest.reason) : (isEn?'Eligible Ranked Match (Counts for rating)':'符合排位配對範圍（正式計分）'))}
             </div>
             ${bountyLines.map(l => `<div class="text-[11px] text-emerald-300/95 pl-4">• ${esc(l)}</div>`).join('')}
           </div>` : ''}
@@ -4469,10 +5006,6 @@
             <label class="block text-xs font-bold text-zinc-300 mb-1">${isEn?'Note (optional)':'備註（選填）'}</label>
             <input id="qr-note" type="text" maxlength="60" class="input-field" placeholder="${isEn?'e.g. Great match!':'例：打得很精彩！'}">
           </div>
-          <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
-            <input id="qr-friendly" type="checkbox" class="accent-zinc-200 w-4 h-4">
-            <span>${isEn?'Mark as Friendly (no rating change)':'手動標記為友誼賽（不計算積分／賞金／道具）'}</span>
-          </label>
           <div class="flex flex-wrap justify-between gap-2 pt-1">
             <button type="button" class="btn btn-secondary text-xs" onclick="swapArenaPlayers()"><i class="fa-solid fa-right-left"></i>${isEn?'Swap':'對調雙方'}</button>
             <button type="button" class="btn btn-cta px-5" onclick="submitQuickReport()">${isEn?'Submit Report':'送出戰報'}</button>
@@ -4484,13 +5017,15 @@
       const parts = [];
       if (bonusSnap?.doubleTokenUsedBy) parts.push('已觸發雙倍令 ×2');
       if (bonusSnap?.shieldTokenUsedBy) parts.push('已觸發止損符減半');
+      if (bonusSnap?.streakGuardUsedBy) parts.push('已觸發連勝護脈丹');
+      if (postRes?.privateBountyReward > 0) parts.push(`${postRes.privateBountySectName} 領私賞 +${postRes.privateBountyReward} 兩`);
       if (postRes?.silverEarned > 0) parts.push(`${postRes.silverSectName} +${postRes.silverEarned} 兩`);
       if (postRes?.wantedRes?.endedReason === 'killed') parts.push('通緝犯已被斬首結束');
       else if (postRes?.wantedRes?.endedReason === 'max_matches') parts.push('通緝場次已滿結束');
       return parts.length ? `（${parts.join('・')}）` : '';
     }
 
-    async function handleMatchSubmission(aId, bId, scoreA, scoreB, note, manualFriendly) {
+    async function handleMatchSubmission(aId, bId, scoreA, scoreB, note) {
       if (!currentPlayerId && !isAdmin) { openAuthModal('login'); return; }
       if (!aId || !bId || aId === bId) { toast('請選擇兩位不同的俠客', 'error'); return; }
       if (!isValidBo5Score(scoreA, scoreB)) {
@@ -4498,17 +5033,16 @@
         return;
       }
       const rest = checkMatchRestriction(aId, bId);
-      if (!rest.allowed && !isAdmin && !manualFriendly) {
-        toast(`禁止排位：${rest.reason}`, 'error');
+      if (!rest.allowed && !isAdmin) {
+        toast(`無法開打排位賽：${rest.reason}`, 'error');
         return;
       }
-      const isFriendly = !!manualFriendly || rest.friendly;
 
       if (isAdmin && currentPlayerId !== aId && currentPlayerId !== bId) {
         const now = Date.now();
-        const bonusSnap = buildMatchBonusSnapshot(aId, bId, scoreA, scoreB, isFriendly, now);
-        appState.matches.push({
-          id: uid('m'), aId, bId, scoreA, scoreB, isFriendly,
+        const bonusSnap = buildMatchBonusSnapshot(aId, bId, scoreA, scoreB, now);
+        const newMatch = {
+          id: uid('m'), aId, bId, scoreA, scoreB, isFriendly: false,
           note: String(note || '').trim(),
           recordedBy: '掌櫃直登',
           reporterId: '',
@@ -4516,8 +5050,9 @@
           ...bonusSnap,
           createdAt: now,
           confirmedAt: now
-        });
-        const postRes = applyMatchPostEffects(bonusSnap, aId, bId, scoreA, scoreB, isFriendly, now);
+        };
+        const postRes = applyMatchPostEffects(bonusSnap, aId, bId, scoreA, scoreB, now, newMatch);
+        appState.matches.push(newMatch);
         await persistPatch(['matches', ...postRes.patches]);
         toast(`掌櫃已直登本場戰報${formatPostEffectToast(bonusSnap, postRes)}`, 'success');
         navigate('matches');
@@ -4532,9 +5067,9 @@
 
       if (!appState.settings.requireDoubleConfirm) {
         const now = Date.now();
-        const bonusSnap = buildMatchBonusSnapshot(aId, bId, scoreA, scoreB, isFriendly, now);
-        appState.matches.push({
-          id: uid('m'), aId, bId, scoreA, scoreB, isFriendly,
+        const bonusSnap = buildMatchBonusSnapshot(aId, bId, scoreA, scoreB, now);
+        const newMatch = {
+          id: uid('m'), aId, bId, scoreA, scoreB, isFriendly: false,
           note: String(note || '').trim(),
           recordedBy: '單方登錄',
           reporterId: reporter,
@@ -4542,8 +5077,9 @@
           ...bonusSnap,
           createdAt: now,
           confirmedAt: now
-        });
-        const postRes = applyMatchPostEffects(bonusSnap, aId, bId, scoreA, scoreB, isFriendly, now);
+        };
+        const postRes = applyMatchPostEffects(bonusSnap, aId, bId, scoreA, scoreB, now, newMatch);
+        appState.matches.push(newMatch);
         await persistPatch(['matches', ...postRes.patches]);
         toast(`已寫入正式戰報${formatPostEffectToast(bonusSnap, postRes)}`, 'success');
         navigate('matches');
@@ -4553,7 +5089,7 @@
       let pending = appState.pendingReports.find(r => (r.aId === aId && r.bId === bId) || (r.aId === bId && r.bId === aId));
       if (!pending) {
         pending = {
-          id: uid('pr'), aId, bId, isFriendly,
+          id: uid('pr'), aId, bId, isFriendly: false,
           note: String(note || '').trim(),
           reports: {},
           createdAt: Date.now()
@@ -4570,15 +5106,15 @@
       const repB = pending.reports[pending.bId];
       if (repA && repB && repA.scoreA === repB.scoreA && repA.scoreB === repB.scoreB) {
         const now = Date.now();
-        const bonusSnap = buildMatchBonusSnapshot(pending.aId, pending.bId, repA.scoreA, repA.scoreB, !!pending.isFriendly, now);
+        const bonusSnap = buildMatchBonusSnapshot(pending.aId, pending.bId, repA.scoreA, repA.scoreB, now);
         appState.pendingReports = appState.pendingReports.filter(r => r.id !== pending.id);
-        appState.matches.push({
+        const newMatch = {
           id: uid('m'),
           aId: pending.aId,
           bId: pending.bId,
           scoreA: repA.scoreA,
           scoreB: repA.scoreB,
-          isFriendly: !!pending.isFriendly,
+          isFriendly: false,
           note: pending.note || '',
           recordedBy: '雙人互核',
           reporterId: pending.aId,
@@ -4586,8 +5122,9 @@
           ...bonusSnap,
           createdAt: pending.createdAt,
           confirmedAt: now
-        });
-        const postRes = applyMatchPostEffects(bonusSnap, pending.aId, pending.bId, repA.scoreA, repA.scoreB, !!pending.isFriendly, now);
+        };
+        const postRes = applyMatchPostEffects(bonusSnap, pending.aId, pending.bId, repA.scoreA, repA.scoreB, now, newMatch);
+        appState.matches.push(newMatch);
         await persistPatch(['pendingReports', 'matches', ...postRes.patches]);
         toast(`雙方比數一致！已寫入正式戰報${formatPostEffectToast(bonusSnap, postRes)}`, 'success');
         navigate('matches');
@@ -4604,13 +5141,12 @@
         $('qr-b').value,
         Number($('qr-sa').value),
         Number($('qr-sb').value),
-        $('qr-note').value,
-        $('qr-friendly').checked
+        $('qr-note').value
       );
     }
 
     function submitLiveMatch() {
-      handleMatchSubmission(liveState.aId, liveState.bId, liveState.scoreA, liveState.scoreB, liveState.note, false);
+      handleMatchSubmission(liveState.aId, liveState.bId, liveState.scoreA, liveState.scoreB, liveState.note);
     }
 
     /* ===== 15. 視圖：江湖戰報 ===== */
@@ -4618,6 +5154,8 @@
 
     function renderMatchesView() {
       const isEn = currentLang === 'en';
+      if (matchFilter !== 'all' && matchFilter !== 'unverified') matchFilter = 'all';
+
       const pendingHtml = appState.pendingReports.length ? `
         <section class="card space-y-2.5">
           <h2 class="text-sm font-black text-white m-0"><i class="fa-solid fa-hourglass-half mr-1.5 text-zinc-400"></i>${isEn?'Pending Reports':'待互核戰報'} (${appState.pendingReports.length})</h2>
@@ -4665,16 +5203,10 @@
           </div>
         </section>` : '';
 
-      const rankedCount = appState.matches.filter(m => !m.isFriendly).length;
-      const friendlyCount = appState.matches.filter(m => m.isFriendly).length;
-      const unverifiedCount = appState.matches.filter(m => !getMatchRecordInfo(m).isDouble).length;
-      const sorted = [...appState.matches].sort((a, b) => getMatchTime(b) - getMatchTime(a));
-      const list = sorted.filter(m => {
-        if (matchFilter === 'ranked') return !m.isFriendly;
-        if (matchFilter === 'friendly') return m.isFriendly;
-        if (matchFilter === 'unverified') return !getMatchRecordInfo(m).isDouble;
-        return true;
-      });
+      const officialMatches = getOfficialMatches();
+      const unverifiedCount = officialMatches.filter(m => !getMatchRecordInfo(m).isDouble).length;
+      const sorted = [...officialMatches].sort((a, b) => getMatchTime(b) - getMatchTime(a));
+      const list = sorted.filter(m => matchFilter === 'unverified' ? !getMatchRecordInfo(m).isDouble : true);
 
       const listHtml = list.length ? list.map(m => {
         const pA = getPlayerById(m.aId);
@@ -4702,7 +5234,7 @@
                 <span class="font-extrabold text-white text-xs sm:text-sm">${esc(pB?.name||'已刪')}</span>
               </button>
               <div class="flex flex-wrap items-center gap-1.5 font-sans">
-                <span class="pill-tag py-0 text-[10px] ${m.isFriendly ? 'text-zinc-400' : 'text-zinc-200'}">${m.isFriendly ? (isEn?'Friendly':'友誼賽') : (isEn?'Ranked':'排位賽')}</span>
+                <span class="pill-tag py-0 text-[10px] text-zinc-200">${isEn?'Ranked':'排位賽'}</span>
                 <span class="pill-tag py-0 text-[10px] ${rec.isDouble ? 'border-emerald-500/50 text-emerald-300' : 'border-red-600/60 text-red-300'}">${esc(rec.badgeText)}</span>
               </div>
             </div>
@@ -4710,7 +5242,7 @@
             ${bTagsHtml}
             <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
               <span class="tabular-nums">
-                ${m.isFriendly ? '--' : `<span class="${calc.deltaA>=0?'text-emerald-400':'text-red-400'} font-bold">${calc.deltaA>=0?'+':''}${calc.deltaA}</span> / <span class="${calc.deltaB>=0?'text-emerald-400':'text-red-400'} font-bold">${calc.deltaB>=0?'+':''}${calc.deltaB}</span>`}
+                <span class="${calc.deltaA>=0?'text-emerald-400':'text-red-400'} font-bold">${calc.deltaA>=0?'+':''}${calc.deltaA}</span> / <span class="${calc.deltaB>=0?'text-emerald-400':'text-red-400'} font-bold">${calc.deltaB>=0?'+':''}${calc.deltaB}</span>
                 ・${new Date(getMatchTime(m)).toLocaleString()}
               </span>
               <div class="flex flex-wrap items-center gap-1.5 font-sans">
@@ -4724,9 +5256,7 @@
 
       const tabs = `
         <div class="category-tabs">
-          <button type="button" class="chip ${matchFilter==='all'?'active':''}" onclick="setMatchFilter('all')">${isEn?'All':'全部'} (${appState.matches.length})</button>
-          <button type="button" class="chip ${matchFilter==='ranked'?'active':''}" onclick="setMatchFilter('ranked')">${isEn?'Ranked':'排位'} (${rankedCount})</button>
-          <button type="button" class="chip ${matchFilter==='friendly'?'active':''}" onclick="setMatchFilter('friendly')">${isEn?'Friendly':'友誼'} (${friendlyCount})</button>
+          <button type="button" class="chip ${matchFilter==='all'?'active':''}" onclick="setMatchFilter('all')">${isEn?'All':'全部'} (${officialMatches.length})</button>
           <button type="button" class="chip ${matchFilter==='unverified'?'active':''}" onclick="setMatchFilter('unverified')">${isEn?'Unverified':'未互核'} (${unverifiedCount})</button>
         </div>`;
 
@@ -4749,6 +5279,10 @@
         return;
       }
       if (isAdmin) { openResolvePendingModal(id); return; }
+      if (r.isFriendly) {
+        toast('此筆為舊版非排位待核紀錄，請按「撤回」後重新回報', 'error');
+        return;
+      }
       const repA = r.reports?.[r.aId];
       const repB = r.reports?.[r.bId];
       const base = repA || repB;
@@ -4758,22 +5292,23 @@
       }
       if (currentPlayerId === r.aId || currentPlayerId === r.bId) {
         const now = Date.now();
-        const bonusSnap = buildMatchBonusSnapshot(r.aId, r.bId, base.scoreA, base.scoreB, !!r.isFriendly, now);
+        const bonusSnap = buildMatchBonusSnapshot(r.aId, r.bId, base.scoreA, base.scoreB, now);
         if (!r.reports || typeof r.reports !== 'object') r.reports = {};
         r.reports[currentPlayerId] = { scoreA: base.scoreA, scoreB: base.scoreB, at: now };
         appState.pendingReports = appState.pendingReports.filter(x => x.id !== id);
-        appState.matches.push({
+        const newMatch = {
           id: uid('m'), aId: r.aId, bId: r.bId,
           scoreA: base.scoreA, scoreB: base.scoreB,
-          isFriendly: !!r.isFriendly, note: r.note || '',
+          isFriendly: false, note: r.note || '',
           recordedBy: '雙人互核',
           reporterId: repA ? r.aId : r.bId,
           confirmerId: currentPlayerId,
           ...bonusSnap,
           createdAt: r.createdAt || now,
           confirmedAt: now
-        });
-        const postRes = applyMatchPostEffects(bonusSnap, r.aId, r.bId, base.scoreA, base.scoreB, !!r.isFriendly, now);
+        };
+        const postRes = applyMatchPostEffects(bonusSnap, r.aId, r.bId, base.scoreA, base.scoreB, now, newMatch);
+        appState.matches.push(newMatch);
         await persistPatch(['pendingReports', 'matches', ...postRes.patches]);
         toast(`已確認比數並寫入正式戰報！${formatPostEffectToast(bonusSnap, postRes)}`, 'success');
         renderAll();
@@ -4832,10 +5367,6 @@
             <select id="rp-sb" class="input-field tabular-nums">${scoreOpts(defB)}</select>
           </div>
         </div>
-        <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
-          <input id="rp-friendly" type="checkbox" class="accent-zinc-200 w-4 h-4" ${r.isFriendly ? 'checked' : ''}>
-          <span>列為友誼賽（不計算積分／賞金／道具）</span>
-        </label>
         <div>
           <label class="block text-xs font-bold text-zinc-300 mb-1">備註（選填）</label>
           <input id="rp-note" type="text" maxlength="60" class="input-field text-xs" value="${esc(r.note || '')}" placeholder="例：掌櫃核對更正比數">
@@ -4865,7 +5396,6 @@
       if (!r) { closeModal('modal-resolve-pending'); toast('找不到此筆待核戰報（可能已被處理）', 'info'); renderAll(); return; }
       const scoreA = Number($('rp-sa')?.value);
       const scoreB = Number($('rp-sb')?.value);
-      const isFriendly = !!$('rp-friendly')?.checked;
       const errEl = $('rp-error');
       if (!isValidBo5Score(scoreA, scoreB)) {
         if (errEl) { errEl.textContent = 'BO5 比數需為一方 3 勝、另一方 0～2 局'; errEl.classList.remove('hidden'); }
@@ -4875,15 +5405,15 @@
       const repB = r.reports?.[r.bId];
       try {
         const now = Date.now();
-        const bonusSnap = buildMatchBonusSnapshot(r.aId, r.bId, scoreA, scoreB, isFriendly, now);
+        const bonusSnap = buildMatchBonusSnapshot(r.aId, r.bId, scoreA, scoreB, now);
         appState.pendingReports = appState.pendingReports.filter(x => x.id !== id);
-        appState.matches.push({
+        const newMatch = {
           id: uid('m'),
           aId: r.aId,
           bId: r.bId,
           scoreA,
           scoreB,
-          isFriendly,
+          isFriendly: false,
           note: ($('rp-note')?.value || '').trim(),
           recordedBy: '掌櫃代核',
           reporterId: repA && !repB ? r.aId : (!repA && repB ? r.bId : (repA ? r.aId : '')),
@@ -4891,8 +5421,9 @@
           ...bonusSnap,
           createdAt: r.createdAt || now,
           confirmedAt: now
-        });
-        const postRes = applyMatchPostEffects(bonusSnap, r.aId, r.bId, scoreA, scoreB, isFriendly, now);
+        };
+        const postRes = applyMatchPostEffects(bonusSnap, r.aId, r.bId, scoreA, scoreB, now, newMatch);
+        appState.matches.push(newMatch);
         await persistPatch(['pendingReports', 'matches', ...postRes.patches]);
         closeModal('modal-resolve-pending');
         toast(`掌櫃已代核並寫入正式戰報${formatPostEffectToast(bonusSnap, postRes)}`, 'success');
@@ -5002,7 +5533,7 @@
         </div>
         <div class="card-inset text-center space-y-2">
           <div class="flex items-center justify-center gap-2 text-[11px]">
-            <span class="pill-tag py-0">${m.isFriendly ? (isEn?'Friendly':'友誼賽') : (isEn?'Ranked':'排位賽')}</span>
+            <span class="pill-tag py-0">${m.isFriendly ? (isEn?'Unranked (Legacy)':'不計分（舊紀錄）') : (isEn?'Ranked':'排位賽')}</span>
             <span class="pill-tag py-0 ${rec.isDouble ? 'border-emerald-500/50 text-emerald-300' : 'border-red-600/60 text-red-300'}">${esc(rec.badgeText)}</span>
           </div>
           <div class="grid grid-cols-3 items-center gap-2">
@@ -5293,7 +5824,7 @@
           </div>
           <div class="card-inset space-y-1.5">
             <div class="font-black text-white">二、雙人戰報互核</div>
-            <p class="m-0 text-xs text-zinc-400">每場 BO5 完賽後，雙方皆須填寫一致比數才會自動計入正式戰報。目前計分模式：<strong class="text-white">${cfg.mode === 'elo' ? `Elo 浮動積分（K=${cfg.eloK}）` : '固定加減分'}</strong>，底分 <strong class="text-white">${cfg.initialRating}</strong> 分。</p>
+            <p class="m-0 text-xs text-zinc-400">每場 BO5 完賽後，雙方皆須填寫一致比數才會自動計入正式戰報。目前計分模式：<strong class="text-white">${cfg.mode === 'elo' ? `Elo 浮動積分（K=${cfg.eloK}）` : '固定加減分'}</strong>，底分 <strong class="text-white">${cfg.initialRating}</strong> 分。全站僅登錄正式排位賽；超出配對範圍者無法開打（前 3 名與通緝目標豁免）。</p>
           </div>
           <div class="card-inset space-y-2">
             <div class="font-black text-white">三、七階武林境界（點擊可查看該段位修士）</div>
@@ -5320,9 +5851,9 @@
           <div class="card-inset space-y-1.5">
             <div class="font-black text-white">六、暗牌 3v3 門派對賭 ＆ 銀兩商店</div>
             <ul class="m-0 pl-4 space-y-1 text-xs text-zinc-400">
-              <li><strong class="text-white">獨立銀兩庫</strong>：每派啟動資金 <strong class="text-white">${SECT_DEFAULT_SILVER} 兩</strong>；日常跨派排位勝場每場 <strong class="text-emerald-300">+${DAILY_WIN_SILVER} 兩</strong>（每派每日上限 ${DAILY_SILVER_CAP} 兩），與個人排位分完全脫鉤。</li>
+              <li><strong class="text-white">獨立銀兩庫與防刷規則</strong>：新創門派起始 <strong class="text-white">0 兩</strong>，須為散修身分且離派／解散冷卻 <strong class="text-white">${SECT_CREATE_COOLDOWN_DAYS} 天</strong>；滿 ${MIN_SECT_MEMBERS_FOR_SHOP} 位皆未領過補助金之成員可領一次 <strong class="text-white">${SECT_DEFAULT_SILVER} 兩</strong> 啟動金。滿 ${MIN_SECT_MEMBERS_FOR_SHOP} 人正式門派才開放銀兩商店；跨派排位勝場每場 <strong class="text-emerald-300">+${DAILY_WIN_SILVER} 兩</strong>（每派每日上限 ${DAILY_SILVER_CAP} 兩）。</li>
               <li><strong class="text-white">暗牌 3v3 對賭</strong>：<strong>只賭銀兩庫，完全不影響個人排位分</strong>。雙方介面覆蓋鎖定 3 棒順序，翻牌後揭曉；若兩派均分差超過 <strong class="text-white">${WAR_HANDICAP_GAP} 分</strong>，弱派 3 場 BO5 開局均先讓 1 局（1:0 起打）。</li>
-              <li><strong class="text-white">銀兩商店（首波 6 組）</strong>：可購買 <strong class="text-white">加碼雙倍令</strong>（贏球正常 Elo ×2、敗方不多扣、週限 1）、<strong class="text-white">免戰令</strong>（48h 免被通緝抽中）、<strong class="text-white">止損符</strong>（敗場扣分減半）、<strong class="text-white">探子令</strong>（翻牌前窺探敵陣 1 人）、<strong class="text-white">稱號膠囊</strong>（30 天）及 <strong class="text-white">幽默方印＋洗白符</strong>。</li>
+              <li><strong class="text-white">銀兩商店（12 項商品）</strong>：含 <strong class="text-white">加碼雙倍令</strong>（派週限1／人週限1／人持1）、<strong class="text-white">免戰令</strong>、<strong class="text-white">止損符</strong>（人持1）、<strong class="text-white">探子令</strong>、<strong class="text-white">迷霧陣符</strong>（反偵察）、<strong class="text-white">易位令</strong>（臨陣換棒）、<strong class="text-white">加注戰書</strong>（上限升至 ${WAR_HIGH_STAKES_MAX} 兩）、<strong class="text-white">私人懸賞令</strong>（自費 ${PRIVATE_BOUNTY_PRICE} 兩懸賞銀兩，不增排位分）、<strong class="text-white">連勝護脈丹</strong>（純榮譽保連勝展示）、<strong class="text-white">稱號膠囊</strong>、<strong class="text-white">幽默方印</strong>（派日限1）與 <strong class="text-white">洗白符</strong>。</li>
             </ul>
           </div>
         </section>`;
@@ -5409,12 +5940,13 @@
     }
 
     function renderAdminView() {
-      const unverifiedCnt = appState.matches.filter(m => !getMatchRecordInfo(m).isDouble).length;
+      const officialMatches = getOfficialMatches();
+      const unverifiedCnt = officialMatches.filter(m => !getMatchRecordInfo(m).isDouble).length;
       const tabs = `
         <div class="category-tabs">
           <button type="button" class="chip ${adminSubTab==='players'?'active':''}" onclick="switchAdminSubTab('players')">俠客 (${appState.players.length})</button>
           <button type="button" class="chip ${adminSubTab==='sects'?'active':''}" onclick="switchAdminSubTab('sects')">門派 (${appState.sects.length})</button>
-          <button type="button" class="chip ${adminSubTab==='matches'?'active':''}" onclick="switchAdminSubTab('matches')">戰報${unverifiedCnt ? ` (未核 ${unverifiedCnt})` : ` (${appState.matches.length})`}</button>
+          <button type="button" class="chip ${adminSubTab==='matches'?'active':''}" onclick="switchAdminSubTab('matches')">戰報${unverifiedCnt ? ` (未核 ${unverifiedCnt})` : ` (${officialMatches.length})`}</button>
           <button type="button" class="chip ${adminSubTab==='events'?'active':''}" onclick="switchAdminSubTab('events')">活動 (${appState.events.length})</button>
           <button type="button" class="chip ${adminSubTab==='settings'?'active':''}" onclick="switchAdminSubTab('settings')">計分與賽季</button>
           <button type="button" class="chip ${adminSubTab==='security'?'active':''}" onclick="switchAdminSubTab('security')">安全・備份・圖示</button>
@@ -5465,7 +5997,7 @@
                 <div class="card-inset flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div class="flex items-center flex-wrap gap-2">
                     <span class="sect-seal text-sm px-2 py-0.5" style="color:${col};background:${hexRgba(col,0.14)};border-color:${hexRgba(col,0.7)}">${esc(s.name)}</span>
-                    <span class="text-zinc-400">掌門：${leader?esc(leader.name):'無'}・弟子 ${disciples.length}/${MAX_DISCIPLES}・<strong class="text-zinc-200 tabular-nums">${getSectSilver(s)} 兩</strong>・探子 ${s.scoutTokens || 0}</span>
+                    <span class="text-zinc-400">掌門：${leader?esc(leader.name):'無'}・弟子 ${disciples.length}/${MAX_DISCIPLES}・<strong class="text-zinc-200 tabular-nums">${getSectSilver(s)} 兩</strong>・探子 ${s.scoutTokens || 0}・迷霧 ${s.fogTokens || 0}・易位 ${s.swapTokens || 0}・戰書 ${s.highStakesTokens || 0}</span>
                   </div>
                   <div class="flex gap-1.5">
                     <button type="button" class="btn btn-secondary py-1 px-2 text-[11px]" onclick="openManageSect('${jsArg(s.id)}');navigate('sects')">試色/審核</button>
@@ -5476,7 +6008,7 @@
             }).join('') || `<p class="text-xs text-zinc-500 m-0">尚無門派</p>`}
           </div>`;
       } else if (adminSubTab === 'matches') {
-        const ordered = [...appState.matches].sort((a, b) => {
+        const ordered = [...officialMatches].sort((a, b) => {
           const aUn = !getMatchRecordInfo(a).isDouble ? 1 : 0;
           const bUn = !getMatchRecordInfo(b).isDouble ? 1 : 0;
           if (aUn !== bUn) return bUn - aUn;
@@ -5677,6 +6209,8 @@
         sectId: '',
         passHash: await hashPw(pw),
         hasXiexiuStamp: false,
+        startupGrantClaimed: false,
+        lastSectLeftAt: 0,
         autoLoginUids: [devUid],
         createdAt: Date.now()
       };
@@ -5792,11 +6326,13 @@
       const buffBadges = [];
       if (myBuff?.doubleTokens > 0) buffBadges.push(`<span class="pill-tag border-emerald-500/60 text-emerald-300 text-[10px] py-0">雙倍令 ×${myBuff.doubleTokens}</span>`);
       if (myBuff?.shieldTokens > 0) buffBadges.push(`<span class="pill-tag border-zinc-400/60 text-zinc-200 text-[10px] py-0">止損符 ×${myBuff.shieldTokens}</span>`);
+      if (myBuff?.streakGuardTokens > 0) buffBadges.push(`<span class="pill-tag border-zinc-400/60 text-zinc-200 text-[10px] py-0">護脈丹 ×${myBuff.streakGuardTokens}</span>`);
+      if ((st.bestDisplayStreak || 0) >= 2) buffBadges.push(`<span class="pill-tag border-zinc-600 text-zinc-300 text-[10px] py-0 tabular-nums">最高連勝 ${st.bestDisplayStreak}${st.displayStreak >= 2 ? `（現 ${st.displayStreak}）` : ''}</span>`);
       if (hasActiveTruce(p.id)) buffBadges.push(`<span class="pill-tag border-zinc-500 text-zinc-300 text-[10px] py-0">免戰（剩 ${formatRemainingMs(myBuff.truceUntil - Date.now())}）</span>`);
       if (activeTitle) buffBadges.push(`<span class="pill-tag border-zinc-400 text-zinc-200 text-[10px] py-0">稱號：${esc(activeTitle.text)}（剩 ${formatRemainingMs(activeTitle.expiresAt - Date.now())}）</span>`);
       if (activeFunny) buffBadges.push(`<span class="pill-tag border-zinc-500 text-zinc-300 text-[10px] py-0">方印：${esc(activeFunny.text)}（剩 ${formatRemainingMs(activeFunny.expiresAt - Date.now())}）</span>`);
 
-      const myMatches = [...appState.matches]
+      const myMatches = [...getOfficialMatches()]
         .filter(m => m.aId === p.id || m.bId === p.id)
         .sort((a, b) => getMatchTime(b) - getMatchTime(a))
         .slice(0, 6);
@@ -5831,7 +6367,7 @@
             const d = isA ? calc.deltaA : calc.deltaB;
             return `<div class="card-inset py-2 flex items-center justify-between gap-2 text-xs cursor-pointer hover:border-zinc-500" onclick="closeModal('modal-profile');openMatchDetail('${jsArg(m.id)}')">
               <span class="truncate"><span class="font-black mr-1.5 ${won?'text-emerald-400':'text-red-400'}">${won?'W':'L'}</span>vs ${esc(opp?.name||'已刪')} <span class="tabular-nums text-zinc-300 ml-1">${myScore}:${oppScore}</span></span>
-              <span class="tabular-nums font-bold shrink-0 ${m.isFriendly?'text-zinc-500':d>=0?'text-emerald-400':'text-red-400'}">${m.isFriendly?'友誼':`${d>=0?'+':''}${d}`}</span>
+              <span class="tabular-nums font-bold shrink-0 ${d>=0?'text-emerald-400':'text-red-400'}">${d>=0?'+':''}${d}</span>
             </div>`;
           }).join('') : `<p class="text-xs text-zinc-500 m-0">尚無對戰紀錄</p>`}
         </div>
@@ -5844,13 +6380,36 @@
       const item = SHOP_ITEMS.find(i => i.key === itemKey);
       const sect = getShopActingSect();
       if (!item || !sect || !canManageSect(sect.id)) { toast('僅限門派掌門或客棧掌櫃購買', 'error'); return; }
+      if (!isAdmin && getSectMembers(sect.id).length < MIN_SECT_MEMBERS_FOR_SHOP) {
+        toast(`須滿 ${MIN_SECT_MEMBERS_FOR_SHOP} 人成為正式門派後才可使用銀兩商店`, 'error');
+        return;
+      }
       const members = getSectMembers(sect.id);
       const stampedMembers = members.filter(m => !!getActiveFunnyStamp(m.id));
       const allTargets = appState.players.filter(p => !getActiveFunnyStamp(p.id));
+      const bountyTargets = appState.players.filter(p => p.sectId !== sect.id && !getActivePrivateBountyForTarget(p.id));
+      const curWeek = getIsoWeekKey();
 
       let targetFieldHtml = '';
       if (itemKey === 'scout') {
         targetFieldHtml = `<div class="card-inset text-xs text-zinc-300">購買後直接存入「<strong class="text-white">${esc(sect.name)}</strong>」門派庫存（目前 ${sect.scoutTokens || 0} 張）。</div>`;
+      } else if (itemKey === 'fog') {
+        targetFieldHtml = `<div class="card-inset text-xs text-zinc-300">購買後直接存入「<strong class="text-white">${esc(sect.name)}</strong>」門派庫存（目前 ${sect.fogTokens || 0} 張）。</div>`;
+      } else if (itemKey === 'swap') {
+        targetFieldHtml = `<div class="card-inset text-xs text-zinc-300">購買後直接存入「<strong class="text-white">${esc(sect.name)}</strong>」門派庫存（目前 ${sect.swapTokens || 0} 張）。</div>`;
+      } else if (itemKey === 'high_stakes') {
+        targetFieldHtml = `<div class="card-inset text-xs text-zinc-300">購買後直接存入「<strong class="text-white">${esc(sect.name)}</strong>」門派庫存（目前 ${sect.highStakesTokens || 0} 張）。發起暗牌 3v3 時可勾選附帶。</div>`;
+      } else if (itemKey === 'private_bounty') {
+        targetFieldHtml = `
+          <div>
+            <label class="block text-xs font-bold text-zinc-300 mb-1">選擇懸賞目標（非本派且目前無私賞者）</label>
+            <select id="sb-target" class="input-field text-xs">
+              ${bountyTargets.length
+                ? bountyTargets.map(p => `<option value="${esc(p.id)}">${esc(p.name)}${p.sectId ? `（${esc(getSectById(p.sectId)?.name || '')}）` : '（散修）'}</option>`).join('')
+                : `<option value="">目前無符合條件的懸賞目標</option>`}
+            </select>
+          </div>
+          <p class="text-[11px] text-zinc-400 m-0">立即自本派託管扣除 ${PRIVATE_BOUNTY_PRICE} 兩；限期 ${PRIVATE_BOUNTY_HOURS} 小時內，首位非目標同派之有門派對手在正式排位賽擊敗目標即可領走賞銀。若過期無人擊敗，可按「領回退還」。</p>`;
       } else if (itemKey === 'purify') {
         targetFieldHtml = `
           <div>
@@ -5883,7 +6442,19 @@
             <label class="block text-xs font-bold text-zinc-300 mb-1">指派給本派哪位成員</label>
             <select id="sb-target" class="input-field text-xs">
               ${members.length
-                ? members.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')
+                ? members.map(m => {
+                  const mb = appState.playerBuffs?.[m.id];
+                  let tag = '';
+                  if (itemKey === 'double') {
+                    if ((mb?.doubleTokens || 0) >= 1) tag = ' [已持1張]';
+                    else if (mb?.lastDoubleBuyWeek === curWeek) tag = ' [本週已領]';
+                  } else if (itemKey === 'shield' && (mb?.shieldTokens || 0) >= 1) {
+                    tag = ' [已持1張]';
+                  } else if (itemKey === 'streak_guard' && (mb?.streakGuardTokens || 0) >= 1) {
+                    tag = ' [已持1張]';
+                  }
+                  return `<option value="${esc(m.id)}">${esc(m.name)}${tag}</option>`;
+                }).join('')
                 : `<option value="">本派目前無成員</option>`}
             </select>
           </div>`;
@@ -5900,12 +6471,16 @@
 
       $('modal-shop-buy-body').innerHTML = `
         <div class="flex items-center justify-between gap-2">
-          <h3 class="text-base font-black text-white m-0"><i class="fa-solid fa-cart-shopping mr-1.5"></i>${esc(item.name)}</h3>
+          <h3 class="text-base font-black text-white m-0 flex items-center gap-2 min-w-0">
+            ${renderShopEmblem(item)}
+            <span class="truncate">${esc(item.name)}</span>
+          </h3>
           <button type="button" class="modal-close" onclick="closeModal('modal-shop-buy')"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <input type="hidden" id="sb-item-key" value="${esc(item.key)}">
         <input type="hidden" id="sb-sect-id" value="${esc(sect.id)}">
         <div class="card-inset text-xs space-y-1">
+          <div class="flex justify-between"><span class="text-zinc-400">所屬分類</span><strong class="text-zinc-200">${esc(SHOP_CATEGORIES.find(c => c.key === item.category)?.name || '商店道具')}</strong></div>
           <div class="flex justify-between"><span class="text-zinc-400">付款門派</span><strong class="text-white">${esc(sect.name)}</strong></div>
           <div class="flex justify-between"><span class="text-zinc-400">目前餘額</span><strong class="text-white tabular-nums">${getSectSilver(sect)} 兩</strong></div>
           <div class="flex justify-between"><span class="text-zinc-400">商品售價</span><strong class="text-emerald-300 tabular-nums">${item.price} 兩</strong></div>
@@ -5931,10 +6506,15 @@
       const item = SHOP_ITEMS.find(i => i.key === itemKey);
       const sect = getSectById(sectId);
       if (!item || !sect || !canManageSect(sect.id)) { showErr('無權限操作此門派金庫'); return; }
+      if (!isAdmin && getSectMembers(sect.id).length < MIN_SECT_MEMBERS_FOR_SHOP) {
+        showErr(`須滿 ${MIN_SECT_MEMBERS_FOR_SHOP} 人成為正式門派後才可使用銀兩商店`);
+        return;
+      }
       if (getSectSilver(sect) < item.price) { showErr('門派銀兩不足'); return; }
 
       const now = Date.now();
       const curWeek = getIsoWeekKey(now);
+      const curDay = getDayKey(now);
       const curMonth = getMonthKey(now);
       const patches = ['sects', 'sectVaultLogs'];
       let logNote = '';
@@ -5942,6 +6522,35 @@
       if (itemKey === 'scout') {
         sect.scoutTokens = (sect.scoutTokens || 0) + 1;
         logNote = `購買「${item.name}」入庫`;
+      } else if (itemKey === 'fog') {
+        sect.fogTokens = (sect.fogTokens || 0) + 1;
+        logNote = `購買「${item.name}」入庫`;
+      } else if (itemKey === 'swap') {
+        sect.swapTokens = (sect.swapTokens || 0) + 1;
+        logNote = `購買「${item.name}」入庫`;
+      } else if (itemKey === 'high_stakes') {
+        sect.highStakesTokens = (sect.highStakesTokens || 0) + 1;
+        logNote = `購買「${item.name}」入庫`;
+      } else if (itemKey === 'private_bounty') {
+        const tp = getPlayerById(targetId);
+        if (!tp) { showErr('請選擇有效的懸賞目標'); return; }
+        if (tp.sectId === sect.id) { showErr('不可懸賞本派成員'); return; }
+        if (getActivePrivateBountyForTarget(tp.id)) { showErr(`${tp.name} 目前已有進行中的私人懸賞令`); return; }
+        if (!Array.isArray(appState.privateBounties)) appState.privateBounties = [];
+        appState.privateBounties.push({
+          id: uid('pb'),
+          issuerSectId: sect.id,
+          targetId: tp.id,
+          reward: item.price,
+          status: 'active',
+          startAt: now,
+          endAt: now + PRIVATE_BOUNTY_HOURS * 3600000,
+          claimedAt: 0,
+          winnerId: '',
+          winnerSectId: ''
+        });
+        patches.push('privateBounties');
+        logNote = `發布「私人懸賞令」鎖定 ${tp.name}（託管 ${item.price} 兩・${PRIVATE_BOUNTY_HOURS}h）`;
       } else {
         const tp = getPlayerById(targetId);
         if (!tp) { showErr('請選擇有效的目標成員'); return; }
@@ -5952,8 +6561,11 @@
         if (itemKey === 'double') {
           if (sect.weeklyKey !== curWeek) { sect.weeklyKey = curWeek; sect.weeklyCounts = {}; }
           if ((sect.weeklyCounts.double || 0) >= 1) { showErr('本派本週已限購 1 張雙倍令'); return; }
+          if ((buff.doubleTokens || 0) >= 1) { showErr(`${tp.name} 已持有 1 張雙倍令，不可重複囤積`); return; }
+          if (buff.lastDoubleBuyWeek === curWeek) { showErr(`${tp.name} 本週已獲發過 1 張雙倍令`); return; }
           sect.weeklyCounts.double = (sect.weeklyCounts.double || 0) + 1;
-          buff.doubleTokens = (buff.doubleTokens || 0) + 1;
+          buff.doubleTokens = 1;
+          buff.lastDoubleBuyWeek = curWeek;
           logNote = `購買「雙倍令」派發給 ${tp.name}`;
         } else if (itemKey === 'truce') {
           if (buff.truceMonthKey !== curMonth) { buff.truceMonthKey = curMonth; buff.truceMonthCount = 0; }
@@ -5962,15 +6574,23 @@
           buff.truceUntil = Math.max(now, buff.truceUntil || 0) + 48 * 3600000;
           logNote = `購買「免戰令」派發給 ${tp.name}（+48h）`;
         } else if (itemKey === 'shield') {
-          buff.shieldTokens = (buff.shieldTokens || 0) + 1;
+          if ((buff.shieldTokens || 0) >= 1) { showErr(`${tp.name} 已持有 1 張止損符，不可重複囤積`); return; }
+          buff.shieldTokens = 1;
           logNote = `購買「止損符」派發給 ${tp.name}`;
+        } else if (itemKey === 'streak_guard') {
+          if ((buff.streakGuardTokens || 0) >= 1) { showErr(`${tp.name} 已持有 1 顆連勝護脈丹，不可重複囤積`); return; }
+          buff.streakGuardTokens = 1;
+          logNote = `購買「連勝護脈丹」派發給 ${tp.name}`;
         } else if (itemKey === 'title') {
           if (!PRESET_TITLES.includes(choice)) { showErr('請選擇有效的稱號'); return; }
           buff.title = { text: choice, expiresAt: now + 30 * 86400000 };
           logNote = `購買稱號「${choice}」派發給 ${tp.name}（30天）`;
         } else if (itemKey === 'funny_stamp') {
+          if (sect.dailyFunnyDate !== curDay) { sect.dailyFunnyDate = curDay; sect.dailyFunnyCount = 0; }
+          if ((sect.dailyFunnyCount || 0) >= 1) { showErr('本派今日已達幽默方印購買上限（每日 1 個）'); return; }
           if (!PRESET_FUNNY_STAMPS.includes(choice)) { showErr('請選擇有效的幽默方印'); return; }
           if (getActiveFunnyStamp(tp.id)) { showErr(`${tp.name} 身上已有幽默方印，無法疊加`); return; }
+          sect.dailyFunnyCount = 1;
           buff.funnyStamp = { text: choice, expiresAt: now + 48 * 3600000, fromSectName: sect.name };
           logNote = `對 ${tp.name} 貼上幽默方印「${choice}」（48h）`;
         } else if (itemKey === 'purify') {
@@ -5988,6 +6608,41 @@
       renderAll();
     }
 
+    async function claimSectStartupGrant(sectId) {
+      const sect = getSectById(sectId);
+      if (!sect || !canManageSect(sect.id)) { toast('僅限本派掌門或掌櫃領取', 'error'); return; }
+      const gs = getStartupGrantStatus(sect);
+      if (gs.claimed) { toast('本派已領取過創派啟動金', 'info'); return; }
+      if (!gs.canClaim) { toast(`需滿 ${MIN_SECT_MEMBERS_FOR_SHOP} 位皆未領過補助金的成員（目前 ${gs.eligibleCount}/${MIN_SECT_MEMBERS_FOR_SHOP}）`, 'error'); return; }
+      const members = getSectMembers(sect.id);
+      sect.startupGrantClaimed = true;
+      sect.silver = getSectSilver(sect) + SECT_DEFAULT_SILVER;
+      members.forEach(m => { m.startupGrantClaimed = true; });
+      addVaultLog(sect.id, SECT_DEFAULT_SILVER, 'startup_grant', `領取一次性創派啟動金（${members.length} 人達標）`);
+      await persistPatch(['sects', 'players', 'sectVaultLogs']);
+      toast(`已領取創派啟動金 +${SECT_DEFAULT_SILVER} 兩！`, 'success');
+      renderAll();
+    }
+
+    async function refundPrivateBounty(pbId) {
+      const pb = (appState.privateBounties || []).find(x => x.id === pbId);
+      if (!pb || pb.status !== 'active') return;
+      if (!isAdmin && !isLeaderOfSect(currentPlayerId, pb.issuerSectId)) { toast('僅發起門派掌門或掌櫃可領回退款', 'error'); return; }
+      if (Date.now() <= pb.endAt) { toast('懸賞尚未過期，不可提前退款', 'error'); return; }
+      const s = getSectById(pb.issuerSectId);
+      pb.status = 'expired';
+      if (s) {
+        s.silver = getSectSilver(s) + pb.reward;
+        addVaultLog(s.id, pb.reward, 'private_bounty_refund', `私人懸賞令過期無人擊敗，退還託管銀兩（目標：${getPlayerById(pb.targetId)?.name || '已刪'}）`);
+        await persistPatch(['privateBounties', 'sects', 'sectVaultLogs']);
+        toast(`已退還 ${pb.reward} 兩至「${s.name}」銀兩庫`, 'success');
+      } else {
+        await persistPatch(['privateBounties']);
+        toast('已標記懸賞令過期', 'info');
+      }
+      renderAll();
+    }
+
     function openWarCreateModal() {
       const myLedSect = getLedSect(currentPlayerId);
       const eligibleSects = appState.sects.filter(s => getSectMembers(s.id).length >= 3);
@@ -5995,6 +6650,7 @@
 
       const defaultA = (myLedSect && getSectMembers(myLedSect.id).length >= 3) ? myLedSect.id : eligibleSects[0].id;
       const defaultB = eligibleSects.find(s => s.id !== defaultA)?.id || '';
+      const sA = getSectById(defaultA);
       const opts = (sel) => eligibleSects.map(s => `<option value="${esc(s.id)}" ${s.id === sel ? 'selected' : ''}>${esc(s.name)}（${getSectSilver(s)} 兩・${getSectMembers(s.id).length}人）</option>`).join('');
 
       $('modal-war-create-body').innerHTML = `
@@ -6005,16 +6661,20 @@
         <p class="text-[11px] text-zinc-400 m-0">只賭兩派<strong>銀兩庫</strong>，完全不影響個人排位積分。均分差 &gt; ${WAR_HANDICAP_GAP} 分時弱派 BO5 開局先讓 1 局。</p>
         <div>
           <label class="block text-xs font-bold text-zinc-300 mb-1">我方門派</label>
-          <select id="wc-a" class="input-field text-xs" ${isAdmin ? '' : 'disabled'}>${opts(defaultA)}</select>
+          <select id="wc-a" class="input-field text-xs" ${isAdmin ? '' : 'disabled'} onchange="toggleWarHighStakesUi()">${opts(defaultA)}</select>
         </div>
         <div>
           <label class="block text-xs font-bold text-zinc-300 mb-1">挑戰門派</label>
           <select id="wc-b" class="input-field text-xs">${opts(defaultB)}</select>
         </div>
         <div>
-          <label class="block text-xs font-bold text-zinc-300 mb-1">約定賭注銀兩（10–500 兩）</label>
-          <input id="wc-wager" type="number" min="10" max="500" step="5" class="input-field tabular-nums text-xs" value="50">
+          <label id="wc-wager-lbl" class="block text-xs font-bold text-zinc-300 mb-1">約定賭注銀兩（10–${WAR_BASE_MAX_WAGER} 兩）</label>
+          <input id="wc-wager" type="number" min="10" max="${WAR_BASE_MAX_WAGER}" step="5" class="input-field tabular-nums text-xs" value="50">
         </div>
+        <label id="wc-hs-wrap" class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer ${(sA?.highStakesTokens || 0) > 0 ? '' : 'opacity-50'}">
+          <input id="wc-high-stakes" type="checkbox" class="accent-emerald-500 w-4 h-4" ${(sA?.highStakesTokens || 0) > 0 ? '' : 'disabled'} onchange="toggleWarHighStakesUi()">
+          <span id="wc-hs-text">附帶「加注戰書」（上限升至 ${WAR_HIGH_STAKES_MAX} 兩・庫存 ${sA?.highStakesTokens || 0} 張）</span>
+        </label>
         <div>
           <label class="block text-xs font-bold text-zinc-300 mb-1">約戰備註（選填）</label>
           <input id="wc-note" type="text" maxlength="60" class="input-field text-xs" placeholder="例：週五晚上 9 點開戰">
@@ -6027,10 +6687,36 @@
       $('modal-war-create').classList.remove('hidden');
     }
 
+    function toggleWarHighStakesUi() {
+      const aId = $('wc-a')?.value || '';
+      const sA = getSectById(aId);
+      const cnt = sA?.highStakesTokens || 0;
+      const chk = $('wc-high-stakes');
+      const wrap = $('wc-hs-wrap');
+      const txt = $('wc-hs-text');
+      const inp = $('wc-wager');
+      const lbl = $('wc-wager-lbl');
+      if (chk) {
+        chk.disabled = cnt < 1;
+        if (cnt < 1) chk.checked = false;
+      }
+      if (wrap) wrap.classList.toggle('opacity-50', cnt < 1);
+      if (txt) txt.textContent = `附帶「加注戰書」（上限升至 ${WAR_HIGH_STAKES_MAX} 兩・庫存 ${cnt} 張）`;
+      const useHs = !!(chk && chk.checked);
+      if (inp) {
+        inp.max = String(useHs ? WAR_HIGH_STAKES_MAX : WAR_BASE_MAX_WAGER);
+        if (!useHs && Number(inp.value) > WAR_BASE_MAX_WAGER) inp.value = String(WAR_BASE_MAX_WAGER);
+        if (useHs && Number(inp.value) <= WAR_BASE_MAX_WAGER) inp.value = '600';
+      }
+      if (lbl) lbl.textContent = useHs ? `約定賭注銀兩（加注戰書：${WAR_BASE_MAX_WAGER + 1}–${WAR_HIGH_STAKES_MAX} 兩，須對手確認）` : `約定賭注銀兩（10–${WAR_BASE_MAX_WAGER} 兩）`;
+    }
+
     async function submitCreateWar() {
       const aId = $('wc-a')?.value || '';
       const bId = $('wc-b')?.value || '';
-      const wager = clampInt($('wc-wager')?.value, 10, 500, 0);
+      const useHs = !!$('wc-high-stakes')?.checked;
+      const maxAllowed = useHs ? WAR_HIGH_STAKES_MAX : WAR_BASE_MAX_WAGER;
+      const wager = clampInt($('wc-wager')?.value, 10, maxAllowed, 0);
       const note = ($('wc-note')?.value || '').trim();
       const errEl = $('wc-error');
       const showErr = msg => { if (errEl) { errEl.textContent = msg; errEl.classList.remove('hidden'); } };
@@ -6040,9 +6726,18 @@
       if (!sA || !sB || aId === bId) { showErr('請選擇兩個不同的門派'); return; }
       if (!canManageSect(aId)) { showErr('無權限代表該門派發起對賭'); return; }
       if (getSectMembers(aId).length < 3 || getSectMembers(bId).length < 3) { showErr('兩派皆須滿 3 人才可開打暗牌 3v3'); return; }
-      if (wager < 10 || wager > 500) { showErr('賭注銀兩需介於 10～500 兩'); return; }
+      if (useHs && (sA.highStakesTokens || 0) < 1) { showErr('門派庫存無加注戰書'); return; }
+      if (useHs && wager <= WAR_BASE_MAX_WAGER) { showErr(`使用加注戰書時，賭注請設定為 ${WAR_BASE_MAX_WAGER + 1}～${WAR_HIGH_STAKES_MAX} 兩`); return; }
+      if (wager < 10 || wager > maxAllowed) { showErr(`賭注銀兩需介於 10～${maxAllowed} 兩`); return; }
       if (getSectSilver(sA) < wager) { showErr(`${sA.name} 銀兩庫不足 ${wager} 兩`); return; }
       if (getSectSilver(sB) < wager) { showErr(`${sB.name} 銀兩庫不足 ${wager} 兩（目前 ${getSectSilver(sB)} 兩）`); return; }
+
+      const patches = ['sectWars'];
+      if (useHs) {
+        sA.highStakesTokens = Math.max(0, (sA.highStakesTokens || 0) - 1);
+        addVaultLog(sA.id, 0, 'high_stakes', `於暗牌對賭消耗 1 張加注戰書（賭注 ${wager} 兩）`);
+        patches.push('sects', 'sectVaultLogs');
+      }
 
       appState.sectWars.push({
         id: uid('war'),
@@ -6057,6 +6752,17 @@
         lineupBAt: 0,
         scoutedByA: null,
         scoutedByB: null,
+        fogByA: false,
+        fogByB: false,
+        fogUsedByA: false,
+        fogUsedByB: false,
+        fogBlockedByA: false,
+        fogBlockedByB: false,
+        swapUsedByA: false,
+        swapUsedByB: false,
+        highStakes: useHs,
+        highStakesProposedBy: useHs ? aId : '',
+        highStakesStatus: useHs ? 'pending' : '',
         avgA: 0,
         avgB: 0,
         handicapSide: '',
@@ -6067,41 +6773,66 @@
         revealedAt: 0,
         settledAt: 0
       });
-      await persistPatch(['sectWars']);
+      await persistPatch(patches);
       closeModal('modal-war-create');
-      toast(`已發起「${sA.name} vs ${sB.name}」暗牌 3v3 對賭！請雙方鎖定暗牌`, 'success');
+      toast(useHs ? `已附帶「加注戰書」發起對賭（${wager} 兩），待對手確認！` : `已發起「${sA.name} vs ${sB.name}」暗牌 3v3 對賭！請雙方鎖定暗牌`, 'success');
+      renderAll();
+    }
+
+    async function respondWarHighStakes(warId, accept) {
+      const war = appState.sectWars.find(w => w.id === warId);
+      if (!war || !war.highStakes || war.highStakesStatus !== 'pending') return;
+      const responderSectId = war.highStakesProposedBy === war.sectAId ? war.sectBId : war.sectAId;
+      if (!isAdmin && !isLeaderOfSect(currentPlayerId, responderSectId)) { toast('僅被挑戰門派掌門或掌櫃可回應加注', 'error'); return; }
+      if (accept) {
+        war.highStakesStatus = 'accepted';
+        await persistPatch(['sectWars']);
+        toast(`已接受加注戰書！本場賭注確定為 ${war.wager} 兩`, 'success');
+      } else {
+        war.wager = Math.min(war.wager, WAR_BASE_MAX_WAGER);
+        war.highStakesStatus = 'rejected';
+        await persistPatch(['sectWars']);
+        toast(`已拒接加注，本場賭注降為 ${war.wager} 兩`, 'info');
+      }
       renderAll();
     }
 
     function openWarLineupModal(warId, side) {
       const war = appState.sectWars.find(w => w.id === warId);
-      if (!war) return;
+      if (!war || war.status === 'revealed' || war.status === 'settled' || war.status === 'cancelled') return;
+      if (side !== 'A' && side !== 'B') return;
       const sectId = side === 'A' ? war.sectAId : war.sectBId;
-      if (!canManageSect(sectId)) { toast('僅該門派掌門或客棧掌櫃可提交暗牌', 'error'); return; }
       const sect = getSectById(sectId);
-      if (!sect) return;
-      const members = getSectMembers(sect.id).sort((a, b) => playerStatsMap[b.id].rating - playerStatsMap[a.id].rating);
-      if (members.length < 3) { toast('門派成員不足 3 人，無法鎖定暗牌', 'error'); return; }
-
-      const opts = (defIdx) => members.map((m, idx) => `<option value="${esc(m.id)}" ${idx === defIdx ? 'selected' : ''}>${esc(m.name)}（${playerStatsMap[m.id].rating} 分）${hasActiveTruce(m.id) ? ' [免戰中]' : ''}</option>`).join('');
-
+      if (!sect || !canManageSect(sect.id)) { toast('無權限提交此門派暗牌', 'error'); return; }
+      const members = getSectMembers(sect.id);
+      if (members.length < 3) { toast('本派成員不足 3 人，無法鎖定暗牌', 'error'); return; }
+      const cur = side === 'A' ? war.lineupA : war.lineupB;
+      const opts = (selIdx) => `<option value="">-- 請選擇第 ${selIdx + 1} 棒 --</option>` +
+        members.map(m => {
+          const st = playerStatsMap[m.id];
+          const isSel = cur[selIdx] === m.id || (!cur.length && members[selIdx]?.id === m.id);
+          return `<option value="${esc(m.id)}" ${isSel ? 'selected' : ''}>${esc(m.name)}（${st ? st.rating : 1000} 分）</option>`;
+        }).join('');
+      const labels = ['第一棒（先鋒）', '第二棒（中堅）', '第三棒（大將）'];
       $('modal-war-lineup-body').innerHTML = `
         <div class="flex items-center justify-between gap-2">
-          <h3 class="text-base font-black text-white m-0"><i class="fa-solid fa-lock mr-1.5"></i>${esc(sect.name)}・鎖定暗牌 3 棒順序</h3>
+          <h3 class="text-base font-black text-white m-0"><i class="fa-solid fa-lock mr-1.5"></i>${esc(sect.name)}・鎖定暗牌 3 棒</h3>
           <button type="button" class="modal-close" onclick="closeModal('modal-war-lineup')"><i class="fa-solid fa-xmark"></i></button>
         </div>
-        <p class="text-[11px] text-zinc-400 m-0">提交後將覆蓋顯示為「已鎖定暗牌」，直到雙方都鎖定並按「開賽翻牌」才揭曉對手。</p>
+        <p class="text-[11px] text-zinc-400 m-0">提交後介面將覆蓋隱藏名單，直到雙方皆鎖定並按「開賽翻牌！」才同時揭曉。3 棒不可重複選取同一人。</p>
         <input type="hidden" id="wl-war-id" value="${esc(warId)}">
         <input type="hidden" id="wl-side" value="${esc(side)}">
         <div class="space-y-2.5">
-          <div><label class="block text-xs font-bold text-zinc-300 mb-1">第 1 棒（先鋒）</label><select id="wl-p1" class="input-field text-xs">${opts(0)}</select></div>
-          <div><label class="block text-xs font-bold text-zinc-300 mb-1">第 2 棒（中堅）</label><select id="wl-p2" class="input-field text-xs">${opts(1)}</select></div>
-          <div><label class="block text-xs font-bold text-zinc-300 mb-1">第 3 棒（大將）</label><select id="wl-p3" class="input-field text-xs">${opts(2)}</select></div>
+          ${[0, 1, 2].map(i => `
+            <div>
+              <label class="block text-xs font-bold text-zinc-300 mb-1">${labels[i]}</label>
+              <select id="wl-p${i}" class="input-field text-xs">${opts(i)}</select>
+            </div>`).join('')}
         </div>
         <p id="wl-error" class="text-xs text-red-400 font-bold hidden m-0"></p>
         <div class="flex justify-end gap-2 pt-1">
           <button type="button" class="btn btn-secondary text-xs" onclick="closeModal('modal-war-lineup')">取消</button>
-          <button type="button" class="btn btn-cta text-xs" onclick="submitWarLineup()">確認鎖定暗牌</button>
+          <button type="button" class="btn btn-cta text-xs" onclick="submitWarLineup()">確認覆蓋鎖定</button>
         </div>`;
       $('modal-war-lineup').classList.remove('hidden');
     }
@@ -6109,25 +6840,53 @@
     async function submitWarLineup() {
       const warId = $('wl-war-id')?.value || '';
       const side = $('wl-side')?.value || '';
-      const p1 = $('wl-p1')?.value || '';
-      const p2 = $('wl-p2')?.value || '';
-      const p3 = $('wl-p3')?.value || '';
       const errEl = $('wl-error');
       const showErr = msg => { if (errEl) { errEl.textContent = msg; errEl.classList.remove('hidden'); } };
-
+      if (side !== 'A' && side !== 'B') { showErr('無效的陣營參數'); return; }
       const war = appState.sectWars.find(w => w.id === warId);
-      if (!war || war.status === 'revealed' || war.status === 'settled' || war.status === 'cancelled') { showErr('此場對賭狀態已變更'); return; }
+      if (!war || war.status === 'revealed' || war.status === 'settled' || war.status === 'cancelled') { showErr('此場對賭目前已不可鎖定暗牌'); return; }
       const sectId = side === 'A' ? war.sectAId : war.sectBId;
-      if (!canManageSect(sectId)) { showErr('無權限操作'); return; }
-      if (!p1 || !p2 || !p3 || new Set([p1, p2, p3]).size !== 3) { showErr('必須選擇 3 位不同的本派成員'); return; }
-      if ([p1, p2, p3].some(pid => getPlayerById(pid)?.sectId !== sectId)) { showErr('只能選擇本派現有成員'); return; }
+      const sect = getSectById(sectId);
+      if (!sect || !canManageSect(sect.id)) { showErr('無權限代表此門派鎖定暗牌'); return; }
+      const p0 = $('wl-p0')?.value || '';
+      const p1 = $('wl-p1')?.value || '';
+      const p2 = $('wl-p2')?.value || '';
+      if (!p0 || !p1 || !p2) { showErr('請選滿 3 位出戰成員'); return; }
+      if (new Set([p0, p1, p2]).size !== 3) { showErr('3 棒出戰成員不可重複'); return; }
+      if ([p0, p1, p2].some(pid => getPlayerById(pid)?.sectId !== sect.id)) { showErr('所有出戰成員皆須隸屬本派'); return; }
 
-      if (side === 'A') { war.lineupA = [p1, p2, p3]; war.lineupAAt = Date.now(); }
-      else { war.lineupB = [p1, p2, p3]; war.lineupBAt = Date.now(); }
-      if (war.lineupA.length === 3 && war.lineupB.length === 3) war.status = 'ready_to_reveal';
+      if (side === 'A') {
+        war.lineupA = [p0, p1, p2];
+        war.lineupAAt = Date.now();
+      } else {
+        war.lineupB = [p0, p1, p2];
+        war.lineupBAt = Date.now();
+      }
+      if (war.lineupA.length === 3 && war.lineupB.length === 3) {
+        war.status = 'ready_to_reveal';
+      }
       await persistPatch(['sectWars']);
       closeModal('modal-war-lineup');
-      toast(war.status === 'ready_to_reveal' ? '雙方暗牌皆已鎖定！可以按「開賽翻牌！」' : '已鎖定己方暗牌，等待對手排陣', 'success');
+      toast(war.status === 'ready_to_reveal' ? '雙方暗牌皆已鎖定！可以翻牌開戰了' : `「${sect.name}」已覆蓋鎖定暗牌，等待對方鎖定`, 'success');
+      renderAll();
+    }
+
+    async function useFogTokenOnWar(warId, mySide) {
+      const war = appState.sectWars.find(w => w.id === warId);
+      if (!war || war.status === 'revealed' || war.status === 'settled' || war.status === 'cancelled') return;
+      const mySectId = mySide === 'A' ? war.sectAId : war.sectBId;
+      const mySect = getSectById(mySectId);
+      if (!mySect || !canManageSect(mySect.id)) { toast('無權限使用此派迷霧陣符', 'error'); return; }
+      if ((mySect.fogTokens || 0) < 1) { toast('門派庫存無迷霧陣符', 'error'); return; }
+      if (mySide === 'A' ? (war.fogUsedByA || war.fogByA) : (war.fogUsedByB || war.fogByB)) { toast('本場對賭已使用過迷霧陣符', 'info'); return; }
+      const ok = await askConfirm('確定消耗 1 張「迷霧陣符」布設反偵察陣法？敵方使用探子令將撲空並消耗探子令。', '布設迷霧陣', '確認布設', false);
+      if (!ok) return;
+      mySect.fogTokens = Math.max(0, (mySect.fogTokens || 0) - 1);
+      if (mySide === 'A') { war.fogByA = true; war.fogUsedByA = true; }
+      else { war.fogByB = true; war.fogUsedByB = true; }
+      addVaultLog(mySect.id, 0, 'fog', `於暗牌對賭布設 1 張迷霧陣符`);
+      await persistPatch(['sects', 'sectWars', 'sectVaultLogs']);
+      toast('迷霧陣已布設！敵方若動用探子令將會撲空', 'success');
       renderAll();
     }
 
@@ -6140,24 +6899,110 @@
       if (!mySect || !canManageSect(mySect.id)) { toast('無權限使用此派探子令', 'error'); return; }
       if ((mySect.scoutTokens || 0) < 1) { toast('門派庫存無探子令', 'error'); return; }
       if (oppLineup.length !== 3) { toast('敵方尚未鎖定暗牌，無法偵察', 'error'); return; }
-      if (mySide === 'A' ? war.scoutedByA?.fighterId : war.scoutedByB?.fighterId) { toast('本場對賭已使用過探子令', 'info'); return; }
+      const alreadyScouted = mySide === 'A' ? (war.scoutedByA?.fighterId || war.scoutedByA?.blocked) : (war.scoutedByB?.fighterId || war.scoutedByB?.blocked);
+      if (alreadyScouted) { toast('本場對賭已使用過探子令', 'info'); return; }
 
       const ok = await askConfirm('確定消耗 1 張「探子令」，隨機窺探敵方暗牌名單中的 1 名出戰者？（不顯示第幾棒，敵方亦會收到已被偵察通知）', '使用探子令', '確認偵察', false);
       if (!ok) return;
 
-      const peekedId = oppLineup[Math.floor(Math.random() * oppLineup.length)];
       mySect.scoutTokens = Math.max(0, (mySect.scoutTokens || 0) - 1);
-      if (mySide === 'A') war.scoutedByA = { fighterId: peekedId, at: Date.now() };
-      else war.scoutedByB = { fighterId: peekedId, at: Date.now() };
-      addVaultLog(mySect.id, 0, 'scout', `於暗牌對賭消耗 1 張探子令`);
+      const oppHasFog = mySide === 'A' ? !!war.fogByB : !!war.fogByA;
+      if (oppHasFog) {
+        if (mySide === 'A') {
+          war.fogByB = false;
+          war.fogBlockedByB = true;
+          war.scoutedByA = { blocked: true, at: Date.now() };
+        } else {
+          war.fogByA = false;
+          war.fogBlockedByA = true;
+          war.scoutedByB = { blocked: true, at: Date.now() };
+        }
+        addVaultLog(mySect.id, 0, 'scout_blocked', `探子令誤入敵方迷霧陣撲空`);
+        await persistPatch(['sects', 'sectWars', 'sectVaultLogs']);
+        toast('探子誤入敵方「迷霧陣」！本次偵察撲空（探子令已消耗）', 'error');
+      } else {
+        const peekedId = oppLineup[Math.floor(Math.random() * oppLineup.length)];
+        if (mySide === 'A') war.scoutedByA = { fighterId: peekedId, at: Date.now() };
+        else war.scoutedByB = { fighterId: peekedId, at: Date.now() };
+        addVaultLog(mySect.id, 0, 'scout', `於暗牌對賭消耗 1 張探子令`);
+        await persistPatch(['sects', 'sectWars', 'sectVaultLogs']);
+        toast(`探子回報：敵方出戰名單包含「${getPlayerById(peekedId)?.name || '未知'}」（棒次未知）！`, 'success');
+      }
+      renderAll();
+    }
+
+    function openWarSwapModal(warId, side) {
+      const war = appState.sectWars.find(w => w.id === warId);
+      if (!war || war.status !== 'revealed') return;
+      const bouts = Array.isArray(war.bouts) ? war.bouts : [];
+      if (bouts.some(b => b && (b.winner === 'A' || b.winner === 'B'))) {
+        toast('已有對局登錄比數，不可再使用易位令', 'error');
+        return;
+      }
+      const sectId = side === 'A' ? war.sectAId : war.sectBId;
+      const sect = getSectById(sectId);
+      if (!sect || !canManageSect(sect.id)) { toast('無權限操作', 'error'); return; }
+      if ((sect.swapTokens || 0) < 1) { toast('門派庫存無易位令', 'error'); return; }
+      const lineup = side === 'A' ? war.lineupA : war.lineupB;
+      const opts = (defIdx) => lineup.map((pid, idx) => `<option value="${idx}" ${idx === defIdx ? 'selected' : ''}>第 ${idx + 1} 棒：${esc(getPlayerById(pid)?.name || '已刪')}</option>`).join('');
+      $('modal-war-swap-body').innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-base font-black text-white m-0"><i class="fa-solid fa-right-left mr-1.5"></i>${esc(sect.name)}・易位令換棒</h3>
+          <button type="button" class="modal-close" onclick="closeModal('modal-war-swap')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <p class="text-[11px] text-zinc-400 m-0">將消耗 1 張「易位令」，於第一棒開打前對調己方兩名選手順序（3 人均分與讓局不變）。</p>
+        <input type="hidden" id="ws-war-id" value="${esc(warId)}">
+        <input type="hidden" id="ws-side" value="${esc(side)}">
+        <div class="space-y-2.5">
+          <div><label class="block text-xs font-bold text-zinc-300 mb-1">交換棒次 A</label><select id="ws-i1" class="input-field text-xs">${opts(0)}</select></div>
+          <div><label class="block text-xs font-bold text-zinc-300 mb-1">交換棒次 B</label><select id="ws-i2" class="input-field text-xs">${opts(2)}</select></div>
+        </div>
+        <p id="ws-error" class="text-xs text-red-400 font-bold hidden m-0"></p>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" class="btn btn-secondary text-xs" onclick="closeModal('modal-war-swap')">取消</button>
+          <button type="button" class="btn btn-cta text-xs" onclick="submitWarSwap()">確認換棒</button>
+        </div>`;
+      $('modal-war-swap').classList.remove('hidden');
+    }
+
+    async function submitWarSwap() {
+      const warId = $('ws-war-id')?.value || '';
+      const side = $('ws-side')?.value || '';
+      const i1 = Number($('ws-i1')?.value);
+      const i2 = Number($('ws-i2')?.value);
+      const errEl = $('ws-error');
+      const showErr = msg => { if (errEl) { errEl.textContent = msg; errEl.classList.remove('hidden'); } };
+      if (!Number.isInteger(i1) || !Number.isInteger(i2) || i1 < 0 || i1 > 2 || i2 < 0 || i2 > 2 || i1 === i2) {
+        showErr('請選擇兩個不同的棒次對調');
+        return;
+      }
+      const war = appState.sectWars.find(w => w.id === warId);
+      if (!war || war.status !== 'revealed') { showErr('目前狀態不可使用易位令'); return; }
+      if ((war.bouts || []).some(b => b && (b.winner === 'A' || b.winner === 'B'))) { showErr('已有對局登錄比數，無法換棒'); return; }
+      const sectId = side === 'A' ? war.sectAId : war.sectBId;
+      const sect = getSectById(sectId);
+      if (!sect || !canManageSect(sect.id)) { showErr('無權限操作'); return; }
+      if ((sect.swapTokens || 0) < 1) { showErr('門派庫存無易位令'); return; }
+      if (side === 'A' ? war.swapUsedByA : war.swapUsedByB) { showErr('本場已使用過易位令'); return; }
+
+      const lineup = side === 'A' ? war.lineupA : war.lineupB;
+      const tmp = lineup[i1];
+      lineup[i1] = lineup[i2];
+      lineup[i2] = tmp;
+      sect.swapTokens = Math.max(0, (sect.swapTokens || 0) - 1);
+      if (side === 'A') war.swapUsedByA = true;
+      else war.swapUsedByB = true;
+      addVaultLog(sect.id, 0, 'swap', `於暗牌對賭使用易位令對調第 ${i1 + 1}／${i2 + 1} 棒`);
       await persistPatch(['sects', 'sectWars', 'sectVaultLogs']);
-      toast(`探子回報：敵方出戰名單包含「${getPlayerById(peekedId)?.name || '未知'}」（棒次未知）！`, 'success');
+      closeModal('modal-war-swap');
+      toast(`已對調第 ${i1 + 1} 棒與第 ${i2 + 1} 棒順序！`, 'success');
       renderAll();
     }
 
     async function revealWar(warId) {
       const war = appState.sectWars.find(w => w.id === warId);
       if (!war || war.status !== 'ready_to_reveal') return;
+      if (war.highStakesStatus === 'pending') { toast('尚待對手確認「加注戰書」後才可翻牌', 'error'); return; }
       if (!isAdmin && !isLeaderOfSect(currentPlayerId, war.sectAId) && !isLeaderOfSect(currentPlayerId, war.sectBId)) { toast('僅雙方掌門或客棧掌櫃可翻牌', 'error'); return; }
       const ok = await askConfirm('確定立即同時翻開雙方暗牌？翻牌後無法再更改出戰順序。', '開賽翻牌', '立即翻牌！', false);
       if (!ok) return;
@@ -6222,11 +7067,20 @@
       const war = appState.sectWars.find(w => w.id === warId);
       if (!war || war.status === 'settled' || war.status === 'cancelled') return;
       if (!isAdmin && !isLeaderOfSect(currentPlayerId, war.sectAId) && !isLeaderOfSect(currentPlayerId, war.sectBId)) return;
-      const ok = await askConfirm('確定取消／流局此場暗牌對賭？（不扣除雙方銀兩）', '取消對賭', '確定流局', true);
+      const ok = await askConfirm('確定取消／流局此場暗牌對賭？（不扣除雙方銀兩；若加注戰書尚待確認將退還 1 張）', '取消對賭', '確定流局', true);
       if (!ok) return;
+      const patches = ['sectWars'];
+      if (war.highStakes && war.highStakesStatus === 'pending' && war.highStakesProposedBy) {
+        const ps = getSectById(war.highStakesProposedBy);
+        if (ps) {
+          ps.highStakesTokens = (ps.highStakesTokens || 0) + 1;
+          addVaultLog(ps.id, 0, 'high_stakes_refund', '加注戰書尚未確認即流局，退還 1 張');
+          patches.push('sects', 'sectVaultLogs');
+        }
+      }
       war.status = 'cancelled';
       war.settledAt = Date.now();
-      await persistPatch(['sectWars']);
+      await persistPatch(patches);
       toast('已取消此場暗牌對賭', 'info');
       renderAll();
     }
@@ -6239,27 +7093,38 @@
       if (!name) { toast('請輸入門派名稱', 'error'); return; }
       if (appState.sects.some(s => s.name === name)) { toast('門派名稱已存在', 'error'); return; }
       const me = getPlayerById(currentPlayerId);
-      if (me && !isAdmin && getLedSect(me.id)) { toast('每位俠客同時只能擔任一派掌門', 'error'); return; }
+      if (me && !isAdmin) {
+        if (me.sectId) { toast('須為散修身分才能創立門派，請先退出目前門派', 'error'); return; }
+        if (getLedSect(me.id)) { toast('每位俠客同時只能擔任一派掌門', 'error'); return; }
+        const cdMs = getSectCreateCooldownRemainingMs(me);
+        if (cdMs > 0) { toast(`創派冷卻中，尚需 ${formatRemainingMs(cdMs)}`, 'error'); return; }
+      }
       const newSect = {
         id: uid('s'), name, color, desc,
         leaderId: me ? me.id : '',
-        silver: SECT_DEFAULT_SILVER,
+        silver: 0,
+        startupGrantClaimed: false,
         scoutTokens: 0,
+        fogTokens: 0,
+        swapTokens: 0,
+        highStakesTokens: 0,
         dailySilverDate: '',
         dailySilverEarned: 0,
+        dailyFunnyDate: '',
+        dailyFunnyCount: 0,
         weeklyKey: '',
         weeklyCounts: {},
         createdAt: Date.now()
       };
       appState.sects.push(newSect);
-      addVaultLog(newSect.id, SECT_DEFAULT_SILVER, 'init', '創派啟動資金');
+      addVaultLog(newSect.id, 0, 'init', `新創門派（滿 ${MIN_SECT_MEMBERS_FOR_SHOP} 位未領過之成員可領 ${SECT_DEFAULT_SILVER} 兩）`);
       if (me) {
         me.sectId = newSect.id;
         appState.sectApplications = appState.sectApplications.filter(a => a.playerId !== me.id);
         appState.sectInvites = appState.sectInvites.filter(i => i.playerId !== me.id);
       }
       await persistPatch(['sects', 'sectVaultLogs', 'players', 'sectApplications', 'sectInvites']);
-      toast(`已創立「${name}」，並獲得啟動銀兩 ${SECT_DEFAULT_SILVER} 兩！`, 'success');
+      toast(`已創立「${name}」！滿 ${MIN_SECT_MEMBERS_FOR_SHOP} 位未領過之成員後可領取 ${SECT_DEFAULT_SILVER} 兩啟動金`, 'success');
       sectTab = 'mine';
       renderAll();
     }
@@ -6357,9 +7222,10 @@
       if (!canManageSect(sectId)) return;
       const p = getPlayerById(pid);
       if (!p) return;
-      const ok = await askConfirm(`確定將「${p.name}」請離門派？`, '請離弟子', '確定請離', true);
+      const ok = await askConfirm(`確定將「${p.name}」請離門派？（請離後 ${SECT_CREATE_COOLDOWN_DAYS} 天內不可自行創派）`, '請離弟子', '確定請離', true);
       if (!ok) return;
       p.sectId = '';
+      p.lastSectLeftAt = Date.now();
       await persistPatch(['players']);
       toast(`已請離 ${p.name}`, 'info');
       renderAll();
@@ -6381,9 +7247,10 @@
     async function leaveMySect() {
       const me = getPlayerById(currentPlayerId);
       if (!me || !me.sectId) return;
-      const ok = await askConfirm('確定退出目前門派，恢復散修身分？', '退出門派', '確定退出', true);
+      const ok = await askConfirm(`確定退出目前門派，恢復散修身分？（退出後 ${SECT_CREATE_COOLDOWN_DAYS} 天內不可創立新門派）`, '退出門派', '確定退出', true);
       if (!ok) return;
       me.sectId = '';
+      me.lastSectLeftAt = Date.now();
       await persistPatch(['players']);
       toast('已退出門派', 'info');
       renderAll();
@@ -6393,22 +7260,26 @@
       if (!canManageSect(sectId)) return;
       const s = getSectById(sectId);
       if (!s) return;
-      const ok = await askConfirm(`確定解散「${s.name}」？全員將恢復散修身分，未結算的暗牌對賭將自動流局。`, '解散門派', '確定解散', true);
+      const ok = await askConfirm(`確定解散「${s.name}」？全員將恢復散修身分（${SECT_CREATE_COOLDOWN_DAYS} 天內不可創派），未結算的暗牌對賭將自動流局。`, '解散門派', '確定解散', true);
       if (!ok) return;
-      appState.players.forEach(p => { if (p.sectId === sectId) p.sectId = ''; });
+      const leftNow = Date.now();
+      appState.players.forEach(p => { if (p.sectId === sectId) { p.sectId = ''; p.lastSectLeftAt = leftNow; } });
       appState.sects = appState.sects.filter(x => x.id !== sectId);
       appState.sectApplications = appState.sectApplications.filter(a => a.sectId !== sectId);
       appState.sectInvites = appState.sectInvites.filter(i => i.sectId !== sectId);
+      (appState.privateBounties || []).forEach(pb => {
+        if (pb.issuerSectId === sectId && pb.status === 'active') pb.status = 'cancelled';
+      });
       appState.sectWars.forEach(w => {
         if ((w.sectAId === sectId || w.sectBId === sectId) && w.status !== 'settled' && w.status !== 'cancelled') {
           w.status = 'cancelled';
-          w.settledAt = Date.now();
+          w.settledAt = leftNow;
         }
       });
       if (adminManagedSectId === sectId) adminManagedSectId = '';
       if (shopActingSectId === sectId) shopActingSectId = '';
       if (manageSectSyncedForId === sectId) { manageSectSyncedForId = ''; manageSectPreviewColor = '#d4d4d8'; }
-      await persistPatch(['sects', 'players', 'sectApplications', 'sectInvites', 'sectWars']);
+      await persistPatch(['sects', 'players', 'sectApplications', 'sectInvites', 'sectWars', 'privateBounties']);
       toast(`已解散「${s.name}」`, 'success');
       sectTab = 'all';
       renderAll();
@@ -6610,7 +7481,7 @@
         }
       } else {
         if (!pw || pw.length < 4) { errEl.textContent = '新增俠客密碼至少 4 碼'; errEl.classList.remove('hidden'); return; }
-        appState.players.push({ id: uid('p'), name, vvId: vv, sectId, passHash: await hashPw(pw), hasXiexiuStamp: hasXiexiu, autoLoginUids: [], createdAt: Date.now() });
+        appState.players.push({ id: uid('p'), name, vvId: vv, sectId, passHash: await hashPw(pw), hasXiexiuStamp: hasXiexiu, startupGrantClaimed: false, lastSectLeftAt: 0, autoLoginUids: [], createdAt: Date.now() });
       }
       await persistPatch(patches);
       closeModal('modal-admin-player');
@@ -6653,6 +7524,18 @@
       appState.events.forEach(e => { e.participants = e.participants.filter(x => x !== pid); });
       const patches = ['players', 'sects', 'sectApplications', 'sectInvites', 'events'];
       if (appState.playerBuffs?.[pid]) { delete appState.playerBuffs[pid]; patches.push('playerBuffs'); }
+      (appState.privateBounties || []).forEach(pb => {
+        if (pb.targetId === pid && pb.status === 'active') {
+          pb.status = 'expired';
+          const issuer = getSectById(pb.issuerSectId);
+          if (issuer) {
+            issuer.silver = getSectSilver(issuer) + pb.reward;
+            addVaultLog(issuer.id, pb.reward, 'private_bounty_refund', `目標帳號已刪除，自動退還懸賞託管銀兩（${p.name}）`);
+            patches.push('sectVaultLogs');
+          }
+          patches.push('privateBounties');
+        }
+      });
       if (appState.wantedBounty?.targetId === pid && appState.wantedBounty.active) {
         appState.wantedBounty.active = false;
         appState.wantedBounty.endedReason = 'cancelled';
@@ -6671,8 +7554,11 @@
       $('ase-modal-title').textContent = s ? '編輯門派／調整銀兩' : '新增門派';
       $('ase-name').value = s ? s.name : '';
       $('ase-desc').value = s ? s.desc : '';
-      $('ase-silver').value = String(s ? getSectSilver(s) : SECT_DEFAULT_SILVER);
+      $('ase-silver').value = String(s ? getSectSilver(s) : 0);
       $('ase-scout').value = String(s ? (s.scoutTokens || 0) : 0);
+      $('ase-fog').value = String(s ? (s.fogTokens || 0) : 0);
+      $('ase-swap').value = String(s ? (s.swapTokens || 0) : 0);
+      $('ase-high-stakes').value = String(s ? (s.highStakesTokens || 0) : 0);
       $('ase-leader').innerHTML = `<option value="">暫無掌門</option>` +
         appState.players.map(p => `<option value="${esc(p.id)}" ${s?.leaderId === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
       $('ase-palette-host').innerHTML = renderPaletteBlock('admin', s ? s.color : '#34d399', s ? s.name : '新門派', s ? s.id : '');
@@ -6685,8 +7571,11 @@
       const name = ($('ase-name').value || '').trim();
       const desc = ($('ase-desc').value || '').trim();
       const leaderId = $('ase-leader').value;
-      const silver = clampInt($('ase-silver')?.value, 0, 999999, SECT_DEFAULT_SILVER);
+      const silver = clampInt($('ase-silver')?.value, 0, 999999, 0);
       const scoutTokens = clampInt($('ase-scout')?.value, 0, 999, 0);
+      const fogTokens = clampInt($('ase-fog')?.value, 0, 999, 0);
+      const swapTokens = clampInt($('ase-swap')?.value, 0, 999, 0);
+      const highStakesTokens = clampInt($('ase-high-stakes')?.value, 0, 999, 0);
       const color = safeSectColor($('ase-color')?.value || '#d4d4d8');
       if (!name) { $('ase-error').textContent = '請輸入門派名稱'; $('ase-error').classList.remove('hidden'); return; }
       if (appState.sects.some(s => s.id !== id && s.name === name)) { $('ase-error').textContent = '門派名稱已存在'; $('ase-error').classList.remove('hidden'); return; }
@@ -6702,13 +7591,22 @@
           const oldSil = getSectSilver(s);
           s.name = name; s.desc = desc; s.leaderId = leaderId; s.color = color;
           s.silver = silver; s.scoutTokens = scoutTokens;
+          s.fogTokens = fogTokens; s.swapTokens = swapTokens; s.highStakesTokens = highStakesTokens;
           if (silver !== oldSil) {
             addVaultLog(s.id, silver - oldSil, 'admin_adjust', '掌櫃手動調整銀兩餘額');
             patches.push('sectVaultLogs');
           }
         }
       } else {
-        const newS = { id: uid('s'), name, desc, leaderId, color, silver, scoutTokens, dailySilverDate: '', dailySilverEarned: 0, weeklyKey: '', weeklyCounts: {}, createdAt: Date.now() };
+        const newS = {
+          id: uid('s'), name, desc, leaderId, color, silver,
+          startupGrantClaimed: silver > 0,
+          scoutTokens, fogTokens, swapTokens, highStakesTokens,
+          dailySilverDate: '', dailySilverEarned: 0,
+          dailyFunnyDate: '', dailyFunnyCount: 0,
+          weeklyKey: '', weeklyCounts: {},
+          createdAt: Date.now()
+        };
         appState.sects.push(newS);
         addVaultLog(newS.id, silver, 'init', '掌櫃建立門派初始銀兩');
         patches.push('sectVaultLogs');
@@ -6778,6 +7676,7 @@
       appState.settings.initialRating = Number($('adm-init').value) || 1000;
       appState.settings.eloK = Number($('adm-k').value) || 40;
       appState.settings.restrictionMode = $('adm-rest').value;
+      appState.settings.outOfRangeAction = 'block';
       appState.settings.requireDoubleConfirm = $('adm-double').checked;
       appState.settings.showAnnouncement = $('adm-ann-show').checked;
       appState.settings.announcementText = $('adm-ann-text').value;
@@ -6870,7 +7769,7 @@
         const parsed = JSON.parse(await file.text());
         appState = normalizeState(parsed);
         if (!appState.adminAuth?.passwordHash && prevAdminAuth?.passwordHash) appState.adminAuth = prevAdminAuth;
-        await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','sectWars','sectVaultLogs','playerBuffs','events','pastSeasons','settings','season','wantedBounty']);
+        await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','sectWars','sectVaultLogs','playerBuffs','privateBounties','events','pastSeasons','settings','season','wantedBounty']);
         toast('已成功匯入備份檔', 'success');
         renderAll();
       } catch (e) {
@@ -6890,7 +7789,7 @@
         const s = JSON.parse(raw);
         appState = normalizeState(s.state || s);
         if (!appState.adminAuth?.passwordHash && prevAdminAuth?.passwordHash) appState.adminAuth = prevAdminAuth;
-        await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','sectWars','sectVaultLogs','playerBuffs','events','pastSeasons','settings','season','wantedBounty']);
+        await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','sectWars','sectVaultLogs','playerBuffs','privateBounties','events','pastSeasons','settings','season','wantedBounty']);
         toast('已還原自動快照', 'success');
         renderAll();
       } catch (_) {
@@ -6953,10 +7852,10 @@
       pickSectPaletteColor, previewSectPaletteColor, typeSectPaletteHex, blurSectPaletteHex,
       selectCreateSectColor, updateCreateSectPreview, selectManageSectColor, selectAseColor, updateAdminSectPreview,
       openMySect, switchSectTab, openManageSect, selectManageSectId, revertManageSectColor, saveManageSectColor,
-      selectShopActingSect, toggleVaultLogsExpanded, toggleAdminSpoilerWar,
-      openShopBuyModal, submitShopPurchase,
-      openWarCreateModal, submitCreateWar, openWarLineupModal, submitWarLineup,
-      useScoutTokenOnWar, revealWar, saveWarBoutScore, settleWar, cancelWar,
+      selectShopActingSect, setShopCategory, toggleVaultLogsExpanded, toggleAdminSpoilerWar,
+      openShopBuyModal, submitShopPurchase, claimSectStartupGrant, refundPrivateBounty,
+      openWarCreateModal, toggleWarHighStakesUi, submitCreateWar, respondWarHighStakes, openWarLineupModal, submitWarLineup,
+      useFogTokenOnWar, useScoutTokenOnWar, openWarSwapModal, submitWarSwap, revealWar, saveWarBoutScore, settleWar, cancelWar,
       submitCreateSect, openSectApplyModal, submitSectApply, approveSectApp, rejectSectApp,
       openSectInviteModal, submitSectInvite, acceptSectInvite, rejectSectInvite, cancelSectInvite,
       kickSectMember, abdicateLeader, leaveMySect, disbandSect, purgeOrphanSectRecords, openSectDetailModal,
