@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20261231-09">
+  <meta name="app-build" content="20270101-01">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
@@ -251,6 +251,110 @@
       white-space: nowrap;
       flex-shrink: 0;
       line-height: 1.2;
+    }
+
+    /* 永久榮譽勳章：直排方印（不使用 :where()，確保不被 Tailwind 重置吃掉樣式） */
+    .honor-stamp {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 0.94;
+      font-size: 0.56rem;
+      font-weight: 900;
+      letter-spacing: 0;
+      border-radius: 0.24rem;
+      padding: 0.13rem 0.19rem;
+      flex-shrink: 0;
+      vertical-align: middle;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    /* 款式 3：銀白色迷你直排方印（預設「鎮魔」） */
+    .honor-stamp-silver {
+      color: #f4f4f5;
+      background: linear-gradient(155deg, rgba(228, 228, 231, 0.24) 0%, rgba(113, 113, 122, 0.18) 55%, rgba(24, 24, 27, 0.92) 100%);
+      border: 1.5px solid #d4d4d8;
+      box-shadow: inset 0 0 0 1px rgba(250, 250, 250, 0.26), 0 0 6px rgba(212, 212, 216, 0.16);
+    }
+    /* 素白底直排方印（「掌門」） */
+    .honor-stamp-leader {
+      color: #09090b;
+      background: #fafafa;
+      border: 1.5px solid #ffffff;
+      box-shadow: inset 0 0 0 1px rgba(9, 9, 11, 0.18);
+    }
+    /* 活動擴充可選：翠綠直排方印 */
+    .honor-stamp-jade {
+      color: #a7f3d0;
+      background: rgba(16, 185, 129, 0.18);
+      border: 1.5px solid #10b981;
+      box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.26);
+    }
+    /* 活動擴充可選：緋紅直排方印（正方無傾斜，區隔「邪修」歪紅印） */
+    .honor-stamp-crimson {
+      color: #fecaca;
+      background: rgba(127, 29, 29, 0.34);
+      border: 1.5px solid #dc2626;
+      box-shadow: inset 0 0 0 1px rgba(220, 38, 38, 0.28);
+    }
+    .honor-stamp-lg {
+      width: 34px;
+      min-height: 44px;
+      font-size: 0.78rem;
+      line-height: 1.05;
+      padding: 0.28rem 0.24rem;
+      border-radius: 0.34rem;
+    }
+    .honor-stamp-sm-text {
+      font-size: 0.48rem;
+      line-height: 0.96;
+    }
+    .honor-stamp-lg.honor-stamp-sm-text {
+      font-size: 0.62rem;
+      line-height: 0.98;
+    }
+
+    /* 個人檔案榮譽勳章牆與勳章圖鑑卡片 */
+    .badge-wall-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.55rem;
+    }
+    @media (min-width: 640px) {
+      .badge-wall-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+    button.badge-tile, .badge-tile {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 0.38rem;
+      padding: 0.68rem 0.5rem;
+      border-radius: 0.78rem;
+      background: #141417;
+      border: 1px solid #27272a;
+      color: #fafafa;
+      cursor: pointer;
+      text-align: center;
+      transition: border-color 0.15s ease, background 0.15s ease;
+      touch-action: manipulation;
+    }
+    button.badge-tile:hover, .badge-tile:hover {
+      border-color: #52525b;
+      background: #1c1c21;
+    }
+    button.badge-tile.equipped, .badge-tile.equipped {
+      border-color: #10b981;
+      background: rgba(16, 185, 129, 0.1);
+    }
+    button.badge-tile.locked, .badge-tile.locked {
+      opacity: 0.56;
+    }
+    button.badge-tile.locked .honor-stamp, .badge-tile.locked .honor-stamp {
+      filter: grayscale(1);
     }
 
     /* 門派銀兩商店 5 款專屬武林迷你徽記 */
@@ -1189,7 +1293,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20261231-09';
+    const APP_BUILD = '20270101-01';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -1224,6 +1328,91 @@
     const PRIVATE_BOUNTY_HOURS = 24;
     const WANTED_HISTORY_MAX = 50;
     const VAULT_LOG_MAX = 150;
+
+    const BADGE_STYLES = [
+      { key: 'silver', zh: '銀白方印（款式 3）', en: 'Silver Seal', cls: 'honor-stamp-silver' },
+      { key: 'leader', zh: '素白方印', en: 'White Seal', cls: 'honor-stamp-leader' },
+      { key: 'jade', zh: '翠綠方印', en: 'Jade Seal', cls: 'honor-stamp-jade' },
+      { key: 'crimson', zh: '緋紅方印', en: 'Crimson Seal', cls: 'honor-stamp-crimson' }
+    ];
+
+    const BADGE_CATEGORIES = [
+      { key: 'all', zh: '全部勳章', en: 'All' },
+      { key: 'tower', zh: '鎮魔塔', en: 'Demon Tower' },
+      { key: 'sect', zh: '門派職務', en: 'Sect Role' },
+      { key: 'solo', zh: '個人賽', en: 'Solo' },
+      { key: 'doubles', zh: '雙打賽', en: 'Doubles' },
+      { key: 'team', zh: '團體賽', en: 'Team' },
+      { key: 'special', zh: '特別榮譽', en: 'Special' }
+    ];
+
+    const DEFAULT_BADGE_DEFS = [
+      {
+        id: 'zhenmo',
+        text: '鎮魔',
+        name: '鎮魔勳章',
+        style: 'silver',
+        category: 'tower',
+        howTo: '參與《鎮魔塔》活動達成通關目標，或由掌櫃一鍵頒發（支援重複套用至歷屆活動）。',
+        repeatable: true,
+        autoByLeader: false,
+        builtin: true,
+        archived: false,
+        createdAt: 0
+      },
+      {
+        id: 'leader',
+        text: '掌門',
+        name: '門派掌門',
+        style: 'leader',
+        category: 'sect',
+        howTo: '擔任在冊門派掌門人期間自動解鎖，可作為名號後方展示勳章；卸任後自動收回。',
+        repeatable: false,
+        autoByLeader: true,
+        builtin: true,
+        archived: false,
+        createdAt: 0
+      },
+      {
+        id: 'solo',
+        text: '魁首',
+        name: '個人賽勳章',
+        style: 'silver',
+        category: 'solo',
+        howTo: '於個人賽取得冠軍或指定名次，由活動結案或掌櫃一鍵頒發（支援重複套用）。',
+        repeatable: true,
+        autoByLeader: false,
+        builtin: true,
+        archived: false,
+        createdAt: 0
+      },
+      {
+        id: 'doubles',
+        text: '雙煞',
+        name: '雙打賽勳章',
+        style: 'silver',
+        category: 'doubles',
+        howTo: '於雙打賽奪冠或達成指定條件，由活動結案或掌櫃一鍵頒發（支援重複套用）。',
+        repeatable: true,
+        autoByLeader: false,
+        builtin: true,
+        archived: false,
+        createdAt: 0
+      },
+      {
+        id: 'team',
+        text: '群雄',
+        name: '團體賽勳章',
+        style: 'silver',
+        category: 'team',
+        howTo: '於門派團體賽奪冠或達成指定條件，由活動結案或掌櫃一鍵頒發（支援重複套用）。',
+        repeatable: true,
+        autoByLeader: false,
+        builtin: true,
+        archived: false,
+        createdAt: 0
+      }
+    ];
 
     const TIERS = [
       { key: 'ascend', zh: '飛昇球聖', en: 'Ascended Saint', min: 1400, max: 99999, range: '1400+' },
@@ -1377,6 +1566,9 @@
         sectWars: [],
         sectVaultLogs: [],
         privateBounties: [],
+        badgeDefs: [],
+        playerBadges: {},
+        equippedBadges: {},
         settings: defaultSettings(),
         season: defaultSeason(),
         adminAuth: { passwordHash: '' }
@@ -1410,6 +1602,8 @@
     let towerEditingFloor = null;
     let adminSubTab = 'players';
     let wantedHistoryExpanded = false;
+    let badgeCatalogFilter = 'all';
+    let badgeDetailPlayerId = '';
 
     let playerStatsMap = {};
     let rankedPlayersCache = [];
@@ -1690,7 +1884,7 @@
         const srvMs = Date.parse(dateStr);
         if (Number.isNaN(srvMs)) return;
         const rtt = Date.now() - t0;
-        serverTimeOffsetMs = (srvMs + rtt / 2) - Date.now();
+        serverTimeOffsetMs = Math.round((srvMs + rtt / 2) - Date.now());
         serverClockSynced = true;
       } catch (_) {}
     }
@@ -1865,7 +2059,9 @@
         ...e,
         participants: Array.isArray(e.participants) ? e.participants : [],
         bracket: Array.isArray(e.bracket) ? e.bracket : [],
-        towerFloors: (e.towerFloors && typeof e.towerFloors === 'object') ? e.towerFloors : {}
+        towerFloors: (e.towerFloors && typeof e.towerFloors === 'object') ? e.towerFloors : {},
+        rewardBadgeId: String(e.rewardBadgeId || ''),
+        doublesTeams: Array.isArray(e.doublesTeams) ? e.doublesTeams : []
       })) : [];
       const pastSeasons = Array.isArray(src.pastSeasons) ? src.pastSeasons : [];
 
@@ -1997,12 +2193,86 @@
         outOfRangeAction: 'block'
       };
 
+      const validBadgeStyles = ['silver', 'leader', 'jade', 'crimson'];
+      const badgeDefs = Array.isArray(src.badgeDefs) ? src.badgeDefs.filter(d => d && d.id).map(d => {
+        const id = String(d.id).trim();
+        const isLeaderDef = id === 'leader';
+        const rawStyle = String(d.style || (isLeaderDef ? 'leader' : 'silver'));
+        const text = String(d.text || (isLeaderDef ? '掌門' : '鎮魔')).trim().slice(0, 4) || (isLeaderDef ? '掌門' : '鎮魔');
+        return {
+          ...d,
+          id,
+          text,
+          name: String(d.name || text).trim().slice(0, 24),
+          style: validBadgeStyles.includes(rawStyle) ? rawStyle : (isLeaderDef ? 'leader' : 'silver'),
+          category: String(d.category || (isLeaderDef ? 'sect' : 'special')),
+          howTo: String(d.howTo || '').trim().slice(0, 120),
+          repeatable: isLeaderDef ? false : (d.repeatable !== undefined ? !!d.repeatable : true),
+          autoByLeader: isLeaderDef,
+          builtin: DEFAULT_BADGE_DEFS.some(x => x.id === id) || !!d.builtin,
+          archived: isLeaderDef ? false : !!d.archived,
+          createdAt: Math.round(toMillis(d.createdAt))
+        };
+      }) : [];
+
+      const playerBadges = {};
+      if (src.playerBadges && typeof src.playerBadges === 'object') {
+        Object.keys(src.playerBadges).forEach(pid => {
+          const map = src.playerBadges[pid];
+          if (!map || typeof map !== 'object') return;
+          const cleanMap = {};
+          Object.keys(map).forEach(bid => {
+            const rec = map[bid];
+            if (!rec || typeof rec !== 'object') return;
+            const rawRecords = Array.isArray(rec.records) ? rec.records.filter(r => r && typeof r === 'object').map(r => ({
+              at: Math.round(toMillis(r.at)),
+              eventId: String(r.eventId || ''),
+              eventTitle: String(r.eventTitle || ''),
+              note: String(r.note || ''),
+              by: String(r.by || '客棧掌櫃')
+            })) : [];
+            const fallbackAt = Math.round(toMillis(rec.grantedAt || rec.firstGrantedAt || rec.at));
+            const records = rawRecords.length ? rawRecords : [{
+              at: fallbackAt,
+              eventId: String(rec.eventId || ''),
+              eventTitle: String(rec.eventTitle || ''),
+              note: String(rec.note || ''),
+              by: String(rec.grantedBy || '客棧掌櫃')
+            }];
+            const positiveTimes = [...records.map(r => r.at), fallbackAt].filter(n => n > 0);
+            const firstAt = Math.round(toMillis(rec.firstGrantedAt)) || (positiveTimes.length ? Math.min(...positiveTimes) : 0);
+            const latestAt = Math.round(toMillis(rec.grantedAt)) || (positiveTimes.length ? Math.max(...positiveTimes) : 0);
+            cleanMap[String(bid)] = {
+              grantedAt: latestAt,
+              firstGrantedAt: firstAt,
+              count: Math.max(records.length, clampInt(rec.count, 1, 999, 1)),
+              eventId: String(rec.eventId || records[records.length - 1]?.eventId || ''),
+              eventTitle: String(rec.eventTitle || records[records.length - 1]?.eventTitle || ''),
+              note: String(rec.note || records[records.length - 1]?.note || ''),
+              grantedBy: String(rec.grantedBy || records[records.length - 1]?.by || '客棧掌櫃'),
+              records
+            };
+          });
+          if (Object.keys(cleanMap).length) playerBadges[String(pid)] = cleanMap;
+        });
+      }
+
+      const equippedBadges = {};
+      if (src.equippedBadges && typeof src.equippedBadges === 'object') {
+        Object.keys(src.equippedBadges).forEach(pid => {
+          const val = src.equippedBadges[pid];
+          if (typeof val === 'string') equippedBadges[String(pid)] = val.trim();
+          else if (val === null) equippedBadges[String(pid)] = '';
+        });
+      }
+
       const season = { ...defaultSeason(), ...(src.season && typeof src.season === 'object' ? src.season : {}) };
       const adminAuth = { passwordHash: String(src.adminAuth?.passwordHash || src.adminPasswordHash || '') };
 
       return {
         players, sects, matches, pendingReports, sectApplications, sectInvites, events, pastSeasons,
         wantedBounty, wantedHistory, leaderBountyLog, playerBuffs, sectWars, sectVaultLogs, privateBounties,
+        badgeDefs, playerBadges, equippedBadges,
         settings: mergedSettings, season, adminAuth
       };
     }
@@ -2176,6 +2446,7 @@
       await persistPatch([
         'players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons',
         'wantedBounty','wantedHistory','leaderBountyLog','playerBuffs','sectWars','sectVaultLogs','privateBounties',
+        'badgeDefs','playerBadges','equippedBadges',
         'settings','season','adminAuth'
       ]);
       toast('已推送至雲端', 'success');
@@ -2544,6 +2815,101 @@
         return { isDouble: false, badgeText: rec, sideA: false, sideB: false, recordedNames: [], unrecordedNames: [nameA, nameB], legacyUnknown: false, manualFlag: false };
       }
       return { isDouble: false, badgeText: '未標記互核', sideA: null, sideB: null, recordedNames: [], unrecordedNames: [], legacyUnknown: true, manualFlag: false };
+    }
+
+    /* ===== 7.5 永久榮譽勳章核心查詢與渲染輔助 ===== */
+    function getBadgeStyleMeta(styleKey) {
+      return BADGE_STYLES.find(s => s.key === styleKey) || BADGE_STYLES[0];
+    }
+
+    function getBadgeCategoryLabel(catKey) {
+      const found = BADGE_CATEGORIES.find(c => c.key === catKey);
+      if (!found) return currentLang === 'en' ? 'Special' : '特別榮譽';
+      return currentLang === 'en' ? found.en : found.zh;
+    }
+
+    function getAllBadgeDefs(includeArchived = false) {
+      const map = new Map();
+      DEFAULT_BADGE_DEFS.forEach(d => map.set(d.id, { ...d }));
+      (Array.isArray(appState.badgeDefs) ? appState.badgeDefs : []).forEach(d => {
+        if (!d || !d.id) return;
+        const base = map.get(d.id) || {};
+        map.set(d.id, { ...base, ...d });
+      });
+      const list = [...map.values()];
+      return includeArchived ? list : list.filter(d => !d.archived);
+    }
+
+    function getBadgeDefById(badgeId) {
+      if (!badgeId) return null;
+      return getAllBadgeDefs(true).find(d => d.id === badgeId) || null;
+    }
+
+    function isPlayerSectLeader(pid) {
+      return !!getLedSect(pid);
+    }
+
+    function getPlayerBadgeRecord(pid, badgeId) {
+      if (!pid || !badgeId) return null;
+      if (badgeId === 'leader') {
+        const led = getLedSect(pid);
+        if (!led) return null;
+        return {
+          auto: true,
+          grantedAt: 0,
+          firstGrantedAt: 0,
+          count: 1,
+          eventId: '',
+          eventTitle: led.name,
+          note: `目前擔任「${led.name}」掌門人，在任期間自動解鎖`,
+          grantedBy: '系統自動判定',
+          records: []
+        };
+      }
+      const map = appState.playerBadges?.[pid];
+      return (map && map[badgeId]) ? map[badgeId] : null;
+    }
+
+    function getPlayerUnlockedBadges(pid) {
+      if (!pid) return [];
+      const defs = getAllBadgeDefs(true);
+      const out = [];
+      defs.forEach(def => {
+        const rec = getPlayerBadgeRecord(pid, def.id);
+        if (rec) out.push({ def, record: rec });
+      });
+      return out;
+    }
+
+    function getEffectiveEquippedBadgeId(pid) {
+      if (!pid) return '';
+      const eqMap = appState.equippedBadges || {};
+      if (Object.prototype.hasOwnProperty.call(eqMap, pid)) {
+        const chosen = String(eqMap[pid] || '');
+        if (!chosen) return '';
+        const def = getBadgeDefById(chosen);
+        const rec = getPlayerBadgeRecord(pid, chosen);
+        return (def && rec) ? chosen : '';
+      }
+      // 未手動切換過的現任掌門維持顯示素白直排「掌門」方印
+      return isPlayerSectLeader(pid) ? 'leader' : '';
+    }
+
+    function renderHonorStampHtml(def, opts = {}) {
+      if (!def || !def.text) return '';
+      const st = getBadgeStyleMeta(def.style);
+      const chars = Array.from(String(def.text).trim()).slice(0, 4);
+      const sizeCls = opts.lg ? 'honor-stamp-lg' : '';
+      const denseCls = chars.length >= 3 ? 'honor-stamp-sm-text' : '';
+      const titleTxt = opts.title || def.name || def.text;
+      return `<span class="honor-stamp ${st.cls} ${sizeCls} ${denseCls}" title="${esc(titleTxt)}">${chars.map(ch => `<span>${esc(ch)}</span>`).join('')}</span>`;
+    }
+
+    function formatBadgeDate(ms) {
+      const n = Math.round(toMillis(ms));
+      if (!n || n <= 0) return '職務期間自動生效';
+      const d = new Date(n);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
 
     /* ===== 8. 積分重算引擎（鎖定賞金快照＋雙倍令／止損符／連勝護脈丹） ===== */
@@ -5529,8 +5895,10 @@
       appState.sectApplications = appState.sectApplications.filter(a => a.playerId !== pid);
       appState.sectInvites = appState.sectInvites.filter(i => i.playerId !== pid);
       appState.events.forEach(e => { e.participants = e.participants.filter(x => x !== pid); });
+      if (appState.playerBadges) delete appState.playerBadges[pid];
+      if (appState.equippedBadges) delete appState.equippedBadges[pid];
       if (currentPlayerId === pid) savePlayerSession('');
-      await persistPatch(['players', 'sects', 'sectApplications', 'sectInvites', 'events', 'wantedBounty', 'wantedHistory']);
+      await persistPatch(['players', 'sects', 'sectApplications', 'sectInvites', 'events', 'wantedBounty', 'wantedHistory', 'playerBadges', 'equippedBadges']);
       toast(`已刪除 ${p.name}`, 'success'); renderAll();
     }
 
@@ -5657,10 +6025,19 @@
     async function importBackupJson(input) {
       const file = input?.files?.[0]; if (!file) return;
       try {
-        saveSnapshot(); const prevAdmin = appState.adminAuth;
-        appState = normalizeState(JSON.parse(await file.text()));
+        saveSnapshot();
+        const prevAdmin = appState.adminAuth;
+        const prevBadgeDefs = appState.badgeDefs;
+        const prevPlayerBadges = appState.playerBadges;
+        const prevEquippedBadges = appState.equippedBadges;
+        const parsed = JSON.parse(await file.text());
+        const parsedObj = (parsed && typeof parsed === 'object') ? parsed : {};
+        appState = normalizeState(parsedObj);
         if (!appState.adminAuth?.passwordHash && prevAdmin?.passwordHash) appState.adminAuth = prevAdmin;
-        await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons','wantedBounty','wantedHistory','leaderBountyLog','playerBuffs','sectWars','sectVaultLogs','privateBounties','settings','season']);
+        if (!Object.prototype.hasOwnProperty.call(parsedObj, 'badgeDefs') && prevBadgeDefs?.length) appState.badgeDefs = prevBadgeDefs;
+        if (!Object.prototype.hasOwnProperty.call(parsedObj, 'playerBadges') && prevPlayerBadges && Object.keys(prevPlayerBadges).length) appState.playerBadges = prevPlayerBadges;
+        if (!Object.prototype.hasOwnProperty.call(parsedObj, 'equippedBadges') && prevEquippedBadges && Object.keys(prevEquippedBadges).length) appState.equippedBadges = prevEquippedBadges;
+        await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons','wantedBounty','wantedHistory','leaderBountyLog','playerBuffs','sectWars','sectVaultLogs','privateBounties','badgeDefs','playerBadges','equippedBadges','settings','season']);
         toast('已成功匯入備份檔', 'success'); renderAll();
       } catch (_) { toast('匯入失敗：JSON 格式錯誤', 'error'); } finally { input.value = ''; }
     }
@@ -5668,10 +6045,19 @@
       const raw = localStorage.getItem(KEY_BACKUP); if (!raw) { toast('本機尚無自動快照', 'error'); return; }
       const ok = await askConfirm('確定還原至上一次本機自動快照？', '還原快照', '確定還原', true); if (!ok) return;
       try {
-        const prevAdmin = appState.adminAuth; const s = JSON.parse(raw);
-        appState = normalizeState(s.state || s);
+        const prevAdmin = appState.adminAuth;
+        const prevBadgeDefs = appState.badgeDefs;
+        const prevPlayerBadges = appState.playerBadges;
+        const prevEquippedBadges = appState.equippedBadges;
+        const s = JSON.parse(raw);
+        const snapObj = (s.state || s);
+        const safeObj = (snapObj && typeof snapObj === 'object') ? snapObj : {};
+        appState = normalizeState(safeObj);
         if (!appState.adminAuth?.passwordHash && prevAdmin?.passwordHash) appState.adminAuth = prevAdmin;
-        await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons','wantedBounty','wantedHistory','leaderBountyLog','playerBuffs','sectWars','sectVaultLogs','privateBounties','settings','season']);
+        if (!Object.prototype.hasOwnProperty.call(safeObj, 'badgeDefs') && prevBadgeDefs?.length) appState.badgeDefs = prevBadgeDefs;
+        if (!Object.prototype.hasOwnProperty.call(safeObj, 'playerBadges') && prevPlayerBadges && Object.keys(prevPlayerBadges).length) appState.playerBadges = prevPlayerBadges;
+        if (!Object.prototype.hasOwnProperty.call(safeObj, 'equippedBadges') && prevEquippedBadges && Object.keys(prevEquippedBadges).length) appState.equippedBadges = prevEquippedBadges;
+        await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons','wantedBounty','wantedHistory','leaderBountyLog','playerBuffs','sectWars','sectVaultLogs','privateBounties','badgeDefs','playerBadges','equippedBadges','settings','season']);
         toast('已還原自動快照', 'success'); renderAll();
       } catch (_) { toast('快照損毀，還原失敗', 'error'); }
     }
