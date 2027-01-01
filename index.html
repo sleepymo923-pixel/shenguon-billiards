@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270102-33">
+  <meta name="app-build" content="20270102-34">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <script>
     // manifest / 圖示只在正式網站 (http/https) 載入；本機 file:// 開啟時跳過，避免 CORS 錯誤
@@ -1632,7 +1632,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270102-33';
+    const APP_BUILD = '20270102-34';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -2303,12 +2303,24 @@
           liveBuildDetected = m[1];
           const b = $('stale-build-banner');
           if (b) b.classList.remove('hidden');
+          maybeForceReloadForNewBuild(m[1]);
           return false;
         }
         return true;
       } catch (_) {
         return true;
       }
+    }
+
+    function maybeForceReloadForNewBuild(newBuild) {
+      try {
+        if ($('coin-rain-host') || $('gift-popup-host')) return; // 散花/紅包進行中先不重整，下次檢查再說
+        const key = 'force-reloaded-' + newBuild;
+        if (sessionStorage.getItem(key)) return;
+        sessionStorage.setItem(key, '1');
+        toast('客棧已更新，正在重新整理…', 'success');
+        setTimeout(() => { window.location.reload(); }, 800);
+      } catch (_) {}
     }
 
     /* ===== 3. 原版加鹽密碼驗證（100% 保留 'shenguon-inn::'） ===== */
@@ -10151,6 +10163,7 @@
       initFirebaseIfConfigured();
       syncServerClock();
       checkLiveAppBuild();
+      setInterval(() => { checkLiveAppBuild(); }, 60000);
       if (wantedTickTimer) clearInterval(wantedTickTimer);
       processAutoConfirmPendingReports();
       wantedTickTimer = setInterval(() => { updateWantedCountdowns(); processAutoConfirmPendingReports(); checkWantedExpiryAndRefill(); }, 30000);
