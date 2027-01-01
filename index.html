@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270101-14">
+  <meta name="app-build" content="20270101-18">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
@@ -1510,7 +1510,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270101-14';
+    const APP_BUILD = '20270101-18';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -4669,6 +4669,10 @@
       try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) { window.scrollTo(0, 0); }
     }
 
+    function getOpenBetsCount() {
+      return (Array.isArray(appState.snackBets) ? appState.snackBets : []).filter(b => b && b.status === 'open').length;
+    }
+
     function renderDrawerNav() {
       const isEn = currentLang === 'en';
       const me = getPlayerById(currentPlayerId);
@@ -4678,7 +4682,8 @@
       const eventAlertCnt = hasNewEventsUpdate() ? 1 : 0;
       const unverifiedCnt = isAdmin ? getVisibleMatches().filter(m => !getMatchRecordInfo(m).isDouble).length : 0;
       $('drawer-title').textContent = isEn ? 'Menu' : '客棧目錄';
-      const sectMenuBadge = sectCnt + (canManageAnyFaction() ? getValidFactionInvites().length : 0);
+      const openBetCnt = getOpenBetsCount();
+      const sectMenuBadge = sectCnt + (canManageAnyFaction() ? getValidFactionInvites().length : 0) + openBetCnt;
       const items = [
         { id: 'home', icon: 'fa-house', label: isEn ? 'Overview' : '首頁總覽', badge: myFactionInvCnt },
         { id: 'leaderboard', icon: 'fa-crown', label: isEn ? 'Rankings' : '江湖英雄榜', badge: 0 },
@@ -4709,7 +4714,7 @@
       $('footer-copy').textContent = isEn ? 'Shenguon Inn・Classic 8-Ball Ranking System' : '神棍客棧・經典 8 球武林排位賽系統';
       updateCloudBadge();
 
-      const totalBadge = getSectActionCount() + getPendingReportsForUser().length + (hasNewEventsUpdate() ? 1 : 0) + getPendingFactionInviteCountForUser();
+      const totalBadge = getSectActionCount() + getPendingReportsForUser().length + (hasNewEventsUpdate() ? 1 : 0) + getPendingFactionInviteCountForUser() + getOpenBetsCount();
       const badgeEl = $('drawer-trigger-badge');
       if (badgeEl) { badgeEl.textContent = String(totalBadge); badgeEl.classList.toggle('hidden', totalBadge <= 0); }
 
@@ -5396,9 +5401,48 @@
       const canBet = isAdmin || !!led;
       const mySect = isAdmin ? (getSectById(shopSelectedSectId) || led || appState.sects[0] || null) : (led || null);
 
+      const warCandidates = [...(appState.sectWars || [])].reverse().slice(0, 6);
+      const activeEventsList = (appState.events || []).filter(e => e.status === 'active' || e.status === 'open');
+      const allEventCandidates = activeEventsList.length ? activeEventsList : (appState.events || []).slice(0, 6);
+
+      const warQuickHtml = warCandidates.length ? `
+        <div class="rounded-lg bg-zinc-900/90 border border-zinc-800 p-2 space-y-1.5">
+          <div class="text-[11px] text-zinc-400 font-bold"><i class="fa-solid fa-chess-knight mr-1 text-emerald-400"></i>偵測到暗牌對賭（點擊帶入）：</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${warCandidates.map(w => {
+              const nA = getSectById(w.sectAId)?.name || '甲方';
+              const nB = getSectById(w.sectBId)?.name || '乙方';
+              const stLbl = w.status === 'settled' ? '已結算' : w.status === 'cancelled' ? '已取消' : '進行中';
+              return `<button type="button" class="btn btn-secondary py-0.5 px-2 text-[10px]" onclick="fillBetFromWar('${jsArg(w.id)}')">${esc(nA)} vs ${esc(nB)}（${stLbl}）</button>`;
+            }).join('')}
+          </div>
+        </div>` : '';
+
+      const eventQuickHtml = allEventCandidates.length ? `
+        <div class="rounded-lg bg-zinc-900/90 border border-zinc-800 p-2 space-y-1.5">
+          <div class="text-[11px] text-zinc-400 font-bold"><i class="fa-solid fa-star mr-1 text-amber-300"></i>偵測到${activeEventsList.length ? '進行／報名中' : '近期'}活動賽事（點擊一鍵帶入標題與參加者）：</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${allEventCandidates.map(ev => {
+              const stLbl = ev.status === 'active' ? '進行中' : ev.status === 'open' ? '報名中' : eventStatusLabel(ev.status);
+              const pCnt = Array.isArray(ev.participants) ? ev.participants.length : 0;
+              return `<button type="button" class="btn btn-secondary py-0.5 px-2 text-[10px]" onclick="fillBetFromEvent('${jsArg(ev.id)}')">${esc(ev.title)}（${stLbl}・${pCnt}人）</button>`;
+            }).join('')}
+          </div>
+        </div>` : '';
+
+      const sectQuickChips = (appState.sects || []).map(s =>
+        `<button type="button" class="chip py-0.5 px-2 text-[10px]" onclick="appendBetOption('${jsArg(s.name)}')">+ ${esc(s.name)}</button>`
+      ).join('');
+
+      const playerQuickChips = (appState.players || []).map(p =>
+        `<button type="button" class="chip py-0.5 px-2 text-[10px]" onclick="appendBetOption('${jsArg(p.name)}')">+ ${esc(p.name)}</button>`
+      ).join('');
+
       const createCard = isAdmin ? `
         <div class="card-inset border-emerald-500/40 space-y-2.5 text-xs">
           <div class="font-black text-white"><i class="fa-solid fa-plus mr-1.5 text-emerald-400"></i>掌櫃開設新競猜盤口（門派靈石彩池）</div>
+          ${warQuickHtml}
+          ${eventQuickHtml}
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <input id="bet-new-title" type="text" maxlength="40" class="input-field text-xs" placeholder="盤口標題（例：冬季個人賽冠軍 / 甲派 vs 乙派）">
             <select id="bet-new-cat" class="input-field text-xs">
@@ -5407,8 +5451,19 @@
               <option value="other">其他江湖競猜</option>
             </select>
           </div>
-          <div>
-            <input id="bet-new-opts" type="text" class="input-field text-xs" placeholder="競猜選項（用逗號分隔，例：甲派勝, 乙派勝  或  睡睡, 小周董, 東尼）">
+          <div class="space-y-1.5">
+            <div class="flex items-center gap-1.5">
+              <input id="bet-new-opts" type="text" class="input-field text-xs flex-1" placeholder="競猜選項（用逗號分隔，可直接點下方門派／參加者加入）">
+              <button type="button" class="btn btn-secondary py-1 px-2 text-[10px] shrink-0" onclick="if($('bet-new-opts'))$('bet-new-opts').value=''">清空選項</button>
+            </div>
+            ${sectQuickChips ? `<div class="space-y-1">
+              <div class="text-[10px] text-zinc-400">快速加入門派：</div>
+              <div class="flex flex-wrap gap-1">${sectQuickChips}</div>
+            </div>` : ''}
+            ${playerQuickChips ? `<div class="space-y-1">
+              <div class="text-[10px] text-zinc-400">快速加入俠客／參加者：</div>
+              <div class="flex flex-wrap gap-1 max-h-24 overflow-y-auto pr-0.5">${playerQuickChips}</div>
+            </div>` : ''}
           </div>
           <div class="flex justify-end">
             <button type="button" class="btn btn-cta text-xs py-1 px-3.5" onclick="createSnackBet()">開設盤口</button>
@@ -5516,6 +5571,46 @@
       await persistPatch(['snackBets']);
       toast('已開設靈石競猜盤口！', 'success');
       renderAll();
+    }
+
+    function fillBetFromWar(warId) {
+      const w = (appState.sectWars || []).find(x => x.id === warId);
+      if (!w) return;
+      const nA = getSectById(w.sectAId)?.name || '甲方';
+      const nB = getSectById(w.sectBId)?.name || '乙方';
+      if ($('bet-new-title')) $('bet-new-title').value = `暗牌對賭：${nA} vs ${nB}`;
+      if ($('bet-new-cat')) $('bet-new-cat').value = 'war';
+      if ($('bet-new-opts')) $('bet-new-opts').value = `${nA} 勝, ${nB} 勝`;
+      toast('已帶入暗牌對賭選項，可直接按「開設盤口」', 'info');
+    }
+
+    function appendBetOption(label) {
+      const val = String(label || '').trim();
+      const inp = $('bet-new-opts');
+      if (!inp || !val) return;
+      const cur = inp.value.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+      if (cur.includes(val)) { toast(`選項「${val}」已存在`, 'info'); return; }
+      cur.push(val);
+      inp.value = cur.join(', ');
+    }
+
+    function fillBetFromEvent(eventId) {
+      const ev = (appState.events || []).find(x => x.id === eventId);
+      if (!ev) return;
+      if ($('bet-new-title')) $('bet-new-title').value = `${ev.title} 冠軍競猜`;
+      if ($('bet-new-cat')) $('bet-new-cat').value = 'event';
+      let names = [];
+      if (ev.type === 'doubles' && Array.isArray(ev.doublesTeams) && ev.doublesTeams.length) {
+        names = ev.doublesTeams.map(t => {
+          const n1 = t.p1Id ? (getPlayerById(t.p1Id)?.name || '') : '';
+          const n2 = t.p2Id ? (getPlayerById(t.p2Id)?.name || '') : '';
+          return t.name ? t.name : [n1, n2].filter(Boolean).join('&');
+        }).filter(Boolean);
+      } else if (Array.isArray(ev.participants) && ev.participants.length) {
+        names = ev.participants.map(pid => getPlayerById(pid)?.name || '').filter(Boolean);
+      }
+      if ($('bet-new-opts') && names.length) $('bet-new-opts').value = names.join(', ');
+      toast(`已帶入「${ev.title}」${names.length ? `（${names.length} 個選項）` : '（尚無報名名單，可點下方快速加入）'}`, 'info');
     }
 
     async function placeSnackBet(betId, optionId) {
@@ -5968,15 +6063,16 @@
       const myInvites = currentPlayerId ? getValidInvites(currentPlayerId) : [];
       const activeWarsCnt = appState.sectWars.filter(isActiveSectWar).length;
 
+      const factionInviteBadge = getValidFactionInvites().length;
+      const openBetBadge = getOpenBetsCount();
       const tabs = `
         <div class="category-tabs">
+          ${(appState.settings.allowPlayerCreateSect || isAdmin) ? `<button type="button" class="chip ${sectTab === 'create' ? 'active' : ''}" onclick="switchSectTab('create')"><i class="fa-solid fa-plus text-[10px]"></i>創立門派</button>` : ''}
           <button type="button" class="chip ${sectTab === 'all' ? 'active' : ''}" onclick="switchSectTab('all')">所有門派 (${appState.sects.length})</button>
           <button type="button" class="chip ${sectTab === 'mine' ? 'active' : ''}" onclick="switchSectTab('mine')">我的門派${myInvites.length ? `<span class="badge-inline">${myInvites.length}</span>` : ''}</button>
           ${canManageAny ? `<button type="button" class="chip ${sectTab === 'manage' ? 'active' : ''}" onclick="switchSectTab('manage')">掌門事務${manageBadge > 0 ? `<span class="badge-inline">${manageBadge}</span>` : ''}</button>` : ''}
-          ${canManageAnyFaction() ? `<button type="button" class="chip ${sectTab === 'faction' ? 'active' : ''}" onclick="switchSectTab('faction')">陣營管理</button>` : ''}
-          ${(appState.settings.allowPlayerCreateSect || isAdmin) ? `<button type="button" class="chip ${sectTab === 'create' ? 'active' : ''}" onclick="switchSectTab('create')"><i class="fa-solid fa-plus text-[10px]"></i>創立門派</button>` : ''}
-          <button type="button" class="chip ${sectTab === 'wars' ? 'active' : ''}" onclick="switchSectTab('wars')"><i class="fa-solid fa-chess-knight text-[11px]"></i>暗牌對賭${activeWarsCnt > 0 ? ` <span class="tabular-nums">(${activeWarsCnt})</span>` : ''}</button>
-          <button type="button" class="chip ${sectTab === 'betting' ? 'active' : ''}" onclick="switchSectTab('betting')"><i class="fa-solid fa-dice text-[11px]"></i>靈石競猜</button>
+          ${canManageAnyFaction() ? `<button type="button" class="chip ${sectTab === 'faction' ? 'active' : ''}" onclick="switchSectTab('faction')">陣營管理${factionInviteBadge > 0 ? `<span class="badge-inline">${factionInviteBadge}</span>` : ''}</button>` : ''}
+          <button type="button" class="chip ${sectTab === 'betting' ? 'active' : ''}" onclick="switchSectTab('betting')"><i class="fa-solid fa-dice text-[11px]"></i>靈石競猜${openBetBadge > 0 ? `<span class="badge-inline">${openBetBadge}</span>` : ''}</button>
           <button type="button" class="chip ${sectTab === 'shop' ? 'active' : ''}" onclick="switchSectTab('shop')"><i class="fa-solid fa-store text-[11px]"></i>靈石商店</button>
         </div>`;
 
@@ -5987,8 +6083,6 @@
         body = renderFactionView();
       } else if (sectTab === 'betting') {
         body = renderBettingTabHtml();
-      } else if (sectTab === 'wars') {
-        body = renderWarsTabHtml();
       } else if (sectTab === 'all') {
         body = `<h2 class="text-sm font-black text-white m-0"><i class="fa-solid fa-flag mr-1.5 text-zinc-400"></i>門派名冊 (${appState.sects.length})</h2>` +
           (sectStatsCache.length ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">${sectStatsCache.map(row => {
@@ -6655,6 +6749,9 @@
       const tabs = `<div class="category-tabs">${[['all', '全部'], ['open', '報名中'], ['active', '進行中'], ['draft', '籌備草稿'], ['closed', '已結案']].map(([k, lbl]) => `<button type="button" class="chip ${eventsFilter === k ? 'active' : ''}" onclick="setEventsFilter('${k}')">${lbl} (${cnt(k)})</button>`).join('')}</div>`;
       return `
         ${tabs}
+        <section class="card space-y-3.5">
+          ${renderWarsTabHtml()}
+        </section>
         <section class="card space-y-3.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-sm font-black text-white m-0"><i class="fa-solid fa-star mr-1.5 text-zinc-400"></i>活動賽事 (${list.length})</h2>
@@ -8524,7 +8621,7 @@
       openSectInviteModal, submitSectInvite, acceptSectInvite, rejectSectInvite, cancelSectInvite,
       kickSectMember, abdicateLeader, leaveMySect, disbandSect, purgeOrphanSectRecords, openSectDetailModal,
       createSnackBet, placeSnackBet, toggleSnackBetLock, settleSnackBet, cancelSnackBet, deleteSnackBet,
-      contributeSpiritStonesToSect, buyPersonalShopItem,
+      contributeSpiritStonesToSect, buyPersonalShopItem, appendBetOption, fillBetFromEvent, fillBetFromWar,
       openShopBuyModal, confirmShopBuy, refundPrivateBounty,
       openWarCreateModal, submitCreateWar, respondWarRaise, openWarLineupModal, submitWarLineup,
       useFogInWar, useSpyInWar, revealSectWar, openWarSwapModal, confirmWarSwap, setWarGameWinner, settleSectWar, cancelSectWar,
