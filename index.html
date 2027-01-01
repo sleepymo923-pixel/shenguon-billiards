@@ -4055,6 +4055,7 @@
       const wg = ensureWealthGodState();
       const rp = getActiveHiddenPacket();
       if (!rp) { syncHiddenRedPacket(); return; }
+      if (rp.claims.some(c => c.pid === currentPlayerId)) { toast('你已經領過這輪紅包了，留給還沒拿的人', 'error'); return; }
       const amount = rp.perAmount || 50;
       rp.claims.push({ pid: currentPlayerId, name: getPlayerById(currentPlayerId).name, amount, at: Math.round(getNowMs()) });
       rp.remaining = Math.max(0, (rp.remaining || rp.total) - amount);
