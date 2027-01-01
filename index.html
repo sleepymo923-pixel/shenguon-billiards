@@ -301,7 +301,7 @@
     .gift-popup-overlay { position: fixed; inset: 0; z-index: 130; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(9,9,11,0.6); backdrop-filter: blur(1px); -webkit-backdrop-filter: blur(1px); touch-action: none; }
     .gift-popup-env { width: 170px; height: 238px; padding: 0; border: 0; background: transparent; cursor: pointer; filter: drop-shadow(0 0 22px rgba(239,68,68,0.65)); transition: transform 0.15s ease; animation: giftEnvIn 0.35s ease; }
     .gift-popup-env:active { transform: scale(0.96); }
-    .gift-popup-env.opened { transform: scale(1.12); }
+    .gift-popup-env.opened { transform: scale(1.15) rotate(-3deg); }
     @keyframes giftEnvIn { from { transform: translateY(26px) scale(0.9); opacity: 0; } to { transform: translateY(0) scale(1); opacity: 1; } }
     .coin-rain-title { position: absolute; top: 12%; left: 50%; transform: translateX(-50%); text-align: center; pointer-events: none; }
     .coin-rain-coin { position: absolute; top: -60px; width: 46px; height: 46px; border-radius: 9999px; border: 2px solid #facc15; background: rgba(250,204,21,0.07); cursor: pointer; pointer-events: auto; padding: 0; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 18px rgba(250,204,21,0.55), inset 0 0 12px rgba(250,204,21,0.25); animation-name: coinFall; animation-timing-function: linear; animation-iteration-count: infinite; }
@@ -4161,6 +4161,8 @@
       renderAll();
     }
     let coinRainShownId = '';
+    let coinRainSettleShownId = '';
+    let coinRainSettleDismissedId = '';
     let coinRainTimer = null;
     function syncCoinRainOverlay() {
       const rain = appState.wealthGod?.coinRain;
@@ -4168,10 +4170,29 @@
         && !rain.claims.some(c => c.pid === currentPlayerId);
       let host = $('coin-rain-host');
       if (!active) {
-        if (host) host.remove();
-        coinRainShownId = '';
         if (coinRainTimer) { clearInterval(coinRainTimer); coinRainTimer = null; }
         if (rain && getNowMs() > rain.endsAt) submitCoinRainResult();
+        const participated = rain && coinRainLocalId === rain.id && currentPlayerId && getPlayerById(currentPlayerId);
+        if (participated && coinRainSettleDismissedId !== rain.id) {
+          if (host && coinRainSettleShownId === rain.id) return;
+          if (host) host.remove();
+          coinRainSettleShownId = rain.id;
+          coinRainShownId = '';
+          host = document.createElement('div');
+          host.id = 'coin-rain-host';
+          host.className = 'coin-rain-overlay';
+          host.innerHTML = `<div class="coin-rain-title" style="top:50%;transform:translate(-50%,-50%)">
+              <div class="text-2xl sm:text-3xl font-black" style="color:#fde047;text-shadow:0 0 14px rgba(250,204,21,0.8)">仙女散花結束</div>
+              <div class="text-sm text-zinc-200 mt-4">你一共點到 <b style="color:#fde68a">${coinRainLocalCount} 顆金幣</b></div>
+              <div class="text-xl font-black mt-1.5" style="color:#fde68a">+${coinRainLocalCount} 個人靈石</div>
+              <div class="text-[11px] text-zinc-400 mt-5">點任意處離開</div>
+            </div>`;
+          host.addEventListener('click', () => { coinRainSettleDismissedId = rain.id; coinRainSettleShownId = ''; host.remove(); });
+          document.body.appendChild(host);
+          return;
+        }
+        if (host) host.remove();
+        coinRainShownId = '';
         return;
       }
       if (host && coinRainShownId === rain.id) return;
@@ -4213,19 +4234,24 @@
       host.id = 'gift-popup-host';
       host.className = 'gift-popup-overlay';
       host.innerHTML = `<div class="text-sm font-black" style="color:#fde68a;text-shadow:0 0 10px rgba(250,204,21,0.7)">${esc(gift.byName || '財神')} 發紅包給你</div>
-        <button type="button" class="gift-popup-env" onclick="openGiftPopup(this)" aria-label="打開紅包">
-          <svg viewBox="0 0 30 42" width="170" height="238"><rect x="1" y="1" width="28" height="40" rx="3" fill="rgba(127,29,29,0.55)" stroke="#f87171" stroke-width="1.2"/><path d="M1 3 L15 16 L29 3" fill="none" stroke="#f87171" stroke-width="1"/><circle cx="15" cy="26" r="7" fill="rgba(250,204,21,0.15)" stroke="#facc15" stroke-width="1"/><text x="15" y="29.5" text-anchor="middle" font-size="8" font-weight="900" fill="#fde68a">福</text></svg>
+        <button type="button" class="gift-popup-env" onclick="openGiftPopup(this,event)" aria-label="打開紅包">
+          <svg viewBox="0 0 30 42" width="170" height="238"><rect x="1" y="1" width="28" height="40" rx="3" fill="rgba(127,29,29,0.55)" stroke="#f87171" stroke-width="1.2"/><path d="M1 3 L15 16 L29 3" fill="none" stroke="#f87171" stroke-width="1"/><path class="gift-flap" d="M1 3 L15 16 L29 3" fill="rgba(127,29,29,0.85)" stroke="#facc15" stroke-width="0.8" style="display:none"/><circle cx="15" cy="26" r="7" fill="rgba(250,204,21,0.15)" stroke="#facc15" stroke-width="1"/><text x="15" y="29.5" text-anchor="middle" font-size="8" font-weight="900" fill="#fde68a">福</text></svg>
         </button>
         <div id="gift-popup-msg" class="text-sm text-zinc-200 text-center px-6">點紅包打開</div>`;
       host.addEventListener('click', e => { if (host.dataset.opened === '1') closeGiftPopup(); });
       document.body.appendChild(host);
     }
-    function openGiftPopup(btn) {
+    function openGiftPopup(btn, ev) {
+      if (ev) ev.stopPropagation();
       const host = $('gift-popup-host');
       if (!host || host.dataset.opened === '1') return;
       const gift = [...(appState.wealthGod?.gifts || [])].reverse().find(g => g.id === giftPopupShownId);
       host.dataset.opened = '1';
-      if (btn) btn.classList.add('opened');
+      if (btn) {
+        btn.classList.add('opened');
+        const flap = btn.querySelector('.gift-flap');
+        if (flap) flap.style.display = 'block';
+      }
       const msg = $('gift-popup-msg');
       if (msg && gift) msg.innerHTML = `<b style="color:#fde68a">+${gift.amount} 個人靈石</b>${gift.note ? `・${esc(gift.note)}` : ''}<br><span class="text-[11px] text-zinc-400">點任意處關閉</span>`;
     }
