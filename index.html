@@ -1983,6 +1983,7 @@
     let activeEventId = '';
     let towerEditingFloor = null;
     let adminSubTab = 'players';
+    let adminPlayerFactionFilter = 'all';
     let wantedHistoryExpanded = false;
     let badgeCatalogFilter = 'all';
     let factionFilter = 'all';
@@ -8278,6 +8279,7 @@
 
     /* ===== 18. 視圖：客棧掌櫃後台 ===== */
     function switchAdminSubTab(tab) { adminSubTab = tab; renderAll(); }
+    function setAdminPlayerFactionFilter(f) { adminPlayerFactionFilter = f || 'all'; renderAll(); }
     function toggleWantedHistoryExpand() { wantedHistoryExpanded = !wantedHistoryExpanded; renderAll(); }
 
     function renderWantedConsoleHtml() {
@@ -8615,11 +8617,24 @@
             <div class="text-[10px] text-zinc-400">選擇「全體在冊俠客」並按「發放 / 調整」，可一次替所有人加／扣靈石；選擇單一俠客可用「設為」直接指定餘額。</div>
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-sm font-black text-white m-0">俠客名冊與陣營前置印管理（無／邪修／正派）</h3><button type="button" class="btn btn-cta text-xs py-1.5 px-3" onclick="openAdminPlayerModal('')">+ 新增俠客</button></div>
+          <div class="category-tabs">
+            ${[['all', '全部俠客'], ['zhengpai', '正派'], ['xiexiu', '邪修'], ['none', '無印']].map(([k, label]) => {
+              const cnt = k === 'all' ? rankedPlayersCache.length : rankedPlayersCache.filter(pl => {
+                const f = pl.hasXiexiuStamp || appState.factionLeaders?.evilLeaderId === pl.id ? 'xiexiu' : (pl.hasZhengpaiStamp || appState.factionLeaders?.righteousLeaderId === pl.id ? 'zhengpai' : 'none');
+                return f === k;
+              }).length;
+              return `<button type="button" class="chip ${adminPlayerFactionFilter === k ? 'active' : ''}" onclick="setAdminPlayerFactionFilter('${k}')">${label} (${cnt})</button>`;
+            }).join('')}
+          </div>
           <div class="space-y-1.5">
-            ${rankedPlayersCache.map(p => {
+            ${rankedPlayersCache.filter(p => {
+              if (adminPlayerFactionFilter === 'all') return true;
+              const f = p.hasXiexiuStamp || appState.factionLeaders?.evilLeaderId === p.id ? 'xiexiu' : (p.hasZhengpaiStamp || appState.factionLeaders?.righteousLeaderId === p.id ? 'zhengpai' : 'none');
+              return f === adminPlayerFactionFilter;
+            }).map(p => {
               const st = playerStatsMap[p.id], vv = extractVvId(p);
               const fac = p.hasXiexiuStamp ? 'xiexiu' : (p.hasZhengpaiStamp ? 'zhengpai' : 'none');
-              return `<div class="card-inset flex flex-wrap items-center justify-between gap-2 text-xs"><div class="min-w-0 space-y-0.5"><div class="flex items-center flex-wrap gap-1.5">${renderPlayerInline(p)} <span class="font-bold text-white tabular-nums">${st.rating}分</span> <span class="pill-tag border-emerald-500/50 text-emerald-300 py-0 text-[10px] tabular-nums"><i class="fa-solid fa-coins mr-1"></i>${getPlayerSpiritStones(p.id)} 靈石</span></div>${vv ? `<div class="text-[11px] text-zinc-500 tabular-nums">VV:${esc(vv)}</div>` : ''}</div><div class="flex flex-wrap items-center gap-1.5 shrink-0"><div class="inline-flex items-center gap-1 p-0.5 rounded-lg bg-zinc-950 border border-zinc-800"><button type="button" class="btn ${fac === 'none' ? 'btn-primary' : 'btn-secondary'} py-0.5 px-2 text-[10px]" onclick="setPlayerFaction('${jsArg(p.id)}','none')">無</button><button type="button" class="btn ${fac === 'xiexiu' ? 'btn-danger-outline' : 'btn-secondary'} py-0.5 px-2 text-[10px]" onclick="setPlayerFaction('${jsArg(p.id)}','xiexiu')">邪修</button><button type="button" class="btn ${fac === 'zhengpai' ? 'btn-cta' : 'btn-secondary'} py-0.5 px-2 text-[10px]" onclick="setPlayerFaction('${jsArg(p.id)}','zhengpai')">正派</button></div><button type="button" class="btn btn-secondary py-1 px-2 text-[11px]" onclick="openAdminPlayerModal('${jsArg(p.id)}')">編輯</button><button type="button" class="btn btn-secondary py-1 px-2 text-[11px]" onclick="resetPlayerStats('${jsArg(p.id)}')">重置分數</button><button type="button" class="btn btn-danger-outline py-1 px-2 text-[11px]" onclick="deletePlayer('${jsArg(p.id)}')">刪除</button></div></div>`;
+              return `<div class="card-inset flex flex-wrap items-center justify-between gap-2 text-xs"><div class="min-w-0 space-y-0.5"><div class="flex items-center flex-wrap gap-1.5">${renderPlayerInline(p)} <span class="font-bold text-white tabular-nums">${st.rating}分</span> <span class="pill-tag ${isWealthGod(p.id) ? 'border-yellow-400/70 text-yellow-300' : 'border-emerald-500/50 text-emerald-300'} py-0 text-[10px] tabular-nums"><i class="fa-solid fa-coins mr-1"></i>${isWealthGod(p.id) ? '∞' : getPlayerSpiritStones(p.id)} 靈石</span></div>${vv ? `<div class="text-[11px] text-zinc-500 tabular-nums">VV:${esc(vv)}</div>` : ''}</div><div class="flex flex-wrap items-center gap-1.5 shrink-0"><div class="inline-flex items-center gap-1 p-0.5 rounded-lg bg-zinc-950 border border-zinc-800"><button type="button" class="btn ${fac === 'none' ? 'btn-primary' : 'btn-secondary'} py-0.5 px-2 text-[10px]" onclick="setPlayerFaction('${jsArg(p.id)}','none')">無</button><button type="button" class="btn ${fac === 'xiexiu' ? 'btn-danger-outline' : 'btn-secondary'} py-0.5 px-2 text-[10px]" onclick="setPlayerFaction('${jsArg(p.id)}','xiexiu')">邪修</button><button type="button" class="btn ${fac === 'zhengpai' ? 'btn-cta' : 'btn-secondary'} py-0.5 px-2 text-[10px]" onclick="setPlayerFaction('${jsArg(p.id)}','zhengpai')">正派</button></div><button type="button" class="btn btn-secondary py-1 px-2 text-[11px]" onclick="openAdminPlayerModal('${jsArg(p.id)}')">編輯</button><button type="button" class="btn btn-secondary py-1 px-2 text-[11px]" onclick="resetPlayerStats('${jsArg(p.id)}')">重置分數</button><button type="button" class="btn btn-danger-outline py-1 px-2 text-[11px]" onclick="deletePlayer('${jsArg(p.id)}')">刪除</button></div></div>`;
             }).join('')}
           </div>`;
       } else if (adminSubTab === 'righteous' || adminSubTab === 'evil') {
@@ -9973,7 +9988,7 @@
       setAdminBadgeGrantField, toggleAdminBadgeSelect, adminBadgeSelectPreset, submitAdminBadgeGrant, submitAdminBadgeRevoke,
       toggleShowArchivedBadges, openAdminBadgeDefModal, updateBadgeDefPreview, saveAdminBadgeDef, toggleArchiveBadgeDef,
       openAdminBadgeGrantModal, updateModalBadgeGrantPreview, mbgSyncCount, mbgSelectPreset, confirmModalBadgeGrant,
-      openAdminPwModal, submitAdminPw, exitAdminMode, switchAdminSubTab, toggleWantedHistoryExpand,
+      openAdminPwModal, submitAdminPw, exitAdminMode, switchAdminSubTab, setAdminPlayerFactionFilter, toggleWantedHistoryExpand,
       publishRandomWanted, publishSelectedWanted, cancelWantedBounty,
       setFactionFilter, filterFactionRows, invitePlayerFaction, respondFactionInvite, saveFactionLeaders, abdicateFactionLeader,
       openAdminPlayerModal, saveAdminPlayer, adminGrantSpiritStones, toggleMaintenanceMode, saveMaintenanceMessage, setPlayerFaction, toggleXiexiuStamp, resetPlayerStats, deletePlayer,
