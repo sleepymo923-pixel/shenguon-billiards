@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270101-19">
+  <meta name="app-build" content="20270101-21">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
@@ -1516,7 +1516,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270101-19';
+    const APP_BUILD = '20270101-21';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -2588,12 +2588,13 @@
         category: String(b.category || 'event'),
         status: (b.status === 'closed' || b.status === 'settled' || b.status === 'cancelled') ? b.status : 'open',
         options: b.options.filter(o => o && o.id).map(o => ({ id: String(o.id), label: String(o.label || '選項') })),
-        entries: Array.isArray(b.entries) ? b.entries.filter(e => e && e.sectId && e.optionId && Number(e.amount) > 0).map(e => ({
+        entries: Array.isArray(b.entries) ? b.entries.filter(e => e && (e.playerId || e.sectId) && e.optionId && Number(e.amount) > 0).map(e => ({
           id: String(e.id || uid('be')),
-          sectId: String(e.sectId),
+          playerId: String(e.playerId || ''),
+          sectId: String(e.sectId || ''),
           optionId: String(e.optionId),
           amount: Math.max(1, Math.round(Number(e.amount) || 0)),
-          actorName: String(e.actorName || '掌門'),
+          actorName: String(e.actorName || (e.playerId ? (getPlayerById(e.playerId)?.name || '俠客') : '掌門')),
           at: toMillis(e.at) || Date.now()
         })) : [],
         winnerOptionId: String(b.winnerOptionId || ''),
@@ -4563,6 +4564,8 @@
         }
         appState.playerSpiritStones[winner.id] = getPlayerSpiritStones(winner.id) + MATCH_WIN_SPIRIT_STONES;
         appState.playerSpiritStones[loser.id] = getPlayerSpiritStones(loser.id) + MATCH_LOSS_SPIRIT_STONES;
+        snap.spiritStonesA = aWon ? MATCH_WIN_SPIRIT_STONES : MATCH_LOSS_SPIRIT_STONES;
+        snap.spiritStonesB = aWon ? MATCH_LOSS_SPIRIT_STONES : MATCH_WIN_SPIRIT_STONES;
         patches.push('playerSpiritStones');
       }
       return [...new Set(patches)];
@@ -4736,7 +4739,7 @@
       const unverifiedCnt = isAdmin ? getVisibleMatches().filter(m => !getMatchRecordInfo(m).isDouble).length : 0;
       $('drawer-title').textContent = isEn ? 'Menu' : '客棧目錄';
       const openBetCnt = getOpenBetsCount();
-      const sectMenuBadge = sectCnt + (canManageAnyFaction() ? getValidFactionInvites().length : 0) + openBetCnt;
+      const sectMenuBadge = sectCnt + (canManageAnyFaction() ? getValidFactionInvites().length : 0);
       const items = [
         { id: 'home', icon: 'fa-house', label: isEn ? 'Overview' : '首頁總覽', badge: myFactionInvCnt },
         { id: 'leaderboard', icon: 'fa-crown', label: isEn ? 'Rankings' : '江湖英雄榜', badge: 0 },
@@ -4744,7 +4747,7 @@
         { id: 'matches', icon: 'fa-scroll', label: isEn ? 'Match Log' : '江湖戰報', badge: pendingCnt },
         { id: 'sects', icon: 'fa-flag', label: isEn ? 'Sects & Seals' : '門派・陣營管理', badge: sectMenuBadge },
         { id: 'shop', icon: 'fa-store', label: isEn ? 'Spirit Shop' : '靈石商店', badge: 0 },
-        { id: 'events', icon: 'fa-star', label: isEn ? 'Events' : '活動賽事', badge: eventAlertCnt },
+        { id: 'events', icon: 'fa-star', label: isEn ? 'Events' : '活動賽事', badge: eventAlertCnt + openBetCnt },
         { id: 'hall', icon: 'fa-landmark', label: isEn ? 'Hall of Fame & Medals' : '歷屆殿堂・勳章', badge: 0 },
         { id: 'rules', icon: 'fa-book-open', label: isEn ? 'Rules' : '武林規矩', badge: 0 }
       ];
@@ -5450,9 +5453,9 @@
 
     function renderBettingTabHtml() {
       const list = [...(appState.snackBets || [])].reverse();
-      const led = getLedSect(currentPlayerId);
-      const canBet = isAdmin || !!led;
-      const mySect = isAdmin ? (getSectById(shopSelectedSectId) || led || appState.sects[0] || null) : (led || null);
+      const me = getPlayerById(currentPlayerId);
+      const canBet = !!me;
+      const myStones = me ? getPlayerSpiritStones(me.id) : 0;
 
       const warCandidates = [...(appState.sectWars || [])].reverse().slice(0, 6);
       const activeEventsList = (appState.events || []).filter(e => e.status === 'active' || e.status === 'open');
@@ -5493,7 +5496,7 @@
 
       const createCard = isAdmin ? `
         <div class="card-inset border-emerald-500/40 space-y-2.5 text-xs">
-          <div class="font-black text-white"><i class="fa-solid fa-plus mr-1.5 text-emerald-400"></i>掌櫃開設新競猜盤口（門派靈石彩池）</div>
+          <div class="font-black text-white"><i class="fa-solid fa-plus mr-1.5 text-emerald-400"></i>掌櫃開設新競猜盤口（個人靈石彩池）</div>
           ${warQuickHtml}
           ${eventQuickHtml}
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -5523,18 +5526,15 @@
           </div>
         </div>` : '';
 
-      const bettorBar = mySect ? `
+      const bettorBar = me ? `
         <div class="card-inset flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex items-center flex-wrap gap-2">
-            <span class="text-zinc-400">下注門派：</span>
-            ${isAdmin && appState.sects.length > 1 ? `
-              <select class="input-field w-auto py-1 px-2 text-xs" onchange="setShopSelectedSect(this.value)">
-                ${appState.sects.map(s => `<option value="${esc(s.id)}" ${s.id === mySect.id ? 'selected' : ''}>${esc(s.name)}（${s.silver || 0} 靈石）</option>`).join('')}
-              </select>` : `<span class="sect-seal text-xs px-2 py-0.5" style="color:${safeSectColor(mySect.color)};background:${hexRgba(mySect.color, 0.14)};border-color:${hexRgba(mySect.color, 0.7)}">${esc(mySect.name)}</span>`}
-            <span class="pill-tag border-emerald-500/50 text-emerald-300 font-black tabular-nums">${mySect.silver || 0} 靈石</span>
+            <span class="text-zinc-400">個人下注帳戶：</span>
+            <span class="font-bold text-white">${esc(me.name)}</span>
+            <span class="pill-tag border-emerald-500/50 text-emerald-300 font-black tabular-nums">${myStones} 個人靈石</span>
           </div>
-          <span class="text-[11px] text-zinc-400">彩池平分制：押中選項的門派依下注比例瓜分總彩池</span>
-        </div>` : `<div class="card-inset text-xs text-zinc-400">只有 <strong class="text-white">門派掌門人</strong> 或 <strong class="text-white">客棧掌櫃</strong> 可以動用門派靈石下注；所有俠客皆可圍觀賠率與彩池。</div>`;
+          <span class="text-[11px] text-zinc-400">彩池平分制：押中選項的玩家依下注比例瓜分總彩池</span>
+        </div>` : `<div class="card-inset text-xs text-zinc-400 flex flex-wrap items-center justify-between gap-2"><span>請先登入俠客帳號，即可使用 <strong class="text-white">個人靈石</strong> 參與競猜下注。</span><button type="button" class="btn btn-primary py-1 px-2.5 text-[11px]" onclick="openAuthModal('login')">俠客登入</button></div>`;
 
       const cards = list.length ? list.map(b => {
         const totalPool = (b.entries || []).reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
@@ -5559,11 +5559,14 @@
                 </div>
               </div>
               <div class="progress-track"><div class="progress-fill ${isWin ? 'bg-emerald-400' : ''}" style="width:${pct}%"></div></div>
-              ${optEntries.length ? `<div class="text-[10px] text-zinc-500 flex flex-wrap gap-x-2 gap-y-0.5">${optEntries.map(e => `<span>${esc(getSectById(e.sectId)?.name || '已刪門派')} ${e.amount}</span>`).join('、')}</div>` : ''}
+              ${optEntries.length ? `<div class="text-[10px] text-zinc-500 flex flex-wrap gap-x-2 gap-y-0.5">${optEntries.map(e => {
+                const who = e.playerId ? (getPlayerById(e.playerId)?.name || e.actorName || '已刪俠客') : (getSectById(e.sectId)?.name || e.actorName || '門派');
+                return `<span>${esc(who)} ${e.amount}</span>`;
+              }).join('、')}</div>` : ''}
               <div class="flex flex-wrap items-center justify-end gap-1.5 pt-0.5">
-                ${b.status === 'open' && canBet && mySect ? `
-                  <input id="bet-amt-${esc(b.id)}-${esc(o.id)}" type="number" min="1" max="${mySect.silver || 0}" value="20" class="input-field py-0.5 px-2 text-xs tabular-nums" style="width:74px">
-                  <button type="button" class="btn btn-cta py-0.5 px-2.5 text-[10px]" onclick="placeSnackBet('${jsArg(b.id)}','${jsArg(o.id)}')">下注</button>` : ''}
+                ${b.status === 'open' && canBet ? `
+                  <input id="bet-amt-${esc(b.id)}-${esc(o.id)}" type="number" min="1" max="${myStones}" value="10" class="input-field py-0.5 px-2 text-xs tabular-nums" style="width:74px">
+                  <button type="button" class="btn btn-cta py-0.5 px-2.5 text-[10px]" onclick="placeSnackBet('${jsArg(b.id)}','${jsArg(o.id)}')">個人下注</button>` : ''}
                 ${isAdmin && (b.status === 'open' || b.status === 'closed') ? `
                   <button type="button" class="btn btn-primary py-0.5 px-2.5 text-[10px]" onclick="settleSnackBet('${jsArg(b.id)}','${jsArg(o.id)}')">此項獲勝派彩</button>` : ''}
               </div>
@@ -5593,8 +5596,8 @@
 
       return `
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-sm font-black text-white m-0"><i class="fa-solid fa-dice mr-1.5 text-zinc-400"></i>門派靈石競猜（${list.length}）</h2>
-          <span class="text-[11px] text-zinc-400">支援門派對賭、個人淘汰賽與活動冠軍競猜</span>
+          <h2 class="text-sm font-black text-white m-0"><i class="fa-solid fa-dice mr-1.5 text-zinc-400"></i>靈石競猜・個人下注（${list.length}）</h2>
+          <span class="text-[11px] text-zinc-400">使用個人靈石下注（門派對賭在上方，用門派靈石庫）</span>
         </div>
         ${createCard}
         ${bettorBar}
@@ -5669,20 +5672,19 @@
     async function placeSnackBet(betId, optionId) {
       const b = (appState.snackBets || []).find(x => x.id === betId);
       if (!b || b.status !== 'open') { toast('此盤口目前未開放下注', 'error'); return; }
-      const led = getLedSect(currentPlayerId);
-      const sect = isAdmin ? (getSectById(shopSelectedSectId) || led || appState.sects[0] || null) : (led || null);
-      if (!sect) { toast('僅門派掌門人或掌櫃可下注', 'error'); return; }
+      const me = getPlayerById(currentPlayerId);
+      if (!me) { openAuthModal('login'); toast('請先登入俠客帳號才能以個人靈石下注', 'error'); return; }
       const amtInput = $(`bet-amt-${betId}-${optionId}`);
       const amt = Math.max(1, Math.round(Number(amtInput?.value || 0)));
       if (!amt || amt <= 0) { toast('請輸入正確的靈石數量', 'error'); return; }
-      if ((sect.silver || 0) < amt) { toast(`靈石不足（目前僅餘 ${sect.silver || 0} 靈石）`, 'error'); return; }
+      const cur = getPlayerSpiritStones(me.id);
+      if (cur < amt) { toast(`個人靈石不足（目前僅餘 ${cur} 靈石）`, 'error'); return; }
       const opt = b.options.find(o => o.id === optionId);
-      sect.silver = (sect.silver || 0) - amt;
-      const actorName = getPlayerById(currentPlayerId)?.name || '掌門';
-      b.entries.push({ id: uid('be'), sectId: sect.id, optionId, amount: amt, actorName, at: getNowMs() });
-      addVaultLog(sect, -amt, `靈石競猜下注「${b.title}」→ ${opt?.label || ''}`, actorName, 'bet');
-      await persistPatch(['snackBets', 'sects', 'sectVaultLogs']);
-      toast(`${sect.name} 已押注 ${amt} 靈石！`, 'success');
+      if (!appState.playerSpiritStones || typeof appState.playerSpiritStones !== 'object') appState.playerSpiritStones = {};
+      appState.playerSpiritStones[me.id] = cur - amt;
+      b.entries.push({ id: uid('be'), playerId: me.id, sectId: '', optionId, amount: amt, actorName: me.name, at: getNowMs() });
+      await persistPatch(['snackBets', 'playerSpiritStones']);
+      toast(`${me.name} 已用個人靈石押注「${opt?.label || ''}」${amt} 靈石！`, 'success');
       renderAll();
     }
 
@@ -5708,29 +5710,42 @@
       const winEntries = (b.entries || []).filter(e => e.optionId === winnerOptionId);
       const winSum = winEntries.reduce((s, e) => s + (Number(e.amount) || 0), 0);
       const byName = getPlayerById(currentPlayerId)?.name || '客棧掌櫃';
+      if (!appState.playerSpiritStones || typeof appState.playerSpiritStones !== 'object') appState.playerSpiritStones = {};
       if (winSum > 0) {
-        const sectTotals = {};
-        winEntries.forEach(e => { sectTotals[e.sectId] = (sectTotals[e.sectId] || 0) + e.amount; });
-        Object.keys(sectTotals).forEach(sid => {
+        const pTotals = {};
+        const sTotals = {};
+        winEntries.forEach(e => {
+          if (e.playerId) pTotals[e.playerId] = (pTotals[e.playerId] || 0) + e.amount;
+          else if (e.sectId) sTotals[e.sectId] = (sTotals[e.sectId] || 0) + e.amount;
+        });
+        Object.keys(pTotals).forEach(pid => {
+          const payout = Math.round((pTotals[pid] / winSum) * totalPool);
+          appState.playerSpiritStones[pid] = getPlayerSpiritStones(pid) + payout;
+        });
+        Object.keys(sTotals).forEach(sid => {
           const sect = getSectById(sid);
           if (!sect) return;
-          const payout = Math.round((sectTotals[sid] / winSum) * totalPool);
+          const payout = Math.round((sTotals[sid] / winSum) * totalPool);
           sect.silver = (sect.silver || 0) + payout;
           addVaultLog(sect, payout, `靈石競猜派彩「${b.title}」（${winOpt.label}）`, byName, 'bet_win');
         });
       } else if (totalPool > 0) {
-        // 無人押中則全數退還原下注門派
+        // 無人押中則全數退還原下注人／門派
         (b.entries || []).forEach(e => {
-          const sect = getSectById(e.sectId);
-          if (!sect) return;
-          sect.silver = (sect.silver || 0) + e.amount;
-          addVaultLog(sect, e.amount, `靈石競猜無人押中退還「${b.title}」`, byName, 'bet_refund');
+          if (e.playerId) {
+            appState.playerSpiritStones[e.playerId] = getPlayerSpiritStones(e.playerId) + e.amount;
+          } else if (e.sectId) {
+            const sect = getSectById(e.sectId);
+            if (!sect) return;
+            sect.silver = (sect.silver || 0) + e.amount;
+            addVaultLog(sect, e.amount, `靈石競猜無人押中退還「${b.title}」`, byName, 'bet_refund');
+          }
         });
       }
       b.status = 'settled';
       b.winnerOptionId = winnerOptionId;
       b.settledAt = getNowMs();
-      await persistPatch(['snackBets', 'sects', 'sectVaultLogs']);
+      await persistPatch(['snackBets', 'playerSpiritStones', 'sects', 'sectVaultLogs']);
       toast('已開獎並完成彩池派彩！', 'success');
       renderAll();
     }
@@ -5742,15 +5757,20 @@
       const ok = await askConfirm(`確定將「${b.title}」設為流局並退還所有已下注靈石？`, '流局退還', '確定退還', true);
       if (!ok) return;
       const byName = getPlayerById(currentPlayerId)?.name || '客棧掌櫃';
+      if (!appState.playerSpiritStones || typeof appState.playerSpiritStones !== 'object') appState.playerSpiritStones = {};
       (b.entries || []).forEach(e => {
-        const sect = getSectById(e.sectId);
-        if (!sect) return;
-        sect.silver = (sect.silver || 0) + e.amount;
-        addVaultLog(sect, e.amount, `靈石競猜流局退還「${b.title}」`, byName, 'bet_refund');
+        if (e.playerId) {
+          appState.playerSpiritStones[e.playerId] = getPlayerSpiritStones(e.playerId) + e.amount;
+        } else if (e.sectId) {
+          const sect = getSectById(e.sectId);
+          if (!sect) return;
+          sect.silver = (sect.silver || 0) + e.amount;
+          addVaultLog(sect, e.amount, `靈石競猜流局退還「${b.title}」`, byName, 'bet_refund');
+        }
       });
       b.status = 'cancelled';
       b.settledAt = getNowMs();
-      await persistPatch(['snackBets', 'sects', 'sectVaultLogs']);
+      await persistPatch(['snackBets', 'playerSpiritStones', 'sects', 'sectVaultLogs']);
       toast('已流局並退還全部下注靈石', 'info');
       renderAll();
     }
@@ -6117,7 +6137,6 @@
       const activeWarsCnt = appState.sectWars.filter(isActiveSectWar).length;
 
       const factionInviteBadge = getValidFactionInvites().length;
-      const openBetBadge = getOpenBetsCount();
       const tabs = `
         <div class="category-tabs">
           ${(appState.settings.allowPlayerCreateSect || isAdmin) ? `<button type="button" class="chip ${sectTab === 'create' ? 'active' : ''}" onclick="switchSectTab('create')"><i class="fa-solid fa-plus text-[10px]"></i>創立門派</button>` : ''}
@@ -6125,7 +6144,6 @@
           <button type="button" class="chip ${sectTab === 'mine' ? 'active' : ''}" onclick="switchSectTab('mine')">我的門派${myInvites.length ? `<span class="badge-inline">${myInvites.length}</span>` : ''}</button>
           ${canManageAny ? `<button type="button" class="chip ${sectTab === 'manage' ? 'active' : ''}" onclick="switchSectTab('manage')">掌門事務${manageBadge > 0 ? `<span class="badge-inline">${manageBadge}</span>` : ''}</button>` : ''}
           ${canManageAnyFaction() ? `<button type="button" class="chip ${sectTab === 'faction' ? 'active' : ''}" onclick="switchSectTab('faction')">陣營管理${factionInviteBadge > 0 ? `<span class="badge-inline">${factionInviteBadge}</span>` : ''}</button>` : ''}
-          <button type="button" class="chip ${sectTab === 'betting' ? 'active' : ''}" onclick="switchSectTab('betting')"><i class="fa-solid fa-dice text-[11px]"></i>靈石競猜${openBetBadge > 0 ? `<span class="badge-inline">${openBetBadge}</span>` : ''}</button>
           <button type="button" class="chip ${sectTab === 'shop' ? 'active' : ''}" onclick="switchSectTab('shop')"><i class="fa-solid fa-store text-[11px]"></i>靈石商店</button>
         </div>`;
 
@@ -6134,8 +6152,6 @@
         body = renderShopTabHtml();
       } else if (sectTab === 'faction') {
         body = renderFactionView();
-      } else if (sectTab === 'betting') {
-        body = renderBettingTabHtml();
       } else if (sectTab === 'all') {
         body = `<h2 class="text-sm font-black text-white m-0"><i class="fa-solid fa-flag mr-1.5 text-zinc-400"></i>門派名冊 (${appState.sects.length})</h2>` +
           (sectStatsCache.length ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">${sectStatsCache.map(row => {
@@ -6530,6 +6546,7 @@
             </div>
             ${statusLine}
             ${allTags.length ? `<div class="flex flex-wrap gap-1.5">${allTags.map(t => `<span class="pill-tag border-emerald-500/50 text-emerald-300 bg-emerald-500/10 py-0 text-[10px]">${esc(t)}</span>`).join('')}</div>` : ''}
+            ${(m.spiritStonesA || m.spiritStonesB) ? `<div class="text-[11px] text-emerald-300/90 tabular-nums"><i class="fa-solid fa-coins mr-1 text-emerald-400"></i>個人靈石：${esc(pA?.name || '甲方')} <strong class="text-emerald-300">+${m.spiritStonesA || 0}</strong> / ${esc(pB?.name || '乙方')} <strong class="text-emerald-300">+${m.spiritStonesB || 0}</strong></div>` : ''}
             <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
               <span class="tabular-nums"><span class="${calc.deltaA >= 0 ? 'text-emerald-400' : 'text-red-400'} font-bold">${calc.deltaA >= 0 ? '+' : ''}${calc.deltaA}</span> / <span class="${calc.deltaB >= 0 ? 'text-emerald-400' : 'text-red-400'} font-bold">${calc.deltaB >= 0 ? '+' : ''}${calc.deltaB}</span>・${new Date(getMatchTime(m)).toLocaleString()}</span>
               <div class="flex flex-wrap items-center gap-1.5">
@@ -6762,6 +6779,7 @@
           <div class="font-extrabold text-white">積分拆解（Elo / 賞金 / 道具）</div>
           <div class="flex justify-between gap-2"><span class="text-zinc-400">${esc(pA?.name || '甲方')}</span><span class="tabular-nums text-zinc-200">Elo ${calc.baseDeltaA >= 0 ? '+' : ''}${calc.baseDeltaA}${calc.bonusA ? ` ｜ 賞金 <strong class="text-emerald-400">+${calc.bonusA}</strong>` : ''}${calc.factionDeltaA ? ` ｜ 正邪 <strong class="${calc.factionDeltaA > 0 ? 'text-emerald-400' : 'text-red-400'}">${calc.factionDeltaA > 0 ? '+' : ''}${calc.factionDeltaA}</strong>` : ''}${m.doubleTokenUsedBy === m.aId ? ' (含×2)' : ''}${m.shieldTokenUsedBy === m.aId ? ' (含止損)' : ''}</span></div>
           <div class="flex justify-between gap-2"><span class="text-zinc-400">${esc(pB?.name || '乙方')}</span><span class="tabular-nums text-zinc-200">Elo ${calc.baseDeltaB >= 0 ? '+' : ''}${calc.baseDeltaB}${calc.bonusB ? ` ｜ 賞金 <strong class="text-emerald-400">+${calc.bonusB}</strong>` : ''}${calc.factionDeltaB ? ` ｜ 正邪 <strong class="${calc.factionDeltaB > 0 ? 'text-emerald-400' : 'text-red-400'}">${calc.factionDeltaB > 0 ? '+' : ''}${calc.factionDeltaB}</strong>` : ''}${m.doubleTokenUsedBy === m.bId ? ' (含×2)' : ''}${m.shieldTokenUsedBy === m.bId ? ' (含止損)' : ''}</span></div>
+          ${(m.spiritStonesA || m.spiritStonesB) ? `<div class="flex justify-between gap-2 pt-1 border-t border-zinc-800/80 text-emerald-300"><span>本場獲得個人靈石</span><span class="tabular-nums font-bold">${esc(pA?.name || '甲方')} +${m.spiritStonesA || 0} ／ ${esc(pB?.name || '乙方')} +${m.spiritStonesB || 0}</span></div>` : ''}
           ${(tagsA.length || tagsB.length) ? `<div class="flex flex-wrap gap-1.5 pt-1">${[...tagsA, ...tagsB].map(t => `<span class="pill-tag border-emerald-500/50 text-emerald-300 py-0 text-[10px]">${esc(t)}</span>`).join('')}</div>` : ''}
           ${m.streakGuardUsedBy ? `<div class="text-[11px] text-zinc-300">護脈丹生效：保留 ${esc(getPlayerById(m.streakGuardUsedBy)?.name || '')} 的連勝展示（不改扣分）。</div>` : ''}
           ${m.privateBountyAmount ? `<div class="text-[11px] text-emerald-300">私人懸賞已發放：${m.privateBountyAmount} 靈石 → ${esc(getSectById(m.privateBountyPaidToSectId)?.name || '')}</div>` : ''}
@@ -6804,6 +6822,9 @@
         ${tabs}
         <section class="card space-y-3.5">
           ${renderWarsTabHtml()}
+        </section>
+        <section class="card space-y-3.5">
+          ${renderBettingTabHtml()}
         </section>
         <section class="card space-y-3.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -7102,6 +7123,14 @@
               <li><strong class="text-zinc-100">活動雙打賽</strong>：支援手動組隊與隨機盲抽配對，結案後可由掌櫃直接一鍵頒發獎勵勳章給獲獎搭檔。</li>
             </ul>
           </div>
+        </section>
+        <section class="card space-y-2.5 text-xs text-zinc-300">
+          <h2 class="text-sm font-black text-white m-0"><i class="fa-solid fa-coins mr-1.5 text-emerald-400"></i>個人靈石賺取與每日登入規則</h2>
+          <ul class="m-0 pl-4 space-y-1.5 leading-relaxed">
+            <li><strong>每日登入自動發放</strong>：每位已登入俠客每日首次開啟／自動登入客棧時，系統自動發放 <strong class="text-emerald-300">+${DAILY_LOGIN_SPIRIT_STONES} 個人靈石</strong>（以每日日期計算，當日不重複領取）。</li>
+            <li><strong>正式排位賽獎勵</strong>：每場正式排位賽結算後，勝方自動獲得 <strong class="text-emerald-300">+${MATCH_WIN_SPIRIT_STONES} 個人靈石</strong>、敗方獲得 <strong class="text-emerald-300">+${MATCH_LOSS_SPIRIT_STONES} 個人靈石</strong>（戰報列表與詳情皆會顯示）。</li>
+            <li><strong>用途與區隔</strong>：個人靈石用於「靈石商店・個人用品」及「活動賽事・靈石競猜」個人下注，亦可貢獻給所屬門派；門派對賭則使用門派靈石庫。</li>
+          </ul>
         </section>`;
     }
 
@@ -7451,6 +7480,21 @@
             <div class="flex justify-end">
               <button type="button" class="btn btn-cta text-xs py-1 px-3.5" onclick="saveFactionLeaders()">儲存盟主設定</button>
             </div>
+          </div>
+          <div class="card-inset border-emerald-500/40 space-y-2.5 text-xs">
+            <div class="font-black text-white"><i class="fa-solid fa-coins mr-1.5 text-emerald-400"></i>統一發放個人靈石（全體／個別調整）</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <select id="adm-stone-target" class="input-field text-xs">
+                <option value="ALL">全體在冊俠客（每人 +X 靈石）</option>
+                ${appState.players.map(p => `<option value="${esc(p.id)}">${esc(p.name)}（目前 ${getPlayerSpiritStones(p.id)} 靈石）</option>`).join('')}
+              </select>
+              <input id="adm-stone-amt" type="number" class="input-field text-xs tabular-nums" placeholder="正數發放／負數扣除" value="50">
+              <div class="flex gap-1.5">
+                <button type="button" class="btn btn-cta text-xs flex-1 py-1" onclick="adminGrantSpiritStones('add')">發放 / 調整</button>
+                <button type="button" class="btn btn-secondary text-xs py-1 px-2.5" onclick="adminGrantSpiritStones('set')">設為</button>
+              </div>
+            </div>
+            <div class="text-[10px] text-zinc-400">選擇「全體在冊俠客」並按「發放 / 調整」，可一次替所有人加／扣靈石；選擇單一俠客可用「設為」直接指定餘額。</div>
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-sm font-black text-white m-0">俠客名冊與陣營前置印管理（無／邪修／正派）</h3><button type="button" class="btn btn-cta text-xs py-1.5 px-3" onclick="openAdminPlayerModal('')">+ 新增俠客</button></div>
           <div class="space-y-1.5">
@@ -8368,6 +8412,34 @@
       }
       await persistPatch(patches); closeModal('modal-admin-player'); toast('已儲存俠客資料', 'success'); renderAll();
     }
+    async function adminGrantSpiritStones(mode = 'add') {
+      if (!isAdmin) return;
+      const target = $('adm-stone-target')?.value || 'ALL';
+      const rawAmt = Math.round(Number($('adm-stone-amt')?.value || 0));
+      if (!rawAmt && mode === 'add') { toast('請輸入非 0 的靈石數量', 'error'); return; }
+      if (!appState.playerSpiritStones || typeof appState.playerSpiritStones !== 'object') appState.playerSpiritStones = {};
+      if (target === 'ALL') {
+        const verb = mode === 'set' ? `統一設為 ${Math.max(0, rawAmt)}` : (rawAmt >= 0 ? `統一發放 +${rawAmt}` : `統一扣除 ${rawAmt}`);
+        const ok = await askConfirm(`確定將全體 ${appState.players.length} 位俠客的個人靈石「${verb}」？`, '統一發放個人靈石', '確定執行', false);
+        if (!ok) return;
+        appState.players.forEach(p => {
+          const cur = getPlayerSpiritStones(p.id);
+          appState.playerSpiritStones[p.id] = mode === 'set' ? Math.max(0, rawAmt) : Math.max(0, cur + rawAmt);
+        });
+        await persistPatch(['playerSpiritStones']);
+        toast(`已為全體 ${appState.players.length} 位俠客${verb} 靈石！`, 'success');
+      } else {
+        const p = getPlayerById(target);
+        if (!p) return;
+        const cur = getPlayerSpiritStones(p.id);
+        const next = mode === 'set' ? Math.max(0, rawAmt) : Math.max(0, cur + rawAmt);
+        appState.playerSpiritStones[p.id] = next;
+        await persistPatch(['playerSpiritStones']);
+        toast(`已將「${p.name}」的個人靈石更新為 ${next} 靈石！`, 'success');
+      }
+      renderAll();
+    }
+
     async function setPlayerFaction(pid, faction) {
       const p = getPlayerById(pid); if (!p) return;
       const cur = p.hasXiexiuStamp ? 'xiexiu' : (p.hasZhengpaiStamp ? 'zhengpai' : 'none');
@@ -8697,7 +8769,7 @@
       openAdminPwModal, submitAdminPw, exitAdminMode, switchAdminSubTab, toggleWantedHistoryExpand,
       publishRandomWanted, publishSelectedWanted, cancelWantedBounty,
       setFactionFilter, filterFactionRows, invitePlayerFaction, respondFactionInvite, saveFactionLeaders, abdicateFactionLeader,
-      openAdminPlayerModal, saveAdminPlayer, setPlayerFaction, toggleXiexiuStamp, resetPlayerStats, deletePlayer,
+      openAdminPlayerModal, saveAdminPlayer, adminGrantSpiritStones, setPlayerFaction, toggleXiexiuStamp, resetPlayerStats, deletePlayer,
       openAdminSectModal, saveAdminSect, openAdminEventModal, saveAdminEvent, deleteEvent,
       saveScoringSettings, openSettleModal, confirmSettleSeason, deletePastSeason,
       saveAdminPassword, exportBackupJson, importBackupJson, restorePrevSnapshot,
