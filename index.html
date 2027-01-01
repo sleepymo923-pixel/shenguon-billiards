@@ -297,11 +297,12 @@
       box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.28), 0 0 7px rgba(245, 158, 11, 0.45);
       flex-shrink: 0;
     }
-    .coin-rain-overlay { position: fixed; inset: 0; z-index: 120; overflow: hidden; pointer-events: none; background: radial-gradient(ellipse at 50% 0%, rgba(250,204,21,0.14), transparent 55%); }
+    .coin-rain-overlay { position: fixed; inset: 0; z-index: 120; overflow: hidden; pointer-events: none; background: radial-gradient(ellipse 60% 45% at 50% 0%, rgba(253,224,71,0.32), rgba(253,224,71,0.07) 55%, transparent 75%); }
     .coin-rain-title { position: absolute; top: 12%; left: 50%; transform: translateX(-50%); text-align: center; pointer-events: none; }
-    .coin-rain-coin { position: absolute; top: -60px; width: 46px; height: 46px; border-radius: 9999px; border: 2px solid #fde047; background: radial-gradient(circle at 35% 30%, #fef9c3, #facc15 55%, #b45309); color: #713f12; font-weight: 900; font-size: 17px; cursor: pointer; pointer-events: auto; box-shadow: 0 0 14px rgba(250,204,21,0.65); animation-name: coinFall; animation-timing-function: linear; animation-iteration-count: infinite; }
+    .coin-rain-coin { position: absolute; top: -60px; width: 46px; height: 46px; border-radius: 9999px; border: 2px solid #facc15; background: rgba(250,204,21,0.07); cursor: pointer; pointer-events: auto; padding: 0; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 18px rgba(250,204,21,0.55), inset 0 0 12px rgba(250,204,21,0.25); animation-name: coinFall; animation-timing-function: linear; animation-iteration-count: infinite; }
+    .coin-rain-coin .coin-hole { display: block; width: 34%; height: 34%; border: 2px solid #facc15; box-shadow: 0 0 8px rgba(250,204,21,0.7), inset 0 0 6px rgba(250,204,21,0.5); pointer-events: none; }
     .coin-rain-coin:active { transform: scale(0.92); }
-    @keyframes coinFall { 0% { transform: translateY(0) rotate(0deg); opacity: 0; } 8% { opacity: 1; } 92% { opacity: 1; } 100% { transform: translateY(112vh) rotate(300deg); opacity: 0; } }
+    @keyframes coinFall { 0% { transform: translateY(0) rotateY(0deg); opacity: 0; } 8% { opacity: 1; } 92% { opacity: 1; } 100% { transform: translateY(112vh) rotateY(540deg); opacity: 0; } }
     .hidden-red-packet { position: fixed; z-index: 110; width: 30px; height: 42px; padding: 0; border-radius: 5px; border: 1.5px solid rgba(248,113,113,0.9); background: rgba(127,29,29,0.28); color: #fecaca; font-weight: 900; font-size: 12px; cursor: pointer; transform: rotate(-6deg); text-shadow: 0 0 6px rgba(254,202,202,0.9), 0 0 12px rgba(239,68,68,0.65); box-shadow: inset 0 0 10px rgba(239,68,68,0.35), 0 0 10px rgba(239,68,68,0.55), 0 0 20px rgba(239,68,68,0.25); animation: hiddenPacketPulse 2.2s ease-in-out infinite; }
     .hidden-red-packet svg { display: block; width: 100%; height: 100%; }
     .hidden-red-packet:active { transform: rotate(-6deg) scale(0.92); }
@@ -4179,7 +4180,7 @@
         const delay = (Math.random() * 2.4).toFixed(2);
         const dur = (2.4 + Math.random() * 2).toFixed(2);
         const size = 40 + Math.round(Math.random() * 18);
-        return `<button type="button" class="coin-rain-coin" style="left:${left}%;width:${size}px;height:${size}px;animation-delay:${delay}s;animation-duration:${dur}s" onclick="tapCoinRainCoin(this)" aria-label="點金幣">福</button>`;
+        return `<button type="button" class="coin-rain-coin" style="left:${left}%;width:${size}px;height:${size}px;animation-delay:${delay}s;animation-duration:${dur}s" onclick="tapCoinRainCoin(this)" aria-label="點金幣"><span class="coin-hole"></span></button>`;
       }).join('');
       host.innerHTML = `<div class="coin-rain-title">
           <div class="text-2xl sm:text-3xl font-black" style="color:#fde047;text-shadow:0 0 12px rgba(250,204,21,0.8)">仙女散花</div>
@@ -5974,6 +5975,8 @@
         }
       }
       if ($('nav-drawer')?.classList.contains('open')) renderDrawerNav();
+      syncCoinRainOverlay();
+      syncHiddenRedPacket();
     }
 
     /* ===== 12. 視圖：江湖英雄榜 ===== */
