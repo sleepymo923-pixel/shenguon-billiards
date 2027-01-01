@@ -2752,7 +2752,8 @@
           playerLoginStreaks[String(pid)] = {
             lastDate: String(v.lastDate || ''),
             streak: Math.max(0, Math.round(Number(v.streak) || 0)),
-            best: Math.max(0, Math.round(Number(v.best) || 0))
+            best: Math.max(0, Math.round(Number(v.best) || 0)),
+            seededJan1: !!v.seededJan1
           };
         });
       }
@@ -2919,6 +2920,7 @@
             saveLocalState();
             restoreAutoLogin();
             recalcAll();
+            seedLoginStreaksFromJan1();
             if (currentPlayerId) claimDailyLoginSpiritStonesIfNeeded(currentPlayerId);
             updateCloudBadge();
             renderAll();
@@ -10019,6 +10021,39 @@
       wealthGodCoinRain, tapCoinRainCoin, togglePwVisibility, filterLoginPlayers });
 
     /* ===== 24. 啟動入口 ===== */
+    // 連續登入回溯：2027-01-01 起，積分不是 1000 的俠客視為有在玩，從 1/1 起算連續登入（只補一次）
+    function seedLoginStreaksFromJan1() {
+      try {
+        const start = new Date('2027-01-01T00:00:00');
+        const todayKey = getDateKey(getNowMs());
+        const today = new Date(todayKey + 'T00:00:00');
+        const days = Math.floor((today - start) / 86400000) + 1;
+        if (days < 1) return;
+        if (!appState.playerLoginStreaks || typeof appState.playerLoginStreaks !== 'object') appState.playerLoginStreaks = {};
+        let changed = false;
+        appState.players.forEach(pl => {
+          const rating = playerStatsMap[pl.id]?.rating;
+          if (rating === undefined || rating === 1000) return;
+          const rec = appState.playerLoginStreaks[pl.id];
+          if (rec && rec.seededJan1) return;
+          const yesterdayKey = getDateKey(getNowMs() - 86400000);
+          if (!rec || !rec.lastDate) {
+            appState.playerLoginStreaks[pl.id] = { lastDate: todayKey, streak: days, best: days, seededJan1: true };
+            changed = true;
+          } else if (rec.lastDate === todayKey || rec.lastDate === yesterdayKey) {
+            const target = rec.lastDate === todayKey ? days : days - 1;
+            if ((rec.streak || 0) < target) { rec.streak = target; rec.best = Math.max(rec.best || 0, target); }
+            rec.seededJan1 = true;
+            changed = true;
+          } else {
+            rec.seededJan1 = true;
+            changed = true;
+          }
+        });
+        if (changed) { persistPatch(['playerLoginStreaks']).catch(() => {}); renderAll(); }
+      } catch (_) {}
+    }
+
     function boot() {
       initHeaderLogo();
       loadLocalState();
@@ -10026,6 +10061,7 @@
       restoreAutoLogin();
       recalcAll();
       renderAll();
+      seedLoginStreaksFromJan1();
       if (currentPlayerId) claimDailyLoginSpiritStonesIfNeeded(currentPlayerId);
       initFirebaseIfConfigured();
       syncServerClock();
