@@ -1444,7 +1444,7 @@
             <option value="draft">籌備草稿</option>
             <option value="open">報名中</option>
             <option value="active">進行中</option>
-            <option value="closed">已結案</option>
+            <option value="closed">已結束</option>
           </select>
         </div>
       </div>
@@ -7504,7 +7504,7 @@
     /* ===== 16. 視圖：活動賽事（含 doubles 雙打賽＋獎勵勳章串接） ===== */
     function setEventsFilter(f) { eventsFilter = f; renderAll(); }
     function eventTypeLabel(t) { return ({ knockout: '單淘汰賽', doubles: '雙打賽', tower: '鎮魔塔爬塔', round_robin: '循環積分賽', team: '門派團體戰', custom: '自訂活動' })[t] || '活動'; }
-    function eventStatusLabel(s) { return ({ open: '報名中', active: '進行中', draft: '籌備草稿', closed: '已結案' })[s] || s; }
+    function eventStatusLabel(s) { return ({ open: '報名中', active: '進行中', draft: '籌備草稿', closed: '已結束' })[s] || s; }
 
     function getDefaultBadgeIdForEventType(type) {
       if (type === 'tower') return 'zhenmo';
@@ -7536,7 +7536,7 @@
       if (eventsCategory === 'wars') {
         return `${catTabs}<section class="card space-y-3.5">${renderWarsTabHtml()}</section>`;
       }
-      const tabs = `<div class="category-tabs">${[['all', '全部'], ['open', '報名中'], ['active', '進行中'], ['draft', '籌備草稿'], ['closed', '已結案']].map(([k, lbl]) => `<button type="button" class="chip ${eventsFilter === k ? 'active' : ''}" onclick="setEventsFilter('${k}')">${lbl} (${cnt(k)})</button>`).join('')}</div>`;
+      const tabs = `<div class="category-tabs">${[['all', '全部'], ['open', '報名中'], ['active', '進行中'], ['draft', '籌備草稿'], ['closed', '已結束']].map(([k, lbl]) => `<button type="button" class="chip ${eventsFilter === k ? 'active' : ''}" onclick="setEventsFilter('${k}')">${lbl} (${cnt(k)})</button>`).join('')}</div>`;
       return `
         ${catTabs}
         ${tabs}
@@ -7704,7 +7704,7 @@
     async function endEvent(evId) {
       if (!isAdmin) return;
       const ev = appState.events.find(e => e.id === evId); if (!ev) return;
-      const ok = await askConfirm(`確定結束「${ev.title}」？結束後狀態改為已結案，報名與競猜不再開放（資料保留，可重新開啟）。`, '結束活動', '確定結束', true);
+      const ok = await askConfirm(`確定結束「${ev.title}」？結束後狀態改為已結束，報名與競猜不再開放（資料保留，可重新開啟）。`, '結束活動', '確定結束', true);
       if (!ok) return;
       ev.status = 'closed'; ev.endedAt = Date.now();
       await persistPatch(['events']);
@@ -7717,6 +7717,22 @@
       ev.status = 'active'; ev.endedAt = 0;
       await persistPatch(['events']);
       toast('活動已重新開啟（進行中）', 'success');
+      renderEventDetailModal(); renderAll();
+    }
+    async function startEvent(evId) {
+      if (!isAdmin) return;
+      const ev = appState.events.find(e => e.id === evId); if (!ev) return;
+      ev.status = 'active';
+      await persistPatch(['events']);
+      toast('報名截止，活動進行中', 'success');
+      renderEventDetailModal(); renderAll();
+    }
+    async function reopenRegistration(evId) {
+      if (!isAdmin) return;
+      const ev = appState.events.find(e => e.id === evId); if (!ev) return;
+      ev.status = 'open';
+      await persistPatch(['events']);
+      toast('已重新開放報名', 'success');
       renderEventDetailModal(); renderAll();
     }
     function syncBracketAdvancement(rounds) {
@@ -8021,7 +8037,7 @@
         <div class="flex items-center justify-between gap-2"><div class="min-w-0"><h3 class="text-base font-black text-white m-0 truncate">${esc(ev.title)}</h3><div class="text-[11px] text-zinc-400 mt-0.5">${eventTypeLabel(ev.type)}・${eventStatusLabel(ev.status)}・${esc(ev.date || '待定')}</div></div><button type="button" class="modal-close" onclick="closeEventModal()"><i class="fa-solid fa-xmark"></i></button></div>
         ${rewardStripHtml}
         ${ev.desc ? `<div class="card-inset text-xs text-zinc-300 whitespace-pre-line">${esc(ev.desc)}</div>` : ''}
-        <div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs text-zinc-400 tabular-nums">已報名：${ev.participants.length}${ev.max ? ` / ${ev.max}` : ''}</span><div class="flex gap-2">${ev.status === 'open' && !joined && !isFull ? `<button type="button" class="btn btn-cta text-xs" onclick="registerForEvent('${jsArg(ev.id)}')">立即報名</button>` : ''}${joined && ev.status === 'open' ? `<button type="button" class="btn btn-danger-outline text-xs" onclick="withdrawFromEvent('${jsArg(ev.id)}')">退出報名</button>` : ''}${isAdmin ? `<button type="button" class="btn btn-secondary text-xs" onclick="closeEventModal();openAdminEventModal('${jsArg(ev.id)}')">編輯活動</button>` : ''}${isAdmin && ev.status !== 'closed' ? `<button type="button" class="btn btn-danger-outline text-xs" onclick="endEvent('${jsArg(ev.id)}')">結束活動</button>` : ''}${isAdmin && ev.status === 'closed' ? `<button type="button" class="btn btn-cta text-xs" onclick="reopenEvent('${jsArg(ev.id)}')">重新開啟活動</button>` : ''}</div></div>
+        <div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs text-zinc-400 tabular-nums">已報名：${ev.participants.length}${ev.max ? ` / ${ev.max}` : ''}</span><div class="flex gap-2">${ev.status === 'open' && !joined && !isFull ? `<button type="button" class="btn btn-cta text-xs" onclick="registerForEvent('${jsArg(ev.id)}')">立即報名</button>` : ''}${joined && ev.status === 'open' ? `<button type="button" class="btn btn-danger-outline text-xs" onclick="withdrawFromEvent('${jsArg(ev.id)}')">退出報名</button>` : ''}${isAdmin ? `<button type="button" class="btn btn-secondary text-xs" onclick="closeEventModal();openAdminEventModal('${jsArg(ev.id)}')">編輯活動</button>` : ''}${isAdmin && ev.status === 'open' ? `<button type="button" class="btn btn-cta text-xs" onclick="startEvent('${jsArg(ev.id)}')">截止報名・開始活動</button>` : ''}${isAdmin && ev.status === 'active' ? `<button type="button" class="btn btn-secondary text-xs" onclick="reopenRegistration('${jsArg(ev.id)}')">重新開放報名</button>` : ''}${isAdmin && ev.status !== 'closed' ? `<button type="button" class="btn btn-danger-outline text-xs" onclick="endEvent('${jsArg(ev.id)}')">結束活動</button>` : ''}${isAdmin && ev.status === 'closed' ? `<button type="button" class="btn btn-cta text-xs" onclick="reopenEvent('${jsArg(ev.id)}')">重新開啟活動</button>` : ''}</div></div>
         ${extraHtml}
         ${evBetHtml}
         <div class="card-inset space-y-2"><div class="text-xs font-extrabold text-white">參賽名單 (${ev.participants.length})</div><div class="flex flex-wrap gap-1.5">${ev.participants.length ? ev.participants.map(pid => { const pl = getPlayerById(pid); return `<span class="pill-tag text-xs">${pl ? renderFactionPrefixHtml(pl) : ''}${esc(pl?.name || '已刪')}</span>`; }).join('') : `<span class="text-xs text-zinc-500">尚無人報名</span>`}</div></div>`;
@@ -8249,7 +8265,7 @@
                 ${rewardDef ? renderHonorStampHtml(rewardDef, { clickable: true }) : ''}
                 <div class="min-w-0">
                   <div class="font-black text-white truncate">${esc(ev.title)}</div>
-                  <div class="text-[11px] text-zinc-400">${eventTypeLabel(ev.type)}・${esc(ev.date || '待定')}・已結案</div>
+                  <div class="text-[11px] text-zinc-400">${eventTypeLabel(ev.type)}・${esc(ev.date || '待定')}・已結束</div>
                   <div class="${champ ? 'text-amber-300 font-black' : 'text-zinc-500'}">冠軍：${champ ? esc(champ) : '冠軍未定'}</div>
                 </div>
               </div>
@@ -9997,7 +10013,7 @@
       saveAdminPassword, exportBackupJson, importBackupJson, restorePrevSnapshot,
       handleIconFileSelect, downloadAllIcons,
       collapseAnnouncement, setEventsCategory, setHallCategory, setBracketRound,
-      endEvent, reopenEvent, toggleWarBetting, createWarSnackBet, placeWarSnackBet,
+      endEvent, reopenEvent, startEvent, reopenRegistration, toggleWarBetting, createWarSnackBet, placeWarSnackBet,
       assignWealthGod, wealthGodGift, wealthGodHideRedPacket, claimHiddenRedPacket,
       wealthGodCoinRain, tapCoinRainCoin, togglePwVisibility, filterLoginPlayers });
 
