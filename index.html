@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270101-18">
+  <meta name="app-build" content="20270101-19">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
@@ -1232,9 +1232,15 @@
           <input id="ap-vvname" type="text" maxlength="48" class="input-field" placeholder="原遊戲內名稱">
         </div>
       </div>
-      <div>
-        <label class="block text-xs font-bold text-zinc-300 mb-1">所屬門派</label>
-        <select id="ap-sect" class="input-field"></select>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-zinc-300 mb-1">所屬門派</label>
+          <select id="ap-sect" class="input-field"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-zinc-300 mb-1">個人靈石餘額（掌櫃可調）</label>
+          <input id="ap-stones" type="number" min="0" class="input-field tabular-nums" value="0">
+        </div>
       </div>
       <div>
         <label class="block text-xs font-bold text-zinc-300 mb-1">重設暗號（編輯時留空代表不變更）</label>
@@ -1510,7 +1516,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270101-18';
+    const APP_BUILD = '20270101-19';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -1550,6 +1556,9 @@
     const MAX_EQUIPPED_BADGES = 3;
     const FACTION_CLASH_BONUS = 3;
     const AUTO_CONFIRM_MS = 2 * 60 * 60 * 1000;
+    const DAILY_LOGIN_SPIRIT_STONES = 10;
+    const MATCH_WIN_SPIRIT_STONES = 5;
+    const MATCH_LOSS_SPIRIT_STONES = 2;
 
     const BADGE_STYLES = [
       { key: 'silver', zh: '冰銀霓虹（鎮魔）', en: 'Neon Silver', cls: 'honor-stamp-silver' },
@@ -1821,6 +1830,7 @@
         playerBadges: {},
         equippedBadges: {},
         playerSpiritStones: {},
+        playerDailyLoginClaimed: {},
         factionLeaders: { righteousLeaderId: '', evilLeaderId: '' },
         factionInvites: [],
         factionLogs: [],
@@ -2598,6 +2608,13 @@
           if (Number.isFinite(val)) playerSpiritStones[String(pid)] = Math.max(0, Math.round(val));
         });
       }
+      const playerDailyLoginClaimed = {};
+      if (src.playerDailyLoginClaimed && typeof src.playerDailyLoginClaimed === 'object') {
+        Object.keys(src.playerDailyLoginClaimed).forEach(pid => {
+          const dk = String(src.playerDailyLoginClaimed[pid] || '').trim();
+          if (dk) playerDailyLoginClaimed[String(pid)] = dk;
+        });
+      }
       const factionLogs = Array.isArray(src.factionLogs) ? src.factionLogs.filter(Boolean).slice(-80) : [];
 
       const season = { ...defaultSeason(), ...(src.season && typeof src.season === 'object' ? src.season : {}) };
@@ -2607,7 +2624,7 @@
         players, sects, matches, pendingReports, sectApplications, sectInvites, events, pastSeasons,
         wantedBounty, wantedHistory, leaderBountyLog, playerBuffs, sectWars, sectVaultLogs, privateBounties,
         badgeDefs, playerBadges, equippedBadges,
-        factionLeaders, factionInvites, factionLogs, snackBets, playerSpiritStones,
+        factionLeaders, factionInvites, factionLogs, snackBets, playerSpiritStones, playerDailyLoginClaimed,
         settings: mergedSettings, season, adminAuth
       };
     }
@@ -2667,6 +2684,7 @@
             saveLocalState();
             restoreAutoLogin();
             recalcAll();
+            if (currentPlayerId) claimDailyLoginSpiritStonesIfNeeded(currentPlayerId);
             updateCloudBadge();
             renderAll();
           }, err => {
@@ -2782,7 +2800,7 @@
         'players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons',
         'wantedBounty','wantedHistory','leaderBountyLog','playerBuffs','sectWars','sectVaultLogs','privateBounties',
         'badgeDefs','playerBadges','equippedBadges',
-        'factionLeaders','factionInvites','factionLogs','snackBets','playerSpiritStones',
+        'factionLeaders','factionInvites','factionLogs','snackBets','playerSpiritStones','playerDailyLoginClaimed',
         'settings','season','adminAuth'
       ]);
       toast('已推送至雲端', 'success');
@@ -2982,6 +3000,32 @@
     function canViewPlayerWallet(pid) {
       return !!(pid && (isAdmin || currentPlayerId === pid));
     }
+    let dailyLoginClaimBusyPid = '';
+    async function claimDailyLoginSpiritStonesIfNeeded(pid = currentPlayerId) {
+      if (!pid || !getPlayerById(pid)) return false;
+      if (dailyLoginClaimBusyPid === pid) return false;
+      const dk = getDateKey(getNowMs());
+      if (!appState.playerDailyLoginClaimed || typeof appState.playerDailyLoginClaimed !== 'object') {
+        appState.playerDailyLoginClaimed = {};
+      }
+      if (appState.playerDailyLoginClaimed[pid] === dk) return false;
+      dailyLoginClaimBusyPid = pid;
+      try {
+        if (!appState.playerSpiritStones || typeof appState.playerSpiritStones !== 'object') {
+          appState.playerSpiritStones = {};
+        }
+        const cur = getPlayerSpiritStones(pid);
+        appState.playerSpiritStones[pid] = cur + DAILY_LOGIN_SPIRIT_STONES;
+        appState.playerDailyLoginClaimed[pid] = dk;
+        await persistPatch(['playerSpiritStones', 'playerDailyLoginClaimed']);
+        toast(`每日登入自動發放 +${DAILY_LOGIN_SPIRIT_STONES} 個人靈石！`, 'success');
+        renderAll();
+        return true;
+      } finally {
+        dailyLoginClaimBusyPid = '';
+      }
+    }
+
     async function contributeSpiritStonesToSect(pid, amount) {
       const p = getPlayerById(pid); if (!p) return;
       if (!isAdmin && currentPlayerId !== pid) { toast('僅本人可貢獻個人靈石', 'error'); return; }
@@ -4511,6 +4555,15 @@
             patches.push('sects', 'sectVaultLogs');
           }
         }
+      }
+      // 正式排位賽個人靈石獎勵（勝方 +5、敗方 +2）
+      if (winner && loser && (aWon || scoreB > scoreA)) {
+        if (!appState.playerSpiritStones || typeof appState.playerSpiritStones !== 'object') {
+          appState.playerSpiritStones = {};
+        }
+        appState.playerSpiritStones[winner.id] = getPlayerSpiritStones(winner.id) + MATCH_WIN_SPIRIT_STONES;
+        appState.playerSpiritStones[loser.id] = getPlayerSpiritStones(loser.id) + MATCH_LOSS_SPIRIT_STONES;
+        patches.push('playerSpiritStones');
       }
       return [...new Set(patches)];
     }
@@ -8279,7 +8332,7 @@
     function openAdminPlayerModal(pid) {
       const p = pid ? getPlayerById(pid) : null;
       $('ap-id').value = p ? p.id : ''; $('ap-modal-title').textContent = p ? '編輯俠客' : '新增俠客';
-      $('ap-name').value = p ? p.name : ''; $('ap-vv').value = p ? extractVvId(p) : ''; $('ap-vvname').value = p ? extractVvName(p) : '';
+      $('ap-name').value = p ? p.name : ''; $('ap-vv').value = p ? extractVvId(p) : ''; $('ap-vvname').value = p ? extractVvName(p) : ''; if ($('ap-stones')) $('ap-stones').value = String(p ? getPlayerSpiritStones(p.id) : 0);
       $('ap-pw').value = '';
       const fac = p ? (p.hasXiexiuStamp ? 'xiexiu' : (p.hasZhengpaiStamp ? 'zhengpai' : 'none')) : 'none';
       document.querySelectorAll('input[name="ap-faction"]').forEach(r => { r.checked = r.value === fac; });
@@ -8296,17 +8349,22 @@
       if (!name) { errEl.textContent = '請輸入名號'; errEl.classList.remove('hidden'); return; }
       if (!vv) { errEl.textContent = '請輸入 VV ID（純數字・必填）'; errEl.classList.remove('hidden'); return; }
       if (appState.players.some(p => p.id !== id && p.name === name)) { errEl.textContent = '名號與他人重複'; errEl.classList.remove('hidden'); return; }
-      const patches = ['players'];
+      const stonesVal = Math.max(0, Math.round(Number($('ap-stones')?.value ?? 0) || 0));
+      if (!appState.playerSpiritStones || typeof appState.playerSpiritStones !== 'object') appState.playerSpiritStones = {};
+      const patches = ['players', 'playerSpiritStones'];
       if (id) {
         const p = getPlayerById(id); if (!p) return; const oldSect = p.sectId;
         p.name = name; p.vvId = vv; p.customId = vv; p.vvName = vvName; p.sectId = sectId;
         p.hasXiexiuStamp = hasXiexiu; p.hasZhengpaiStamp = hasZhengpai;
+        appState.playerSpiritStones[p.id] = stonesVal;
         if (pw) p.passHash = await hashPw(pw);
         if (oldSect && oldSect !== sectId) { const os = getSectById(oldSect); if (os && os.leaderId === p.id) { os.leaderId = ''; os.leaderAssignedAt = 0; patches.push('sects'); } }
         if (sectId) { appState.sectApplications = appState.sectApplications.filter(a => a.playerId !== p.id); appState.sectInvites = appState.sectInvites.filter(i => i.playerId !== p.id); patches.push('sectApplications', 'sectInvites'); }
       } else {
         if (!pw || pw.length < 4) { errEl.textContent = '新增俠客密碼至少 4 碼'; errEl.classList.remove('hidden'); return; }
-        appState.players.push({ id: uid('p'), name, vvId: vv, customId: vv, vvName, sectId, passHash: await hashPw(pw), hasXiexiuStamp: hasXiexiu, hasZhengpaiStamp: hasZhengpai, claimedSectSubsidy: false, startupGrantClaimed: false, lastSectLeftAt: 0, autoLoginUids: [], createdAt: getNowMs() });
+        const newId = uid('p');
+        appState.players.push({ id: newId, name, vvId: vv, customId: vv, vvName, sectId, passHash: await hashPw(pw), hasXiexiuStamp: hasXiexiu, hasZhengpaiStamp: hasZhengpai, claimedSectSubsidy: false, startupGrantClaimed: false, lastSectLeftAt: 0, autoLoginUids: [], createdAt: getNowMs() });
+        appState.playerSpiritStones[newId] = stonesVal;
       }
       await persistPatch(patches); closeModal('modal-admin-player'); toast('已儲存俠客資料', 'success'); renderAll();
     }
@@ -8654,6 +8712,7 @@
       restoreAutoLogin();
       recalcAll();
       renderAll();
+      if (currentPlayerId) claimDailyLoginSpiritStonesIfNeeded(currentPlayerId);
       initFirebaseIfConfigured();
       syncServerClock();
       checkLiveAppBuild();
