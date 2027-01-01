@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270102-34">
+  <meta name="app-build" content="20270102-35">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <script>
     // manifest / 圖示只在正式網站 (http/https) 載入；本機 file:// 開啟時跳過，避免 CORS 錯誤
@@ -364,6 +364,22 @@
     /* 排行榜區塊 4 整張卡片：微紅漸層底＋細紅框＋左上角壓邊深紅準心「通緝」微標 */
     .lb-player-card {
       position: relative;
+    }
+    .presence-dot {
+      position: absolute;
+      left: -4px;
+      top: -4px;
+      width: 11px;
+      height: 11px;
+      border-radius: 9999px;
+      border: 2px solid #09090b;
+      background: #3f3f46;
+      z-index: 3;
+      pointer-events: none;
+    }
+    .presence-dot.online {
+      background: #4ade80;
+      box-shadow: 0 0 10px #4ade80;
     }
     .lb-player-card.is-wanted {
       background: linear-gradient(90deg, rgba(127, 29, 29, 0.28) 0%, rgba(34, 15, 17, 0.88) 42%, #111113 100%);
@@ -1632,7 +1648,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270102-34';
+    const APP_BUILD = '20270102-35';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -1644,6 +1660,9 @@
     };
     const DOC_PATH = `artifacts/${APP_ID}/public/data/innState/main`;
     const CLOUD_BACKUPS_PATH = `artifacts/${APP_ID}/public/data/backups`;
+    const PRESENCE_PATH = `artifacts/${APP_ID}/public/data/presence`;
+    const PRESENCE_TTL_MS = 90000;
+    const PRESENCE_HEARTBEAT_MS = 30000;
     const MAX_CLOUD_BACKUPS = 30;
     let cloudBackupsCache = [];
     let cloudBackupsLoading = false;
@@ -1945,6 +1964,7 @@
         playerSpiritStones: {},
         playerDailyLoginClaimed: {},
         playerLoginStreaks: {},
+        playerPresence: {},
         wealthGod: { gifts: [], redPackets: [], coinRain: null },
         factionLeaders: { righteousLeaderId: '', evilLeaderId: '', wealthGodId: '' },
         factionInvites: [],
@@ -2030,6 +2050,14 @@
     let xiexiuTimer = null;
     let pendingIconSourceImg = null;
     let wantedTickTimer = null;
+    let presenceMap = {};
+    let presenceMode = 'collection';
+    let presenceUnsub = null;
+    let presenceTimer = null;
+    let presenceExpiryTimer = null;
+    let presenceStarted = false;
+    let lastPresencePid = '';
+    let lastRenderedOnlineKey = '';
     let wantedAutoBusy = false;
 
     /* ===== 2. 基礎工具、時間校準與防快取檢查 ===== */
@@ -2782,6 +2810,13 @@
           if (dk) playerDailyLoginClaimed[String(pid)] = dk;
         });
       }
+      const playerPresence = {};
+      if (src.playerPresence && typeof src.playerPresence === 'object') {
+        Object.keys(src.playerPresence).forEach(pid => {
+          const ts = Math.round(toMillis(src.playerPresence[pid]));
+          if (ts > 0) playerPresence[String(pid)] = ts;
+        });
+      }
       const factionLogs = Array.isArray(src.factionLogs) ? src.factionLogs.filter(Boolean).slice(-80) : [];
 
       const rawWg = (src.wealthGod && typeof src.wealthGod === 'object') ? src.wealthGod : {};
@@ -2826,7 +2861,7 @@
         players, sects, matches, pendingReports, sectApplications, sectInvites, events, pastSeasons,
         wantedBounty, wantedBounties, wantedNextAutoAt, wantedHistory, leaderBountyLog, playerBuffs, sectWars, sectVaultLogs, privateBounties,
         badgeDefs, playerBadges, equippedBadges,
-        factionLeaders, factionInvites, factionLogs, snackBets, playerSpiritStones, playerDailyLoginClaimed, playerLoginStreaks, wealthGod,
+        factionLeaders, factionInvites, factionLogs, snackBets, playerSpiritStones, playerDailyLoginClaimed, playerLoginStreaks, playerPresence, wealthGod,
         settings: mergedSettings, season, adminAuth, stateRev, lastWriteAt
       };
     }
@@ -2881,6 +2916,114 @@
       const curTs = Number(current.lastWriteAt) || 0;
       if (incRev === curRev && incTs > 0 && curTs > 0 && incTs < curTs) return false;
       return true;
+    }
+
+    /* ===== 在線狀態 presence ===== */
+    function isPlayerOnline(pid) {
+      if (!pid) return false;
+      if (pid === currentPlayerId && getPlayerById(pid)) return true;
+      const ts = Number(presenceMap[pid] || 0);
+      return ts > 0 && (getNowMs() - ts) <= PRESENCE_TTL_MS;
+    }
+    function onlinePlayerCount() {
+      return appState.players.filter(pl => isPlayerOnline(pl.id)).length;
+    }
+    function onlineSignature() {
+      return appState.players.filter(pl => isPlayerOnline(pl.id)).map(pl => pl.id).sort().join(',');
+    }
+    function isTypingInField() {
+      const el = document.activeElement;
+      if (!el) return false;
+      const tag = (el.tagName || '').toLowerCase();
+      return tag === 'input' || tag === 'textarea' || tag === 'select' || el.isContentEditable;
+    }
+    function refreshPresenceUiIfChanged() {
+      const sig = onlineSignature();
+      if (sig === lastRenderedOnlineKey) return;
+      if (currentView !== 'home' && currentView !== 'leaderboard') { lastRenderedOnlineKey = sig; return; }
+      if (isTypingInField()) return;
+      lastRenderedOnlineKey = sig;
+      renderAll();
+    }
+    function syncPresenceFromState() {
+      if (presenceMode !== 'fallback') return;
+      presenceMap = { ...(appState.playerPresence || {}) };
+      refreshPresenceUiIfChanged();
+    }
+    function switchPresenceToFallback() {
+      if (presenceMode === 'fallback') return;
+      presenceMode = 'fallback';
+      if (presenceUnsub) { try { presenceUnsub(); } catch (_) {} presenceUnsub = null; }
+      presenceMap = { ...(appState.playerPresence || {}) };
+      writePresenceHeartbeat();
+    }
+    async function writePresenceHeartbeat() {
+      const me = getPlayerById(currentPlayerId);
+      if (lastPresencePid && lastPresencePid !== currentPlayerId && fbDb && presenceMode === 'collection') {
+        try { fbDb.collection(PRESENCE_PATH).doc(lastPresencePid).delete().catch(() => {}); } catch (_) {}
+      }
+      if (!me) { lastPresencePid = ''; return; }
+      lastPresencePid = me.id;
+      presenceMap[me.id] = Math.round(getNowMs());
+      if (!fbDb) return;
+      if (presenceMode === 'collection') {
+        try {
+          await fbDb.collection(PRESENCE_PATH).doc(me.id).set({ pid: me.id, name: me.name, lastSeen: Math.round(getNowMs()) }, { merge: true });
+        } catch (_) { switchPresenceToFallback(); }
+        return;
+      }
+      // fallback：寫主文件 playerPresence，先讀最新雲端合併再寫，避免多裝置互相覆蓋
+      if (appState.settings?.maintenanceEnabled && !isAdmin) return;
+      try {
+        let latest = {};
+        if (fbDocRef) {
+          try {
+            const snap = await fbDocRef.get({ source: 'server' });
+            if (snap.exists) latest = (snap.data() || {}).playerPresence || {};
+          } catch (_) {}
+        }
+        const merged = { ...latest, ...(appState.playerPresence || {}) };
+        const cutoff = getNowMs() - 600000;
+        Object.keys(merged).forEach(pid => { if (!(Number(merged[pid]) > cutoff)) delete merged[pid]; });
+        merged[me.id] = Math.round(getNowMs());
+        appState.playerPresence = merged;
+        presenceMap = { ...merged };
+        await persistPatch(['playerPresence']);
+      } catch (_) {}
+    }
+    function startPresenceSystem() {
+      if (!presenceStarted) {
+        presenceStarted = true;
+        lastRenderedOnlineKey = onlineSignature();
+        presenceTimer = setInterval(() => { if (!document.hidden) writePresenceHeartbeat(); }, PRESENCE_HEARTBEAT_MS);
+        presenceExpiryTimer = setInterval(refreshPresenceUiIfChanged, 15000);
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') writePresenceHeartbeat();
+        });
+        const cleanup = () => {
+          if (fbDb && presenceMode === 'collection' && currentPlayerId) {
+            try { fbDb.collection(PRESENCE_PATH).doc(currentPlayerId).delete().catch(() => {}); } catch (_) {}
+          }
+        };
+        window.addEventListener('beforeunload', cleanup);
+        window.addEventListener('pagehide', cleanup);
+      }
+      if (fbDb && presenceMode === 'collection' && !presenceUnsub) {
+        try {
+          presenceUnsub = fbDb.collection(PRESENCE_PATH).onSnapshot(snap => {
+            const next = {};
+            snap.forEach(doc => {
+              const d = doc.data() || {};
+              const pid = String(d.pid || doc.id);
+              const ts = Math.round(toMillis(d.lastSeen));
+              if (pid && ts > 0) next[pid] = ts;
+            });
+            presenceMap = next;
+            refreshPresenceUiIfChanged();
+          }, () => switchPresenceToFallback());
+        } catch (_) { switchPresenceToFallback(); }
+      }
+      writePresenceHeartbeat();
     }
 
     function initFirebaseIfConfigured() {
@@ -2941,6 +3084,7 @@
             seedLoginStreaksFromJan1();
             if (currentPlayerId) claimDailyLoginSpiritStonesIfNeeded(currentPlayerId);
             updateCloudBadge();
+            syncPresenceFromState();
             renderAll();
           }, err => {
             cloudStatus = 'error';
@@ -2950,8 +3094,9 @@
         };
 
         const auth = firebase.auth ? firebase.auth(fbApp) : null;
-        if (auth && !auth.currentUser) auth.signInAnonymously().catch(() => {}).finally(startListener);
-        else startListener();
+        const startAll = () => { startListener(); startPresenceSystem(); };
+        if (auth && !auth.currentUser) auth.signInAnonymously().catch(() => {}).finally(startAll);
+        else startAll();
       } catch (e) {
         cloudStatus = 'error';
         cloudErrorText = e?.message || String(e);
@@ -6009,6 +6154,7 @@
       return `
         ${factionInviteCardHtml}
         ${personalCardHtml}
+        <div class="flex items-center justify-end gap-1.5 text-[11px] text-zinc-400 -my-1"><span class="inline-block w-[9px] h-[9px] rounded-full" style="background:#4ade80;box-shadow:0 0 8px #4ade80"></span><span>${isEn ? `${onlinePlayerCount()} online now` : `目前在線 ${onlinePlayerCount()} 人`}</span></div>
         ${statsGridHtml}
         <section class="card space-y-2.5">
           <div class="flex items-center justify-between gap-2">
@@ -6128,6 +6274,7 @@
 
         return `
           <div class="card lb-player-card p-3 sm:px-4 sm:py-3 ${cardBorder} ${isWantedTarget ? '' : 'hover:border-zinc-400'} transition flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5">
+            <span class="presence-dot ${isPlayerOnline(p.id) ? 'online' : ''}" title="${isPlayerOnline(p.id) ? '在線上' : '不在線'}" aria-label="${isPlayerOnline(p.id) ? '在線上' : '不在線'}"></span>
             ${isWantedTarget ? `<span class="wanted-corner-mark" title="江湖通緝目標" aria-label="江湖通緝目標"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i><span>通緝</span></span>` : ''}
             <div class="flex items-center gap-3 min-w-0 flex-1">
               <span class="w-8 h-8 rounded-full ${rankCls} text-sm font-black inline-flex items-center justify-center shrink-0 tabular-nums">${st.rank}</span>
