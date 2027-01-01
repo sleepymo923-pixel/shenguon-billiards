@@ -6253,7 +6253,7 @@
     function switchSectTab(tab) {
       if (tab === 'shop') tab = 'all';
       sectTab = tab;
-      sectCategory = tab === 'faction' ? 'faction' : 'sect';
+      sectCategory = tab === 'faction' ? 'faction' : tab === 'wealth' ? 'wealth' : 'sect';
       if (tab === 'manage') {
         const t = getManageTargetSect();
         if (t) { adminManagedSectId = t.id; manageSectSyncedForId = t.id; manageSectPreviewColor = safeSectColor(t.color); }
@@ -6811,11 +6811,12 @@
 
       const factionInviteBadge = getValidFactionInvites().length;
       if (sectTab === 'shop') sectTab = 'all';
-      sectCategory = sectTab === 'faction' ? 'faction' : 'sect';
+      sectCategory = sectTab === 'faction' ? 'faction' : sectTab === 'wealth' ? 'wealth' : 'sect';
       const tabs = `
         <div class="category-tabs">
-          <button type="button" class="chip ${sectCategory === 'sect' ? 'active' : ''}" onclick="switchSectTab('${sectTab === 'faction' ? 'all' : sectTab}')"><i class="fa-solid fa-flag text-[11px]"></i>門派</button>
+          <button type="button" class="chip ${sectCategory === 'sect' ? 'active' : ''}" onclick="switchSectTab('${(sectTab === 'faction' || sectTab === 'wealth') ? 'all' : sectTab}')"><i class="fa-solid fa-flag text-[11px]"></i>門派</button>
           ${canManageAnyFaction() ? `<button type="button" class="chip ${sectCategory === 'faction' ? 'active' : ''}" onclick="switchSectTab('faction')"><i class="fa-solid fa-yin-yang text-[11px]"></i>陣營${factionInviteBadge > 0 ? `<span class="badge-inline">${factionInviteBadge}</span>` : ''}</button>` : ''}
+          ${canUseWealthGod() ? `<button type="button" class="chip ${sectCategory === 'wealth' ? 'active' : ''}" onclick="switchSectTab('wealth')"><i class="fa-solid fa-coins text-[11px] text-yellow-300"></i>財神祭</button>` : ''}
         </div>
         ${sectCategory === 'sect' ? `<div class="category-tabs">
           ${(appState.settings.allowPlayerCreateSect || isAdmin) ? `<button type="button" class="chip ${sectTab === 'create' ? 'active' : ''}" onclick="switchSectTab('create')"><i class="fa-solid fa-plus text-[10px]"></i>創立門派</button>` : ''}
@@ -6825,7 +6826,9 @@
         </div>` : ''}`;
 
       let body = '';
-      if (sectTab === 'faction') {
+      if (sectTab === 'wealth') {
+        body = canUseWealthGod() ? renderWealthGodPanelHtml() : '';
+      } else if (sectTab === 'faction') {
         body = renderFactionView();
       } else if (sectTab === 'all') {
         body = `<h2 class="text-sm font-black text-white m-0"><i class="fa-solid fa-flag mr-1.5 text-zinc-400"></i>門派名冊 (${appState.sects.length})</h2>` +
