@@ -3434,6 +3434,8 @@
       const n = Number(appState.playerSpiritStones?.[pid] ?? 0);
       return Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0;
     }
+    // 財神期間個人靈石無限：支出不扣底層餘額、不受餘額限制；卸任後自動恢復原餘額
+    function formatPlayerStones(pid) { return isWealthGod(pid) ? '∞' : String(getPlayerSpiritStones(pid)); }
     function canViewPlayerWallet(pid) {
       return !!(pid && (isAdmin || currentPlayerId === pid));
     }
@@ -3505,9 +3507,9 @@
       if (!s) { toast('請先加入門派再貢獻靈石', 'error'); return; }
       const amt = Math.max(1, Math.round(Number(amount) || 0));
       const cur = getPlayerSpiritStones(pid);
-      if (cur < amt) { toast(`個人靈石不足（目前僅餘 ${cur} 靈石）`, 'error'); return; }
+      if (!isWealthGod(pid) && cur < amt) { toast(`個人靈石不足（目前僅餘 ${cur} 靈石）`, 'error'); return; }
       if (!appState.playerSpiritStones || typeof appState.playerSpiritStones !== 'object') appState.playerSpiritStones = {};
-      appState.playerSpiritStones[pid] = cur - amt;
+      if (!isWealthGod(pid)) appState.playerSpiritStones[pid] = cur - amt;
       s.silver = (s.silver || 0) + amt;
       addVaultLog(s, amt, `成員貢獻靈石（${p.name}）`, p.name, 'contribute');
       await persistPatch(['playerSpiritStones', 'sects', 'sectVaultLogs']);
@@ -6472,13 +6474,13 @@
         <div class="card-inset border-emerald-500/40 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex items-center flex-wrap gap-2">
             <span class="text-zinc-300 font-bold"><i class="fa-solid fa-wallet mr-1.5 text-emerald-400"></i>我的靈石錢包：</span>
-            <span class="pill-tag personal-stones-glow font-black tabular-nums">${myStones} 靈石</span>
+            <span class="pill-tag personal-stones-glow font-black tabular-nums">${formatPlayerStones(me.id)} 靈石</span>
             ${myBuff ? `<span class="text-[11px] text-zinc-400 tabular-nums">雙倍令 ${myBuff.doubleTokens || 0}・止損符 ${myBuff.shieldTokens || 0}・免戰 ${hasActiveTruce(me.id) ? '生效中' : '無'}</span>` : ''}
           </div>
         </div>` : `<div class="card-inset text-xs text-zinc-400">登入俠客帳號後即可使用個人靈石購買「個人用品」。</div>`;
 
       const personalCards = personalItems.map(it => {
-        const canBuyPersonal = !!me && myStones >= it.price;
+        const canBuyPersonal = !!me && (isWealthGod(me.id) || myStones >= it.price);
         return `
           <div class="card-inset flex flex-col justify-between gap-2.5 h-full">
             <div class="space-y-1.5">
@@ -6495,7 +6497,7 @@
               <p class="text-[11px] text-zinc-400 m-0 leading-relaxed">${esc(it.desc)}</p>
             </div>
             <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-zinc-800/80">
-              <span class="text-[10px] text-zinc-500">${me ? (myStones >= it.price ? '個人靈石足夠' : `差 ${it.price - myStones} 靈石`) : '需登入'}</span>
+              <span class="text-[10px] text-zinc-500">${me ? ((isWealthGod(me.id) || myStones >= it.price) ? '個人靈石足夠' : `差 ${it.price - myStones} 靈石`) : '需登入'}</span>
               <button type="button" class="btn btn-cta text-[11px] py-1 px-3 shrink-0" onclick="buyPersonalShopItem('${it.id}')" ${canBuyPersonal ? '' : 'disabled'}>個人購買</button>
             </div>
           </div>`;
@@ -6535,7 +6537,7 @@
       const it = SHOP_ITEMS.find(x => x.id === itemId);
       if (!it) return;
       const cur = getPlayerSpiritStones(currentPlayerId);
-      if (cur < it.price) { toast('個人靈石不足', 'error'); return; }
+      if (!isWealthGod() && cur < it.price) { toast('個人靈石不足', 'error'); return; }
       const buff = ensurePlayerBuff(currentPlayerId);
       const now = getNowMs();
       if (itemId === 'double') buff.doubleTokens = (buff.doubleTokens || 0) + 1;
@@ -6559,7 +6561,7 @@
           expiresAt: now + PRIVATE_BOUNTY_HOURS * 3600000
         });
       }
-      appState.playerSpiritStones[currentPlayerId] = cur - it.price;
+      if (!isWealthGod()) appState.playerSpiritStones[currentPlayerId] = cur - it.price;
       await persistPatch(['playerSpiritStones', 'playerBuffs', 'privateBounties']);
       toast(`已購買個人用品「${it.name}」`, 'success');
       renderAll();
@@ -6885,7 +6887,7 @@
               </div>
               <div class="flex flex-wrap items-center gap-2 text-xs pt-1 border-t border-zinc-800/80">
                 <span class="text-zinc-300 font-bold"><i class="fa-solid fa-wallet mr-1.5 text-emerald-400"></i>我的靈石錢包：</span>
-                <span class="pill-tag personal-stones-glow font-black tabular-nums">${getPlayerSpiritStones(currentPlayerId)} 靈石</span>
+                <span class="pill-tag personal-stones-glow font-black tabular-nums">${formatPlayerStones(currentPlayerId)} 靈石</span>
                 <input id="sect-contrib-amt" type="number" min="1" value="20" class="input-field py-0.5 px-2 text-xs tabular-nums" style="width:76px">
                 <button type="button" class="btn btn-secondary py-1 px-2.5 text-[11px]" onclick="contributeSpiritStonesToSect('${jsArg(currentPlayerId)}', $('sect-contrib-amt')?.value || 20)">貢獻給${esc(mySect.name)}</button>
               </div>
@@ -7639,7 +7641,7 @@
                     <div class="flex items-center gap-1.5">
                       <span class="text-[11px] text-zinc-400 tabular-nums">${optSum} 靈石</span>
                       ${b.status === 'open' && canBet ? `
-                        <input id="ev-bet-amt-${esc(b.id)}-${esc(o.id)}" type="number" min="1" max="${myStones}" value="10" class="input-field py-0 px-1.5 text-[11px] tabular-nums" style="width:62px">
+                        <input id="ev-bet-amt-${esc(b.id)}-${esc(o.id)}" type="number" min="1" ${isWealthGod(me?.id) ? '' : `max="${myStones}"`} value="10" class="input-field py-0 px-1.5 text-[11px] tabular-nums" style="width:62px">
                         <button type="button" class="btn btn-cta py-0.5 px-2 text-[10px]" onclick="placeEventSnackBet('${jsArg(ev.id)}','${jsArg(b.id)}','${jsArg(o.id)}')">下注</button>` : ''}
                       ${isAdmin && (b.status === 'open' || b.status === 'closed') ? `
                         <button type="button" class="btn btn-primary py-0.5 px-2 text-[10px]" onclick="settleSnackBet('${jsArg(b.id)}','${jsArg(o.id)}')">開獎</button>` : ''}
@@ -7654,7 +7656,7 @@
         <div class="card-inset border-amber-500/30 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-xs font-extrabold text-white"><i class="fa-solid fa-dice mr-1.5 text-amber-300"></i>本活動獨立靈石競猜 (${linked.length})</span>
-            ${canBet ? `<span class="text-[11px] text-emerald-300 tabular-nums">我的個人靈石：${myStones}</span>` : ''}
+            ${canBet ? `<span class="text-[11px] text-emerald-300 tabular-nums">我的個人靈石：${formatPlayerStones(me.id)}</span>` : ''}
           </div>
           ${createBox}
           <div class="space-y-2">${betCards}</div>
@@ -7694,9 +7696,9 @@
       if (!me) { openAuthModal('login'); return; }
       const amt = Math.max(1, Math.round(Number($(`ev-bet-amt-${betId}-${optionId}`)?.value || 0)));
       const cur = getPlayerSpiritStones(me.id);
-      if (cur < amt) { toast(`個人靈石不足（目前僅餘 ${cur} 靈石）`, 'error'); return; }
+      if (!isWealthGod(me.id) && cur < amt) { toast(`個人靈石不足（目前僅餘 ${cur} 靈石）`, 'error'); return; }
       if (!appState.playerSpiritStones || typeof appState.playerSpiritStones !== 'object') appState.playerSpiritStones = {};
-      appState.playerSpiritStones[me.id] = cur - amt;
+      if (!isWealthGod(me.id)) appState.playerSpiritStones[me.id] = cur - amt;
       b.entries.push({ id: uid('be'), playerId: me.id, sectId: '', optionId, amount: amt, actorName: me.name, at: getNowMs() });
       await persistPatch(['snackBets', 'playerSpiritStones']);
       toast(`已下注 ${amt} 靈石！`, 'success');
@@ -7901,7 +7903,7 @@
                     <div class="flex items-center gap-1.5">
                       <span class="text-[11px] text-zinc-400 tabular-nums">${optSum} 靈石</span>
                       ${b.status === 'open' && me ? `
-                        <input id="war-bet-amt-${esc(b.id)}-${esc(o.id)}" type="number" min="1" max="${myStones}" value="10" class="input-field py-0 px-1.5 text-[11px] tabular-nums" style="width:62px">
+                        <input id="war-bet-amt-${esc(b.id)}-${esc(o.id)}" type="number" min="1" ${isWealthGod(me?.id) ? '' : `max="${myStones}"`} value="10" class="input-field py-0 px-1.5 text-[11px] tabular-nums" style="width:62px">
                         <button type="button" class="btn btn-cta py-0.5 px-2 text-[10px]" onclick="placeWarSnackBet('${jsArg(w.id)}','${jsArg(b.id)}','${jsArg(o.id)}')">下注</button>` : ''}
                       ${isAdmin && (b.status === 'open' || b.status === 'closed') ? `
                         <button type="button" class="btn btn-primary py-0.5 px-2 text-[10px]" onclick="settleSnackBet('${jsArg(b.id)}','${jsArg(o.id)}')">開獎</button>` : ''}
@@ -7915,7 +7917,7 @@
         <div class="card-inset border-amber-500/30 space-y-2.5 mt-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-xs font-extrabold text-white"><i class="fa-solid fa-dice mr-1.5 text-amber-300"></i>本場個人靈石競猜 (${linked.length})</span>
-            ${me ? `<span class="text-[11px] text-emerald-300 tabular-nums">我的個人靈石：${myStones}</span>` : `<span class="text-[11px] text-zinc-400">登入後可用個人靈石下注</span>`}
+            ${me ? `<span class="text-[11px] text-emerald-300 tabular-nums">我的個人靈石：${formatPlayerStones(me.id)}</span>` : `<span class="text-[11px] text-zinc-400">登入後可用個人靈石下注</span>`}
           </div>
           ${createBox}
           <div class="space-y-2">${betCards}</div>
@@ -7945,9 +7947,9 @@
       if (!me) { openAuthModal('login'); return; }
       const amt = Math.max(1, Math.round(Number($(`war-bet-amt-${betId}-${optionId}`)?.value || 0)));
       const cur = getPlayerSpiritStones(me.id);
-      if (cur < amt) { toast(`個人靈石不足（目前僅餘 ${cur} 靈石）`, 'error'); return; }
+      if (!isWealthGod(me.id) && cur < amt) { toast(`個人靈石不足（目前僅餘 ${cur} 靈石）`, 'error'); return; }
       if (!appState.playerSpiritStones || typeof appState.playerSpiritStones !== 'object') appState.playerSpiritStones = {};
-      appState.playerSpiritStones[me.id] = cur - amt;
+      if (!isWealthGod(me.id)) appState.playerSpiritStones[me.id] = cur - amt;
       b.entries.push({ id: uid('be'), playerId: me.id, sectId: '', optionId, amount: amt, actorName: me.name, at: getNowMs() });
       await persistPatch(['snackBets', 'playerSpiritStones']);
       toast(`已下注 ${amt} 靈石！`, 'success');
@@ -8229,7 +8231,7 @@
           </details>
           <details class="card-inset space-y-1.5"><summary class="text-sm sm:text-base font-black text-white cursor-pointer">八、財神與財神祭</summary>
             <ul class="m-0 pl-5 space-y-1.5 text-xs text-zinc-400 leading-relaxed list-disc">
-              <li><strong class="text-zinc-100">財神金印</strong>：由掌櫃指派，同時只能一位，蓋在名號前方，與正派／邪修印同類，不進勳章牆。財神擁有無限靈石，掌櫃也同樣擁有財神祭全部功能。</li>
+              <li><strong class="text-zinc-100">財神金印</strong>：由掌櫃指派，同時只能一位，蓋在名號前方，與正派／邪修印同類，不進勳章牆。財神期間個人靈石無限、商店道具任意買、競猜與貢獻都不扣個人餘額；卸任後恢復原本的靈石數量。掌櫃也同樣擁有財神祭全部功能。</li>
               <li><strong class="text-zinc-100">發紅包</strong>：財神挑選指定俠客，給任意數量個人靈石，可自訂祝福語。</li>
               <li><strong class="text-zinc-100">藏紅包</strong>：財神把紅包藏在網站某頁某個方位，一次只出現一個；找到點開領一份，紅包隨機跳去別處繼續躲，直到份數被拿完，限時 2 小時。</li>
               <li><strong class="text-zinc-100">仙女散花</strong>：財神施展後，所有在線俠客的螢幕掉落一大堆金幣，持續 30 秒，每點到一顆領 1 個人靈石，時間到自動結算，能領多少看手速。</li>
@@ -8625,7 +8627,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <select id="adm-stone-target" class="input-field text-xs">
                 <option value="ALL">全體在冊俠客（每人 +X 靈石）</option>
-                ${appState.players.map(p => `<option value="${esc(p.id)}">${esc(p.name)}（目前 ${getPlayerSpiritStones(p.id)} 靈石）</option>`).join('')}
+                ${appState.players.map(p => `<option value="${esc(p.id)}">${esc(p.name)}（目前 ${formatPlayerStones(p.id)} 靈石）</option>`).join('')}
               </select>
               <input id="adm-stone-amt" type="number" class="input-field text-xs tabular-nums" placeholder="正數發放／負數扣除" value="50">
               <div class="flex gap-1.5">
@@ -9441,10 +9443,10 @@
           <div class="card-inset border-emerald-500/40 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="space-y-0.5">
               <div class="text-[10px] text-zinc-400"><i class="fa-solid fa-wallet mr-1 text-emerald-400"></i>私人靈石錢包（僅本人與掌櫃可見）</div>
-              <div class="text-lg font-black text-emerald-300 tabular-nums">${getPlayerSpiritStones(p.id)} 靈石</div>
+              <div class="text-lg font-black text-emerald-300 tabular-nums">${formatPlayerStones(p.id)} 靈石</div>
             </div>
             ${p.sectId ? `<div class="flex items-center gap-1.5">
-              <input id="prof-contrib-amt" type="number" min="1" max="${getPlayerSpiritStones(p.id)}" value="20" class="input-field py-0.5 px-2 text-xs tabular-nums" style="width:74px">
+              <input id="prof-contrib-amt" type="number" min="1" ${isWealthGod(p.id) ? '' : `max="${getPlayerSpiritStones(p.id)}"`} value="20" class="input-field py-0.5 px-2 text-xs tabular-nums" style="width:74px">
               <button type="button" class="btn btn-cta py-1 px-2.5 text-[11px]" onclick="contributeSpiritStonesToSect('${jsArg(p.id)}', $('prof-contrib-amt')?.value || 20)">貢獻門派</button>
             </div>` : ''}
           </div>` : ''}
