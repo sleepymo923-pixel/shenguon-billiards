@@ -2456,7 +2456,10 @@
         ...e,
         participants: Array.isArray(e.participants) ? e.participants : [],
         bracket: Array.isArray(e.bracket) ? e.bracket : [],
-        bracketRounds: Array.isArray(e.bracketRounds) ? e.bracketRounds : [],
+        bracketRounds: Array.isArray(e.bracketRounds) ? e.bracketRounds
+          : (e.bracketRounds && typeof e.bracketRounds === 'object'
+            ? Object.keys(e.bracketRounds).filter(k => /^r\d+$/.test(k)).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1))).map(k => Array.isArray(e.bracketRounds[k]) ? e.bracketRounds[k] : [])
+            : []),
         towerFloors: (e.towerFloors && typeof e.towerFloors === 'object') ? e.towerFloors : {},
         rewardBadgeId: String(e.rewardBadgeId || ''),
         updatedAt: Math.round(toMillis(e.updatedAt || e.createdAt || 0)),
@@ -3010,6 +3013,15 @@
       fields.forEach(k => {
         if (Object.prototype.hasOwnProperty.call(appState, k)) patch[k] = appState[k];
       });
+      // Firestore 不支援巢狀陣列：bracketRounds（陣列的陣列）寫入雲端前轉成 {r0:[...],r1:[...]}，讀回時由 normalize 還原
+      if (Array.isArray(patch.events)) {
+        patch.events = patch.events.map(ev => {
+          if (!ev || !Array.isArray(ev.bracketRounds)) return ev;
+          const roundsObj = {};
+          ev.bracketRounds.forEach((round, i) => { roundsObj['r' + i] = Array.isArray(round) ? round : []; });
+          return { ...ev, bracketRounds: roundsObj };
+        });
+      }
       if (fbDb && (fields.includes('matches') || fields.includes('pendingReports'))) {
         try {
           const prevRaw = localStorage.getItem(KEY_BACKUP);
