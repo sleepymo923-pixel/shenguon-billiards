@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270101-28">
+  <meta name="app-build" content="20270101-29">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
@@ -1525,7 +1525,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270101-28';
+    const APP_BUILD = '20270101-29';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -1536,6 +1536,10 @@
       appId: "1:760424608625:web:f98e66f09fe2d06972fcd0"
     };
     const DOC_PATH = `artifacts/${APP_ID}/public/data/innState/main`;
+    const CLOUD_BACKUPS_PATH = `artifacts/${APP_ID}/public/data/backups`;
+    const MAX_CLOUD_BACKUPS = 30;
+    let cloudBackupsCache = [];
+    let cloudBackupsLoading = false;
 
     const KEY_STATE = 'shenguon_inn_state_v3';
     const KEY_BACKUP = 'shenguon_inn_backup_prev';
@@ -2824,6 +2828,19 @@
       fields.forEach(k => {
         if (Object.prototype.hasOwnProperty.call(appState, k)) patch[k] = appState[k];
       });
+      if (fbDb && (fields.includes('matches') || fields.includes('pendingReports'))) {
+        try {
+          const prevRaw = localStorage.getItem(KEY_BACKUP);
+          const prevObj = prevRaw ? JSON.parse(prevRaw) : null;
+          const prevMatchesLen = prevObj?.state?.matches?.length || 0;
+          const curMatchesLen = appState.matches?.length || 0;
+          if (prevMatchesLen > 0 && curMatchesLen < prevMatchesLen) {
+            await createCloudBackupSnapshot('emergency_before_shrink', prevObj.state);
+          } else {
+            maybeCreateHourlyCloudBackup();
+          }
+        } catch (_) {}
+      }
       try {
         await fbDocRef.set(patch, { merge: true });
         lastCloudSyncAt = Date.now();
@@ -2835,6 +2852,169 @@
         cloudErrorText = e?.message || '寫入雲端失敗';
         updateCloudBadge();
         toast(`雲端儲存失敗（已暫存本機）：${cloudErrorText}`, 'error');
+      }
+    }
+
+    function getCloudBackupHourKey(ms = getNowMs()) {
+      const d = new Date(ms);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}_${String(d.getHours()).padStart(2, '0')}`;
+    }
+
+    async function maybeCreateHourlyCloudBackup() {
+      if (!fbDb) return;
+      try {
+        const hk = getCloudBackupHourKey();
+        if (localStorage.getItem('shenguon_last_cloud_bk_hr') === hk) return;
+        localStorage.setItem('shenguon_last_cloud_bk_hr', hk);
+        await createCloudBackupSnapshot(`auto_${hk}`, appState);
+      } catch (_) {}
+    }
+
+    async function createCloudBackupSnapshot(label = '', sourceState = null) {
+      if (!fbDb) return false;
+      try {
+        const st = sourceState || appState;
+        const ts = Math.round(getNowMs());
+        const docId = label && !label.startsWith('emergency_') ? label : `${label || 'manual'}_${ts}`;
+        const colRef = fbDb.collection(CLOUD_BACKUPS_PATH);
+        await colRef.doc(docId).set({
+          id: docId,
+          label: label || 'manual',
+          savedAt: ts,
+          stateRev: Number(st.stateRev) || 0,
+          matchesCount: Array.isArray(st.matches) ? st.matches.length : 0,
+          pendingCount: Array.isArray(st.pendingReports) ? st.pendingReports.length : 0,
+          playersCount: Array.isArray(st.players) ? st.players.length : 0,
+          stateJson: JSON.stringify(st)
+        });
+        // 清理超過上限的舊快照（非阻塞）
+        colRef.get().then(snap => {
+          const docs = [];
+          snap.forEach(d => docs.push({ id: d.id, savedAt: Number(d.data()?.savedAt) || 0 }));
+          docs.sort((a, b) => b.savedAt - a.savedAt);
+          if (docs.length > MAX_CLOUD_BACKUPS) {
+            docs.slice(MAX_CLOUD_BACKUPS).forEach(old => {
+              colRef.doc(old.id).delete().catch(() => {});
+            });
+          }
+        }).catch(() => {});
+        return true;
+      } catch (e) {
+        console.warn('[cloud-backup] 建立快照失敗:', e);
+        return false;
+      }
+    }
+
+    async function manualCreateCloudBackup() {
+      if (!isAdmin) return;
+      if (!fbDb) { toast('雲端尚未連線，無法建立快照', 'error'); return; }
+      const ok = await createCloudBackupSnapshot('manual', appState);
+      if (ok) {
+        toast('已建立雲端手動備份快照', 'success');
+        await loadCloudBackupsList();
+      } else {
+        toast('建立雲端快照失敗，請檢查連線或 Firestore 規則', 'error');
+      }
+    }
+
+    async function loadCloudBackupsList() {
+      if (!isAdmin || !fbDb) { toast('雲端尚未連線', 'error'); return; }
+      cloudBackupsLoading = true;
+      renderCloudBackupsBox();
+      try {
+        const snap = await fbDb.collection(CLOUD_BACKUPS_PATH).get();
+        const list = [];
+        snap.forEach(d => {
+          const data = d.data() || {};
+          list.push({
+            id: d.id,
+            label: data.label || d.id,
+            savedAt: Number(data.savedAt) || 0,
+            stateRev: Number(data.stateRev) || 0,
+            matchesCount: Number(data.matchesCount) || 0,
+            pendingCount: Number(data.pendingCount) || 0,
+            playersCount: Number(data.playersCount) || 0
+          });
+        });
+        list.sort((a, b) => b.savedAt - a.savedAt);
+        cloudBackupsCache = list;
+      } catch (e) {
+        toast('讀取雲端備份失敗：' + (e?.message || '權限或網路錯誤'), 'error');
+      } finally {
+        cloudBackupsLoading = false;
+        renderCloudBackupsBox();
+      }
+    }
+
+    function renderCloudBackupsBox() {
+      const box = $('cloud-backups-list-box');
+      if (!box) return;
+      if (cloudBackupsLoading) {
+        box.innerHTML = `<div class="text-xs text-zinc-400 py-2">正在讀取雲端快照...</div>`;
+        return;
+      }
+      if (!cloudBackupsCache.length) {
+        box.innerHTML = `<div class="text-xs text-zinc-500 py-2">尚無雲端快照，或尚未點選「重新整理清單」。</div>`;
+        return;
+      }
+      box.innerHTML = cloudBackupsCache.map(b => {
+        const tStr = b.savedAt ? new Date(b.savedAt).toLocaleString() : b.id;
+        const isEmergency = String(b.label).startsWith('emergency_');
+        return `
+          <div class="rounded-lg bg-zinc-900 border ${isEmergency ? 'border-red-600/70' : 'border-zinc-800'} p-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="min-w-0 space-y-0.5">
+              <div class="flex items-center flex-wrap gap-1.5">
+                <span class="font-bold text-white">${esc(tStr)}</span>
+                ${isEmergency ? `<span class="pill-tag border-red-600/70 text-red-300 py-0 text-[10px]">縮水前緊急備份</span>` : `<span class="pill-tag py-0 text-[10px] text-zinc-300">${esc(b.label)}</span>`}
+              </div>
+              <div class="text-[11px] text-zinc-400 tabular-nums">stateRev #${b.stateRev}・戰報 ${b.matchesCount}・待核 ${b.pendingCount}・俠客 ${b.playersCount}</div>
+            </div>
+            <div class="flex gap-1.5 shrink-0">
+              <button type="button" class="btn btn-secondary py-1 px-2 text-[10px]" onclick="downloadCloudBackup('${jsArg(b.id)}')">下載 JSON</button>
+              <button type="button" class="btn btn-cta py-1 px-2 text-[10px]" onclick="mergeMissingMatchesFromCloudBackup('${jsArg(b.id)}')">差額補回戰報</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    async function downloadCloudBackup(docId) {
+      if (!isAdmin || !fbDb) return;
+      try {
+        const doc = await fbDb.collection(CLOUD_BACKUPS_PATH).doc(docId).get();
+        if (!doc.exists) { toast('找不到此快照', 'error'); return; }
+        const jsonStr = doc.data()?.stateJson || JSON.stringify(doc.data() || {});
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `shenguon-cloud-${docId}.json`;
+        a.click();
+        toast('已下載雲端快照 JSON', 'success');
+      } catch (e) {
+        toast('下載失敗：' + (e?.message || ''), 'error');
+      }
+    }
+
+    async function mergeMissingMatchesFromCloudBackup(docId) {
+      if (!isAdmin || !fbDb) return;
+      try {
+        const doc = await fbDb.collection(CLOUD_BACKUPS_PATH).doc(docId).get();
+        if (!doc.exists) { toast('找不到此快照', 'error'); return; }
+        const parsed = JSON.parse(doc.data()?.stateJson || '{}');
+        const snapMatches = Array.isArray(parsed.matches) ? parsed.matches : [];
+        const existingIds = new Set(appState.matches.map(m => m.id));
+        const missing = snapMatches.filter(m => m && m.id && !existingIds.has(m.id));
+        if (!missing.length) {
+          toast('目前正式戰報已包含此快照的全部場次，無須補回', 'info');
+          return;
+        }
+        const ok = await askConfirm(`在快照「${docId}」中找到 ${missing.length} 筆目前缺少的戰報，確定要差額合併回正式戰報嗎？（不會覆蓋既有較新紀錄）`, '差額補回戰報', '確定補回', false);
+        if (!ok) return;
+        appState.matches = [...appState.matches, ...missing].sort((a, b) => getMatchTime(a) - getMatchTime(b));
+        await persistPatch(['matches']);
+        toast(`已差額補回 ${missing.length} 筆戰報並重算積分！`, 'success');
+        renderAll();
+      } catch (e) {
+        toast('合併失敗：' + (e?.message || ''), 'error');
       }
     }
 
@@ -7659,6 +7839,17 @@
           <div class="space-y-3 text-xs">
             <div class="card-inset space-y-2"><div class="font-black text-white">更改掌櫃密碼</div><div class="flex flex-wrap gap-2"><input id="adm-new-pw" type="password" class="input-field flex-1 text-xs" placeholder="輸入新掌櫃密碼（至少 4 碼）"><button type="button" class="btn btn-primary text-xs" onclick="saveAdminPassword()">更新密碼</button></div></div>
             <div class="card-inset space-y-2"><div class="font-black text-white">資料備份與還原</div><div class="flex flex-wrap gap-2"><button type="button" class="btn btn-secondary text-xs" onclick="exportBackupJson()"><i class="fa-solid fa-download"></i>匯出 JSON 備份</button><label class="btn btn-secondary text-xs cursor-pointer"><i class="fa-solid fa-upload"></i>匯入 JSON<input type="file" accept=".json" class="hidden" onchange="importBackupJson(this)"></label><button type="button" class="btn btn-secondary text-xs" onclick="restorePrevSnapshot()"><i class="fa-solid fa-clock-rotate-left"></i>還原自動快照</button><button type="button" class="btn btn-secondary text-xs" onclick="openCloudModal()"><i class="fa-solid fa-cloud"></i>雲端診斷</button></div></div>
+            <div class="card-inset border-emerald-500/40 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="font-black text-white"><i class="fa-solid fa-cloud-arrow-up mr-1.5 text-emerald-400"></i>雲端自動快照備份（每小時自動留存・最多 30 份）</div>
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" class="btn btn-cta text-[11px] py-1 px-2.5" onclick="manualCreateCloudBackup()">立即建立雲端快照</button>
+                  <button type="button" class="btn btn-secondary text-[11px] py-1 px-2.5" onclick="loadCloudBackupsList()">重新整理清單</button>
+                </div>
+              </div>
+              <p class="text-[11px] text-zinc-400 m-0">正式戰報寫入時自動於 Firestore <code>backups/</code> 建立每小時快照；若偵測到戰報筆數異常縮水，會自動先存一份「縮水前緊急備份」。</p>
+              <div id="cloud-backups-list-box" class="space-y-1.5 max-h-64 overflow-y-auto pr-0.5"><div class="text-xs text-zinc-500 py-1">點選右上「重新整理清單」查看雲端快照。</div></div>
+            </div>
             <div class="card-inset space-y-2.5"><div class="font-black text-white">iOS / Android 主畫面 App 圖示產生器</div><div class="flex flex-wrap items-center gap-2"><label class="btn btn-secondary text-xs cursor-pointer">選擇原圖 Logo (JPG/PNG)<input type="file" accept="image/*" class="hidden" onchange="handleIconFileSelect(this)"></label><button type="button" class="btn btn-cta text-xs" onclick="downloadAllIcons()">一鍵下載全部圖示 (3 檔)</button></div><div id="icon-preview-row" class="flex items-center gap-3 text-[11px] text-zinc-500">尚未選取圖片</div></div>
           </div>`;
       }
@@ -8842,7 +9033,7 @@
       openAuthModal, switchAuthTab, submitLogin, submitRegister, logoutPlayer,
       openSettingsModal, setLanguage, pasteVvIdFromClipboard, saveMySettings, sanitizeVvIdInput,
       openProfileModal, copyText, challengePlayer,
-      openCloudModal, reconnectCloud, forcePushToCloud, closeModal, closeEventModal,
+      openCloudModal, reconnectCloud, forcePushToCloud, manualCreateCloudBackup, loadCloudBackupsList, downloadCloudBackup, mergeMissingMatchesFromCloudBackup, closeModal, closeEventModal,
       resolveConfirm, toast,
       setLeaderboardMode, selectLeaderboardTier, setTierIncludeAdj, filterLeaderboardRows,
       pickSectPaletteColor, previewSectPaletteColor, typeSectPaletteHex, blurSectPaletteHex,
