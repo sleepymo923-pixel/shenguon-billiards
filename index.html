@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270101-23">
+  <meta name="app-build" content="20270101-28">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
@@ -1525,7 +1525,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270101-23';
+    const APP_BUILD = '20270101-28';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -1566,8 +1566,9 @@
     const FACTION_CLASH_BONUS = 3;
     const AUTO_CONFIRM_MS = 2 * 60 * 60 * 1000;
     const DAILY_LOGIN_SPIRIT_STONES = 10;
-    const MATCH_WIN_SPIRIT_STONES = 5;
-    const MATCH_LOSS_SPIRIT_STONES = 2;
+    const MATCH_WIN_SPIRIT_STONES = 8;
+    const MATCH_LOSS_SPIRIT_STONES = 3;
+    const REPORT_VERIFY_BONUS_STONES = 2;
 
     const BADGE_STYLES = [
       { key: 'silver', zh: '冰銀霓虹（鎮魔）', en: 'Neon Silver', cls: 'honor-stamp-silver' },
@@ -1708,14 +1709,14 @@
       { id: 'fog', category: 'war', name: '迷霧陣符（反偵察）', price: 45, limit: '入庫／每場每派限 1', desc: '鎖定己方暗牌後可布設，抵銷敵方 1 次探子令偵察（敵方仍照常消耗探子令）。', targetMode: 'none' },
       { id: 'swap', category: 'war', name: '易位令（臨陣換棒）', price: 60, limit: '入庫／每場每派限 1', desc: '翻牌後、第一棒尚未登錄比數前，可對調己方任意 2 棒順序（不改動均分與讓局）。', targetMode: 'none' },
       { id: 'raise', category: 'war', name: '加注戰書', price: 30, limit: '入庫／須敵派確認', desc: '發起暗牌對賭時可附帶將單場賭注上限由 500 靈石升至 800 靈石（拒接降至 500 靈石；未確認前流局退還）。', targetMode: 'none' },
-      { id: 'double', category: 'ranked', name: '加碼雙倍令', price: 80, limit: '派週限1 / 人週限1 / 人持1', desc: '下 1 場正式排位贏球時正常 Elo ×2（敗方不多扣、獨立於單場賞金上限）；輸球不消耗。', targetMode: 'own' },
-      { id: 'shield', category: 'ranked', name: '止損符（護體丹）', price: 70, limit: '人持1 / 每人週效1', desc: '下 1 場正式排位落敗扣分減半（勝方照拿）；贏球不消耗。', targetMode: 'own' },
-      { id: 'truce', category: 'ranked', name: '免戰令（避戰牌）', price: 50, limit: '48 小時 / 人月限2', desc: '期間免疫被「江湖通緝令」隨機抽中，並顯示「免戰」（不可用來拒絕個人排位約戰）。', targetMode: 'own' },
-      { id: 'privateBounty', category: 'ranked', name: '私人懸賞令（自費發獎）', price: PRIVATE_BOUNTY_PRICE, limit: '24 小時 / 託管退還', desc: `預付託管 ${PRIVATE_BOUNTY_PRICE} 靈石鎖定 1 名非本派目標；首位非目標同派對手在排位賽擊敗目標，其門派獲得 ${PRIVATE_BOUNTY_PRICE} 靈石（不增個人排位分）。`, targetMode: 'enemy' },
-      { id: 'streakGuard', category: 'fun', name: '連勝護脈丹', price: 65, limit: '人持1 / 純榮譽展示', desc: '僅在連勝狀態下落敗時自動消耗，保留個人卡片的連勝展示不中斷（不改動任何 Elo 扣分）。', targetMode: 'own' },
-      { id: 'title', category: 'fun', name: '專屬江湖稱號膠囊', price: 40, limit: '30 天 / 8 款預設', desc: '佩戴專屬黑白灰稱號膠囊（名號維持純白不染色）。', targetMode: 'own', presetType: 'title' },
-      { id: 'funnyStamp', category: 'fun', name: '幽默方印', price: 30, limit: '派日限1 / 48 小時', desc: '可貼給本派或敵派尚未貼印的玩家（5 款預設趣味詞，不可疊加）。', targetMode: 'any_unflagged', presetType: 'funny' },
-      { id: 'cleanse', category: 'fun', name: '洗白符（清淨丹）', price: 15, limit: '即時生效', desc: '立刻卸除本派成員身上掛著的幽默方印，恢復空白。', targetMode: 'own_funny' }
+      { id: 'double', category: 'ranked', name: '加碼雙倍令', price: 55, limit: '派週限1 / 人週限1 / 人持1', desc: '下 1 場正式排位贏球時正常 Elo ×2（敗方不多扣、獨立於單場賞金上限）；輸球不消耗。', targetMode: 'own' },
+      { id: 'shield', category: 'ranked', name: '止損符（護體丹）', price: 45, limit: '人持1 / 每人週效1', desc: '下 1 場正式排位落敗扣分減半（勝方照拿）；贏球不消耗。', targetMode: 'own' },
+      { id: 'truce', category: 'ranked', name: '免戰令（避戰牌）', price: 40, limit: '48 小時 / 人月限2', desc: '期間免疫被「江湖通緝令」隨機抽中，並顯示「免戰」（不可用來拒絕個人排位約戰）。', targetMode: 'own' },
+      { id: 'privateBounty', category: 'ranked', name: '私人懸賞令（自費發獎）', price: 65, limit: '24 小時 / 託管退還', desc: `預付託管 65 靈石鎖定 1 名非本派目標；首位非目標同派對手在排位賽擊敗目標，其門派獲得 65 靈石（不增個人排位分）。`, targetMode: 'enemy' },
+      { id: 'streakGuard', category: 'fun', name: '連勝護脈丹', price: 45, limit: '人持1 / 純榮譽展示', desc: '僅在連勝狀態下落敗時自動消耗，保留個人卡片的連勝展示不中斷（不改動任何 Elo 扣分）。', targetMode: 'own' },
+      { id: 'title', category: 'fun', name: '專屬江湖稱號膠囊', price: 25, limit: '30 天 / 8 款預設', desc: '佩戴專屬黑白灰稱號膠囊（名號維持純白不染色）。', targetMode: 'own', presetType: 'title' },
+      { id: 'funnyStamp', category: 'fun', name: '幽默方印', price: 20, limit: '派日限1 / 48 小時', desc: '可貼給本派或敵派尚未貼印的玩家（5 款預設趣味詞，不可疊加）。', targetMode: 'any_unflagged', presetType: 'funny' },
+      { id: 'cleanse', category: 'fun', name: '洗白符（清淨丹）', price: 10, limit: '即時生效', desc: '立刻卸除本派成員身上掛著的幽默方印，恢復空白。', targetMode: 'own_funny' }
     ];
 
     const SHOP_ITEM_BADGES = {
@@ -1822,7 +1823,9 @@
         snackBets: [],
         settings: defaultSettings(),
         season: defaultSeason(),
-        adminAuth: { passwordHash: '' }
+        adminAuth: { passwordHash: '' },
+        stateRev: 0,
+        lastWriteAt: 0
       };
     }
 
@@ -2526,6 +2529,8 @@
               records
             };
           });
+          delete cleanMap.righteous_leader;
+          delete cleanMap.evil_leader;
           if (Object.keys(cleanMap).length) playerBadges[String(pid)] = cleanMap;
         });
       }
@@ -2605,13 +2610,15 @@
 
       const season = { ...defaultSeason(), ...(src.season && typeof src.season === 'object' ? src.season : {}) };
       const adminAuth = { passwordHash: String(src.adminAuth?.passwordHash || src.adminPasswordHash || '') };
+      const stateRev = Math.max(0, clampInt(src.stateRev, 0, 999999999, 0));
+      const lastWriteAt = Math.round(toMillis(src.lastWriteAt));
 
       return {
         players, sects, matches, pendingReports, sectApplications, sectInvites, events, pastSeasons,
         wantedBounty, wantedHistory, leaderBountyLog, playerBuffs, sectWars, sectVaultLogs, privateBounties,
         badgeDefs, playerBadges, equippedBadges,
         factionLeaders, factionInvites, factionLogs, snackBets, playerSpiritStones, playerDailyLoginClaimed,
-        settings: mergedSettings, season, adminAuth
+        settings: mergedSettings, season, adminAuth, stateRev, lastWriteAt
       };
     }
 
@@ -2627,6 +2634,46 @@
     }
 
     /* ===== 5. Firebase 雲端即時同步 ===== */
+    function mergeMatchesById(localList, cloudList) {
+      const map = new Map();
+      (Array.isArray(cloudList) ? cloudList : []).forEach(m => { if (m && m.id) map.set(m.id, m); });
+      (Array.isArray(localList) ? localList : []).forEach(m => {
+        if (!m || !m.id) return;
+        const c = map.get(m.id);
+        if (!c) { map.set(m.id, m); return; }
+        // 若本機版本有較新的手動雙人互核標記，優先保留
+        if (m.manualDoubleVerified && !c.manualDoubleVerified) {
+          map.set(m.id, m);
+        } else if (m.manualDoubleVerified && c.manualDoubleVerified && (toMillis(m.manualDoubleVerifiedAt) > toMillis(c.manualDoubleVerifiedAt))) {
+          map.set(m.id, m);
+        }
+      });
+      return [...map.values()].sort((a, b) => getMatchTime(a) - getMatchTime(b));
+    }
+
+    function mergeByIdKeepLatest(localList, cloudList, timeFn = x => toMillis(x.updatedAt || x.createdAt || x.at || 0)) {
+      const map = new Map();
+      (Array.isArray(cloudList) ? cloudList : []).forEach(x => { if (x && x.id) map.set(x.id, x); });
+      (Array.isArray(localList) ? localList : []).forEach(x => {
+        if (!x || !x.id) return;
+        const c = map.get(x.id);
+        if (!c || timeFn(x) > timeFn(c)) map.set(x.id, x);
+      });
+      return [...map.values()];
+    }
+
+    function shouldAcceptIncomingState(incoming, current) {
+      if (!current || !current.players.length) return true;
+      if (incoming.pastSeasons.length !== current.pastSeasons.length) return true; // 賽季結算
+      const incRev = Number(incoming.stateRev) || 0;
+      const curRev = Number(current.stateRev) || 0;
+      if (incRev > 0 && curRev > 0 && incRev < curRev) return false;
+      const incTs = Number(incoming.lastWriteAt) || 0;
+      const curTs = Number(current.lastWriteAt) || 0;
+      if (incRev === curRev && incTs > 0 && curTs > 0 && incTs < curTs) return false;
+      return true;
+    }
+
     function initFirebaseIfConfigured() {
       if (!FIREBASE_CONFIG.apiKey || !FIREBASE_CONFIG.appId) {
         cloudStatus = 'offline';
@@ -2661,6 +2708,18 @@
               appState.pendingReports.length > incoming.pendingReports.length
             ) {
               saveSnapshot(appState);
+            }
+            if (!shouldAcceptIncomingState(incoming, appState)) {
+              console.warn('[sync-guard] 忽略較舊雲端快照', { incomingRev: incoming.stateRev, localRev: appState.stateRev });
+              return;
+            }
+            if (incoming.pastSeasons.length === appState.pastSeasons.length) {
+              if (incoming.matches.length < appState.matches.length) {
+                incoming.matches = mergeMatchesById(appState.matches, incoming.matches);
+              }
+              if (incoming.pendingReports.length < appState.pendingReports.length && incoming.stateRev === appState.stateRev) {
+                incoming.pendingReports = mergeByIdKeepLatest(appState.pendingReports, incoming.pendingReports);
+              }
             }
             appState = incoming;
             lastCloudPlayerCount = incoming.players.length;
@@ -2756,7 +2815,12 @@
         toast('防覆蓋鎖啟動：已阻止將空玩家名單寫入雲端', 'error');
         return;
       }
-      const patch = {};
+      const nextRev = (Number(appState.stateRev) || 0) + 1;
+      const writeTs = Math.round(getNowMs());
+      appState.stateRev = nextRev;
+      appState.lastWriteAt = writeTs;
+      saveLocalState();
+      const patch = { stateRev: nextRev, lastWriteAt: writeTs };
       fields.forEach(k => {
         if (Object.prototype.hasOwnProperty.call(appState, k)) patch[k] = appState[k];
       });
@@ -2841,6 +2905,7 @@
         <div class="space-y-2 text-xs">
           <div class="flex justify-between gap-2"><span class="text-zinc-400">連線狀態</span>${statusLabel}</div>
           <div class="flex justify-between gap-2"><span class="text-zinc-400">前端版本</span><span class="text-white font-mono font-bold tabular-nums">${esc(APP_BUILD)}${liveBuildDetected ? ` <span class="text-red-400">(線上:${esc(liveBuildDetected)})</span>` : ''}</span></div>
+          <div class="flex justify-between gap-2"><span class="text-zinc-400">雲端資料序號 (stateRev)</span><span class="text-emerald-300 font-mono font-bold tabular-nums">#${Number(appState.stateRev) || 0}</span></div>
           <div class="flex justify-between gap-2"><span class="text-zinc-400">伺服器校時偏移</span><span class="text-zinc-300 tabular-nums">${esc(offsetStr)}</span></div>
           <div class="flex justify-between gap-2"><span class="text-zinc-400">Firestore 路徑</span><span class="text-zinc-300 font-mono text-[10px] text-right break-all">${esc(DOC_PATH)}</span></div>
           <div class="flex justify-between gap-2"><span class="text-zinc-400">本機／雲端人數</span><span class="text-white font-bold tabular-nums">${appState.players.length} / ${lastCloudPlayerCount ?? '--'}</span></div>
@@ -3254,9 +3319,12 @@
       if (m.manualDoubleVerified || rec === '雙人互核' || (m.reporterId && m.confirmerId && m.reporterId !== m.confirmerId)) {
         return { isDouble: true, badgeText: isEn ? 'Double Verified' : '雙人互核', sideA: true, sideB: true, recordedNames: [nameA, nameB], unrecordedNames: [], legacyUnknown: false, manualFlag: !!m.manualDoubleVerified };
       }
-      if (rec === '單人核對' || m.autoConfirmedSingle) {
+      if (rec === '掌櫃確認' || rec === '掌櫃直登' || rec === '掌櫃代核') {
+        return { isDouble: true, badgeText: isEn ? 'Innkeeper Verified' : '掌櫃確認', sideA: true, sideB: true, recordedNames: [nameA, nameB], unrecordedNames: [], legacyUnknown: false, manualFlag: false, adminVerified: true };
+      }
+      if (rec === '單人核對' || rec === '待補互核' || m.autoConfirmedSingle) {
         const sideA = m.reporterId === m.aId;
-        return { isDouble: false, isSingleAuto: true, badgeText: isEn ? 'Single Verified' : '單人核對', sideA: m.reporterId ? sideA : null, sideB: m.reporterId ? !sideA : null, recordedNames: m.reporterId ? [sideA ? nameA : nameB] : [], unrecordedNames: m.reporterId ? [sideA ? nameB : nameA] : [], legacyUnknown: false, manualFlag: false };
+        return { isDouble: false, isSingleAuto: true, badgeText: isEn ? 'Pending Verify' : '待補互核', sideA: m.reporterId ? sideA : null, sideB: m.reporterId ? !sideA : null, recordedNames: m.reporterId ? [sideA ? nameA : nameB] : [], unrecordedNames: m.reporterId ? [sideA ? nameB : nameA] : [], legacyUnknown: false, manualFlag: false };
       }
       if (m.reporterId && (m.reporterId === m.aId || m.reporterId === m.bId)) {
         const sideA = m.reporterId === m.aId;
@@ -6444,8 +6512,18 @@
         toast('雙方比數一致！已寫入正式戰報', 'success');
         navigate('matches');
       } else {
-        await persistPatch(['pendingReports']);
-        toast(repA && repB ? '雙方比數不一致，請核對或撤回重報' : '已送出回報，等待對方確認', repA && repB ? 'error' : 'success');
+        let extraPatches = ['pendingReports'];
+        let stoneMsg = '';
+        if (reporter && getPlayerById(reporter) && !pending.rewardedReporters?.[reporter]) {
+          if (!pending.rewardedReporters || typeof pending.rewardedReporters !== 'object') pending.rewardedReporters = {};
+          pending.rewardedReporters[reporter] = true;
+          if (!appState.playerSpiritStones || typeof appState.playerSpiritStones !== 'object') appState.playerSpiritStones = {};
+          appState.playerSpiritStones[reporter] = getPlayerSpiritStones(reporter) + REPORT_VERIFY_BONUS_STONES;
+          extraPatches.push('playerSpiritStones');
+          stoneMsg = `（回報獎勵 +${REPORT_VERIFY_BONUS_STONES} 靈石）`;
+        }
+        await persistPatch(extraPatches);
+        toast(repA && repB ? `雙方比數不一致，請核對或撤回重報${stoneMsg}` : `已送出回報，等待對方確認${stoneMsg}`, repA && repB ? 'error' : 'success');
         navigate('matches');
       }
     }
@@ -6471,7 +6549,7 @@
                 <div class="card-inset ${mismatch ? 'border-red-600/70' : 'border-zinc-700'} space-y-2.5">
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <span class="text-xs sm:text-sm font-black text-white">${esc(pA?.name || '已刪')} vs ${esc(pB?.name || '已刪')}</span>
-                    <span class="pill-tag py-0 text-[10px] ${mismatch ? 'border-red-600/70 text-red-300' : 'border-zinc-500 text-zinc-300'}">${mismatch ? '比數不一致' : '等待互核'}</span>${(Boolean(repA) !== Boolean(repB)) ? `<span class="pill-tag py-0 text-[10px] border-amber-500/60 text-amber-300 tabular-nums">${esc(formatAutoConfirmRemaining((repA || repB).at || r.createdAt))}</span>` : ''}
+                    <span class="pill-tag py-0 text-[10px] ${mismatch ? 'border-red-600/70 text-red-300' : 'border-zinc-500 text-zinc-300'}">${mismatch ? '比數不一致' : '等待互核'}</span>
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                     <div class="rounded-lg p-2 border ${repA ? 'border-emerald-500/50 bg-emerald-500/10' : 'border-red-600/50 bg-red-600/10'} flex items-center justify-between gap-2"><span class="font-bold text-white truncate">${esc(pA?.name || '已刪')}</span><span class="shrink-0 font-bold tabular-nums ${repA ? 'text-emerald-300' : 'text-red-300'}">${repA ? `已記錄 ${repA.scoreA}:${repA.scoreB}` : '未記錄'}</span></div>
@@ -6502,7 +6580,7 @@
         const statusLine = rec.isDouble
           ? `<div class="text-[11px] text-emerald-400/90"><i class="fa-solid fa-check-double mr-1"></i>${rec.adminVerified ? '掌櫃確認（視同雙方認證）' : (rec.manualFlag ? '掌櫃手動標記為雙人互核' : '雙方皆已記錄')}</div>`
           : rec.isSingleAuto
-            ? `<div class="text-[11px] text-amber-300/90"><i class="fa-solid fa-clock mr-1"></i>單人核對（逾 2 小時自動確認・掌櫃可修正）</div>`
+            ? `<div class="text-[11px] text-amber-300/90"><i class="fa-solid fa-clock mr-1"></i>待補互核（請對方確認或由掌櫃一鍵代核）</div>`
             : rec.legacyUnknown
               ? `<div class="text-[11px] text-red-300/90">舊版未留存回報人</div>`
               : `<div class="text-[11px] flex flex-wrap gap-x-3 gap-y-0.5">${rec.recordedNames.length ? `<span class="text-emerald-300">已記錄：${esc(rec.recordedNames.join('、'))}</span>` : ''}${rec.unrecordedNames.length ? `<span class="text-red-300">未記錄：${esc(rec.unrecordedNames.join('、'))}</span>` : ''}</div>`;
@@ -6543,6 +6621,9 @@
     }
 
     async function processAutoConfirmPendingReports() {
+      // 已停用 2 小時自動核對，避免多端手機／舊分頁同時寫入造成資料競態與回縮。
+      // 待互核戰報一律保留，等待對方「雙人互核」或由掌櫃「一鍵代核」。
+      return;
       const list = Array.isArray(appState.pendingReports) ? appState.pendingReports : [];
       if (!list.length) return;
       const now = getNowMs();
@@ -6622,8 +6703,15 @@
         createdAt: r.createdAt || now, confirmedAt: now, ...snap, calcSource: prep.calcSource, clientBuild: APP_BUILD
       });
       const extraPatches = applyMatchPostEffects(snap, r.aId, r.bId, base.scoreA, base.scoreB);
+      let confirmStoneMsg = '';
+      if (currentPlayerId && getPlayerById(currentPlayerId) && !r.rewardedConfirmers?.[currentPlayerId]) {
+        if (!appState.playerSpiritStones || typeof appState.playerSpiritStones !== 'object') appState.playerSpiritStones = {};
+        appState.playerSpiritStones[currentPlayerId] = getPlayerSpiritStones(currentPlayerId) + REPORT_VERIFY_BONUS_STONES;
+        if (!extraPatches.includes('playerSpiritStones')) extraPatches.push('playerSpiritStones');
+        confirmStoneMsg = `（核對獎勵 +${REPORT_VERIFY_BONUS_STONES} 靈石）`;
+      }
       await persistPatch(['pendingReports', 'matches', ...extraPatches]);
-      toast('已確認比數並寫入正式戰報！', 'success');
+      toast(`已確認比數並寫入正式戰報！${confirmStoneMsg}`, 'success');
       renderAll();
     }
 
