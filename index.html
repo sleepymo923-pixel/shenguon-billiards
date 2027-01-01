@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270101-21">
+  <meta name="app-build" content="20270101-23">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
@@ -1508,6 +1508,15 @@
     <div class="modal-panel modal-lg space-y-3.5" id="modal-admin-badge-grant-body"></div>
   </div>
 
+  <!-- 維護模式（修復中）全螢幕遮罩（僅對非掌櫃顯示） -->
+  <div id="maintenance-overlay" class="hidden" style="position:fixed;inset:0;z-index:95;background:rgba(9,9,11,0.96);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:1.25rem;">
+    <div class="card max-w-md w-full text-center space-y-3 border-amber-500/60">
+      <div class="w-12 h-12 rounded-full bg-amber-500/15 border border-amber-500/50 text-amber-300 flex items-center justify-center mx-auto text-xl"><i class="fa-solid fa-screwdriver-wrench"></i></div>
+      <h2 class="text-lg font-black text-white m-0">客棧維護修復中</h2>
+      <p id="maintenance-overlay-msg" class="text-xs sm:text-sm text-zinc-300 leading-relaxed m-0">客棧維護修復中，暫停回報戰報與資料異動，請稍後再試。</p>
+      <div class="text-[11px] text-zinc-500 pt-1">掌櫃完成修復後將立即恢復開放，感謝等候。</div>
+    </div>
+  </div>
   <!-- Toast 容器 -->
   <div id="toast-container"></div>
 
@@ -1516,7 +1525,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270101-21';
+    const APP_BUILD = '20270101-23';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -1642,32 +1651,6 @@
         howTo: '於門派團體賽奪冠或達成指定條件，由活動結案或掌櫃一鍵頒發（支援重複套用）。',
         repeatable: true,
         autoByLeader: false,
-        builtin: true,
-        archived: false,
-        createdAt: 0
-      },
-      {
-        id: 'righteous_leader',
-        text: '盟主',
-        name: '武林盟主',
-        style: 'jade',
-        category: 'sect',
-        howTo: '擔任本季「武林盟主」（正派內戰冠軍或掌櫃指派／禪讓）期間自動解鎖；卸任後自動收回。',
-        repeatable: false,
-        autoByLeader: true,
-        builtin: true,
-        archived: false,
-        createdAt: 0
-      },
-      {
-        id: 'evil_leader',
-        text: '教主',
-        name: '邪修教主',
-        style: 'crimson',
-        category: 'sect',
-        howTo: '擔任本季「邪修教主」（邪修內戰冠軍或掌櫃指派／禪讓）期間自動解鎖；卸任後自動收回。',
-        repeatable: false,
-        autoByLeader: true,
         builtin: true,
         archived: false,
         createdAt: 0
@@ -1801,7 +1784,9 @@
         leaderBountyBonus: 10,
         leaderBountyMinMembers: 3,
         leaderBountyCooldownDays: 7,
-        maxBonusPerMatch: 15
+        maxBonusPerMatch: 15,
+        maintenanceEnabled: false,
+        maintenanceMessage: '客棧維護修復中，暫停回報戰報與資料異動，請稍後再試。'
       };
     }
 
@@ -2554,7 +2539,7 @@
             const clean = [];
             val.forEach(item => {
               const bid = String(item || '').trim();
-              if (bid && !seen.has(bid) && clean.length < MAX_EQUIPPED_BADGES) {
+              if (bid && bid !== 'righteous_leader' && bid !== 'evil_leader' && !seen.has(bid) && clean.length < MAX_EQUIPPED_BADGES) {
                 seen.add(bid);
                 clean.push(bid);
               }
@@ -2562,7 +2547,7 @@
             equippedBadges[String(pid)] = clean;
           } else if (typeof val === 'string') {
             const bid = val.trim();
-            equippedBadges[String(pid)] = bid ? [bid] : [];
+            equippedBadges[String(pid)] = (bid && bid !== 'righteous_leader' && bid !== 'evil_leader') ? [bid] : [];
           } else if (val === null) {
             equippedBadges[String(pid)] = [];
           }
@@ -2731,6 +2716,10 @@
     }
 
     async function prepareFreshMatchWrite() {
+      if (appState.settings?.maintenanceEnabled && !isAdmin) {
+        toast(appState.settings.maintenanceMessage || '客棧維護中，暫停回報戰報', 'error');
+        return { ok: false, maintenance: true };
+      }
       if (isSubmittingMatch) return { ok: false, busy: true };
       isSubmittingMatch = true;
       try {
@@ -2758,6 +2747,10 @@
     async function persistPatch(fields) {
       saveLocalState();
       recalcAll();
+      if (appState.settings?.maintenanceEnabled && !isAdmin) {
+        toast(appState.settings.maintenanceMessage || '客棧維護中，暫停資料異動', 'error');
+        return;
+      }
       if (!fbDocRef || !Array.isArray(fields) || fields.length === 0) return;
       if (fields.includes('players') && appState.players.length === 0 && (lastCloudPlayerCount || 0) > 0) {
         toast('防覆蓋鎖啟動：已阻止將空玩家名單寫入雲端', 'error');
@@ -3294,7 +3287,7 @@
         const base = map.get(d.id) || {};
         map.set(d.id, { ...base, ...d });
       });
-      const list = [...map.values()];
+      const list = [...map.values()].filter(d => d.id !== 'righteous_leader' && d.id !== 'evil_leader');
       return includeArchived ? list : list.filter(d => !d.archived);
     }
 
@@ -3327,34 +3320,7 @@
           records: assignedAt > 0 ? [{ at: assignedAt, eventId: '', eventTitle: led.name, note: `就任「${led.name}」掌門`, by: '系統紀錄' }] : []
         };
       }
-      if (badgeId === 'righteous_leader') {
-        if (!isRighteousLeader(pid)) return null;
-        return {
-          auto: true,
-          grantedAt: 0,
-          firstGrantedAt: 0,
-          count: 1,
-          eventId: '',
-          eventTitle: '現任武林盟主',
-          note: '擔任本季「武林盟主」，在任期間自動生效（卸任／禪讓後自動收回）',
-          grantedBy: '系統自動判定',
-          records: []
-        };
-      }
-      if (badgeId === 'evil_leader') {
-        if (!isEvilLeader(pid)) return null;
-        return {
-          auto: true,
-          grantedAt: 0,
-          firstGrantedAt: 0,
-          count: 1,
-          eventId: '',
-          eventTitle: '現任邪修教主',
-          note: '擔任本季「邪修教主」，在任期間自動生效（卸任／禪讓後自動收回）',
-          grantedBy: '系統自動判定',
-          records: []
-        };
-      }
+      if (badgeId === 'righteous_leader' || badgeId === 'evil_leader') return null;
       const map = appState.playerBadges?.[pid];
       return (map && map[badgeId]) ? map[badgeId] : null;
     }
@@ -3390,8 +3356,6 @@
       }
       // 未手動調整過的職務持有者，預設顯示掌門／盟主／教主自動方印
       const autoEq = [];
-      if (isRighteousLeader(pid)) autoEq.push('righteous_leader');
-      if (isEvilLeader(pid)) autoEq.push('evil_leader');
       if (isPlayerSectLeader(pid)) autoEq.push('leader');
       return autoEq.slice(0, MAX_EQUIPPED_BADGES);
     }
@@ -3412,6 +3376,12 @@
 
     function renderFactionPrefixHtml(p) {
       if (!p) return '';
+      if (isRighteousLeader(p.id)) {
+        return `<span class="zhengpai-stamp" title="武林盟主"><span>盟</span><span>主</span></span>`;
+      }
+      if (isEvilLeader(p.id)) {
+        return `<span class="xiexiu-stamp" title="邪修教主"><span>教</span><span>主</span></span>`;
+      }
       if (p.hasZhengpaiStamp && !p.hasXiexiuStamp) {
         return `<span class="zhengpai-stamp" title="正派"><span>正</span><span>派</span></span>`;
       }
@@ -4800,6 +4770,11 @@
       else annWrap.classList.add('hidden');
 
       renderWantedBanner();
+      const maintEl = $('maintenance-overlay');
+      const maintMsgEl = $('maintenance-overlay-msg');
+      const isMaint = !!appState.settings?.maintenanceEnabled;
+      if (maintMsgEl) maintMsgEl.textContent = appState.settings?.maintenanceMessage || '客棧維護修復中，暫停回報戰報與資料異動，請稍後再試。';
+      if (maintEl) maintEl.classList.toggle('hidden', !(isMaint && !isAdmin));
 
       const me = getPlayerById(currentPlayerId);
       const idBar = $('identity-bar');
@@ -7481,6 +7456,19 @@
               <button type="button" class="btn btn-cta text-xs py-1 px-3.5" onclick="saveFactionLeaders()">儲存盟主設定</button>
             </div>
           </div>
+          <div class="card-inset ${appState.settings?.maintenanceEnabled ? 'border-amber-500/80 bg-amber-950/20' : 'border-zinc-700'} space-y-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-black text-white"><i class="fa-solid fa-screwdriver-wrench mr-1.5 ${appState.settings?.maintenanceEnabled ? 'text-amber-300' : 'text-zinc-400'}"></i>雲端維護模式（修復中開關）</div>
+                <div class="text-[10px] text-zinc-400 mt-0.5">${appState.settings?.maintenanceEnabled ? '目前為【修復中】：所有非掌櫃玩家畫面已被遮罩並禁止寫入。' : '目前正常開放中；開啟後玩家端會即時顯示全螢幕「修復中」遮罩。'}</div>
+              </div>
+              <button type="button" class="btn ${appState.settings?.maintenanceEnabled ? 'btn-cta' : 'btn-danger-outline'} text-xs py-1 px-3 shrink-0" onclick="toggleMaintenanceMode()">${appState.settings?.maintenanceEnabled ? '結束修復・恢復開放' : '開啟修復中'}</button>
+            </div>
+            <div class="flex gap-2">
+              <input id="adm-maint-msg" type="text" maxlength="80" class="input-field text-xs flex-1" value="${esc(appState.settings?.maintenanceMessage || '客棧維護修復中，暫停回報戰報與資料異動，請稍後再試。')}" placeholder="輸入給玩家看的維護提示訊息...">
+              <button type="button" class="btn btn-secondary text-xs py-1 px-2.5 shrink-0" onclick="saveMaintenanceMessage()">更新訊息</button>
+            </div>
+          </div>
           <div class="card-inset border-emerald-500/40 space-y-2.5 text-xs">
             <div class="font-black text-white"><i class="fa-solid fa-coins mr-1.5 text-emerald-400"></i>統一發放個人靈石（全體／個別調整）</div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -7501,7 +7489,7 @@
             ${rankedPlayersCache.map(p => {
               const st = playerStatsMap[p.id], vv = extractVvId(p);
               const fac = p.hasXiexiuStamp ? 'xiexiu' : (p.hasZhengpaiStamp ? 'zhengpai' : 'none');
-              return `<div class="card-inset flex flex-wrap items-center justify-between gap-2 text-xs"><div class="min-w-0 space-y-0.5"><div class="flex items-center flex-wrap gap-1.5">${renderPlayerInline(p)} <span class="font-bold text-white tabular-nums">${st.rating}分</span></div>${vv ? `<div class="text-[11px] text-zinc-500 tabular-nums">VV:${esc(vv)}</div>` : ''}</div><div class="flex flex-wrap items-center gap-1.5 shrink-0"><div class="inline-flex items-center gap-1 p-0.5 rounded-lg bg-zinc-950 border border-zinc-800"><button type="button" class="btn ${fac === 'none' ? 'btn-primary' : 'btn-secondary'} py-0.5 px-2 text-[10px]" onclick="setPlayerFaction('${jsArg(p.id)}','none')">無</button><button type="button" class="btn ${fac === 'xiexiu' ? 'btn-danger-outline' : 'btn-secondary'} py-0.5 px-2 text-[10px]" onclick="setPlayerFaction('${jsArg(p.id)}','xiexiu')">邪修</button><button type="button" class="btn ${fac === 'zhengpai' ? 'btn-cta' : 'btn-secondary'} py-0.5 px-2 text-[10px]" onclick="setPlayerFaction('${jsArg(p.id)}','zhengpai')">正派</button></div><button type="button" class="btn btn-secondary py-1 px-2 text-[11px]" onclick="openAdminPlayerModal('${jsArg(p.id)}')">編輯</button><button type="button" class="btn btn-secondary py-1 px-2 text-[11px]" onclick="resetPlayerStats('${jsArg(p.id)}')">重置分數</button><button type="button" class="btn btn-danger-outline py-1 px-2 text-[11px]" onclick="deletePlayer('${jsArg(p.id)}')">刪除</button></div></div>`;
+              return `<div class="card-inset flex flex-wrap items-center justify-between gap-2 text-xs"><div class="min-w-0 space-y-0.5"><div class="flex items-center flex-wrap gap-1.5">${renderPlayerInline(p)} <span class="font-bold text-white tabular-nums">${st.rating}分</span> <span class="pill-tag border-emerald-500/50 text-emerald-300 py-0 text-[10px] tabular-nums"><i class="fa-solid fa-coins mr-1"></i>${getPlayerSpiritStones(p.id)} 靈石</span></div>${vv ? `<div class="text-[11px] text-zinc-500 tabular-nums">VV:${esc(vv)}</div>` : ''}</div><div class="flex flex-wrap items-center gap-1.5 shrink-0"><div class="inline-flex items-center gap-1 p-0.5 rounded-lg bg-zinc-950 border border-zinc-800"><button type="button" class="btn ${fac === 'none' ? 'btn-primary' : 'btn-secondary'} py-0.5 px-2 text-[10px]" onclick="setPlayerFaction('${jsArg(p.id)}','none')">無</button><button type="button" class="btn ${fac === 'xiexiu' ? 'btn-danger-outline' : 'btn-secondary'} py-0.5 px-2 text-[10px]" onclick="setPlayerFaction('${jsArg(p.id)}','xiexiu')">邪修</button><button type="button" class="btn ${fac === 'zhengpai' ? 'btn-cta' : 'btn-secondary'} py-0.5 px-2 text-[10px]" onclick="setPlayerFaction('${jsArg(p.id)}','zhengpai')">正派</button></div><button type="button" class="btn btn-secondary py-1 px-2 text-[11px]" onclick="openAdminPlayerModal('${jsArg(p.id)}')">編輯</button><button type="button" class="btn btn-secondary py-1 px-2 text-[11px]" onclick="resetPlayerStats('${jsArg(p.id)}')">重置分數</button><button type="button" class="btn btn-danger-outline py-1 px-2 text-[11px]" onclick="deletePlayer('${jsArg(p.id)}')">刪除</button></div></div>`;
             }).join('')}
           </div>`;
       } else if (adminSubTab === 'sects') {
@@ -8439,6 +8427,32 @@
       }
       renderAll();
     }
+    async function toggleMaintenanceMode() {
+      if (!isAdmin) return;
+      const next = !appState.settings?.maintenanceEnabled;
+      const ok = await askConfirm(
+        next ? '確定開啟「客棧維護修復中」模式？\n所有線上非掌櫃玩家將即時看到全螢幕遮罩，並暫停回報戰報與資料寫入。' : '確定結束維護模式並恢復開放？',
+        next ? '開啟維護模式' : '結束維護模式',
+        next ? '確定開啟' : '恢復開放',
+        next
+      );
+      if (!ok) return;
+      appState.settings.maintenanceEnabled = next;
+      const msgVal = ($('adm-maint-msg')?.value || '').trim();
+      if (msgVal) appState.settings.maintenanceMessage = msgVal;
+      await persistPatch(['settings']);
+      toast(next ? '已開啟維護模式（修復中）' : '已結束維護模式，恢復開放！', next ? 'info' : 'success');
+      renderAll();
+    }
+    async function saveMaintenanceMessage() {
+      if (!isAdmin) return;
+      const msgVal = ($('adm-maint-msg')?.value || '').trim();
+      if (!msgVal) { toast('請輸入維護訊息', 'error'); return; }
+      appState.settings.maintenanceMessage = msgVal;
+      await persistPatch(['settings']);
+      toast('已更新維護提示訊息', 'success');
+      renderAll();
+    }
 
     async function setPlayerFaction(pid, faction) {
       const p = getPlayerById(pid); if (!p) return;
@@ -8769,7 +8783,7 @@
       openAdminPwModal, submitAdminPw, exitAdminMode, switchAdminSubTab, toggleWantedHistoryExpand,
       publishRandomWanted, publishSelectedWanted, cancelWantedBounty,
       setFactionFilter, filterFactionRows, invitePlayerFaction, respondFactionInvite, saveFactionLeaders, abdicateFactionLeader,
-      openAdminPlayerModal, saveAdminPlayer, adminGrantSpiritStones, setPlayerFaction, toggleXiexiuStamp, resetPlayerStats, deletePlayer,
+      openAdminPlayerModal, saveAdminPlayer, adminGrantSpiritStones, toggleMaintenanceMode, saveMaintenanceMessage, setPlayerFaction, toggleXiexiuStamp, resetPlayerStats, deletePlayer,
       openAdminSectModal, saveAdminSect, openAdminEventModal, saveAdminEvent, deleteEvent,
       saveScoringSettings, openSettleModal, confirmSettleSeason, deletePastSeason,
       saveAdminPassword, exportBackupJson, importBackupJson, restorePrevSnapshot,
