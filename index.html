@@ -298,6 +298,11 @@
       flex-shrink: 0;
     }
     .coin-rain-overlay { position: fixed; inset: 0; z-index: 120; overflow: hidden; pointer-events: auto; touch-action: none; background: radial-gradient(ellipse 60% 45% at 50% 0%, rgba(253,224,71,0.32), rgba(253,224,71,0.07) 55%, transparent 75%), rgba(9,9,11,0.55); backdrop-filter: blur(1px); -webkit-backdrop-filter: blur(1px); }
+    .gift-popup-overlay { position: fixed; inset: 0; z-index: 130; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(9,9,11,0.6); backdrop-filter: blur(1px); -webkit-backdrop-filter: blur(1px); touch-action: none; }
+    .gift-popup-env { width: 170px; height: 238px; padding: 0; border: 0; background: transparent; cursor: pointer; filter: drop-shadow(0 0 22px rgba(239,68,68,0.65)); transition: transform 0.15s ease; animation: giftEnvIn 0.35s ease; }
+    .gift-popup-env:active { transform: scale(0.96); }
+    .gift-popup-env.opened { transform: scale(1.12); }
+    @keyframes giftEnvIn { from { transform: translateY(26px) scale(0.9); opacity: 0; } to { transform: translateY(0) scale(1); opacity: 1; } }
     .coin-rain-title { position: absolute; top: 12%; left: 50%; transform: translateX(-50%); text-align: center; pointer-events: none; }
     .coin-rain-coin { position: absolute; top: -60px; width: 46px; height: 46px; border-radius: 9999px; border: 2px solid #facc15; background: rgba(250,204,21,0.07); cursor: pointer; pointer-events: auto; padding: 0; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 18px rgba(250,204,21,0.55), inset 0 0 12px rgba(250,204,21,0.25); animation-name: coinFall; animation-timing-function: linear; animation-iteration-count: infinite; }
     .coin-rain-coin .coin-hole { display: block; width: 34%; height: 34%; border: 2px solid #facc15; box-shadow: 0 0 8px rgba(250,204,21,0.7), inset 0 0 6px rgba(250,204,21,0.5); pointer-events: none; }
@@ -4192,6 +4197,50 @@
       if (coinRainTimer) clearInterval(coinRainTimer);
       coinRainTimer = setInterval(syncCoinRainOverlay, 500);
     }
+    let giftPopupShownId = '';
+    function syncGiftPopup() {
+      let host = $('gift-popup-host');
+      if (!currentPlayerId || !getPlayerById(currentPlayerId)) { if (host) host.remove(); giftPopupShownId = ''; return; }
+      let seen = [];
+      try { seen = JSON.parse(localStorage.getItem('wg-gift-seen-' + currentPlayerId) || '[]'); } catch (_) { seen = []; }
+      const cutoff = getNowMs() - 7 * 86400000;
+      const gift = [...(appState.wealthGod?.gifts || [])].reverse().find(g => g.toId === currentPlayerId && g.at >= cutoff && !seen.includes(g.id));
+      if (!gift) { if (host) host.remove(); giftPopupShownId = ''; return; }
+      if (host && giftPopupShownId === gift.id) return;
+      if (host) host.remove();
+      giftPopupShownId = gift.id;
+      host = document.createElement('div');
+      host.id = 'gift-popup-host';
+      host.className = 'gift-popup-overlay';
+      host.innerHTML = `<div class="text-sm font-black" style="color:#fde68a;text-shadow:0 0 10px rgba(250,204,21,0.7)">${esc(gift.byName || '財神')} 發紅包給你</div>
+        <button type="button" class="gift-popup-env" onclick="openGiftPopup(this)" aria-label="打開紅包">
+          <svg viewBox="0 0 30 42" width="170" height="238"><rect x="1" y="1" width="28" height="40" rx="3" fill="rgba(127,29,29,0.55)" stroke="#f87171" stroke-width="1.2"/><path d="M1 3 L15 16 L29 3" fill="none" stroke="#f87171" stroke-width="1"/><circle cx="15" cy="26" r="7" fill="rgba(250,204,21,0.15)" stroke="#facc15" stroke-width="1"/><text x="15" y="29.5" text-anchor="middle" font-size="8" font-weight="900" fill="#fde68a">福</text></svg>
+        </button>
+        <div id="gift-popup-msg" class="text-sm text-zinc-200 text-center px-6">點紅包打開</div>`;
+      host.addEventListener('click', e => { if (host.dataset.opened === '1') closeGiftPopup(); });
+      document.body.appendChild(host);
+    }
+    function openGiftPopup(btn) {
+      const host = $('gift-popup-host');
+      if (!host || host.dataset.opened === '1') return;
+      const gift = [...(appState.wealthGod?.gifts || [])].reverse().find(g => g.id === giftPopupShownId);
+      host.dataset.opened = '1';
+      if (btn) btn.classList.add('opened');
+      const msg = $('gift-popup-msg');
+      if (msg && gift) msg.innerHTML = `<b style="color:#fde68a">+${gift.amount} 個人靈石</b>${gift.note ? `・${esc(gift.note)}` : ''}<br><span class="text-[11px] text-zinc-400">點任意處關閉</span>`;
+    }
+    function closeGiftPopup() {
+      const host = $('gift-popup-host');
+      if (host) host.remove();
+      try {
+        const key = 'wg-gift-seen-' + currentPlayerId;
+        const seen = JSON.parse(localStorage.getItem(key) || '[]');
+        if (giftPopupShownId && !seen.includes(giftPopupShownId)) seen.push(giftPopupShownId);
+        localStorage.setItem(key, JSON.stringify(seen.slice(-100)));
+      } catch (_) {}
+      giftPopupShownId = '';
+      syncGiftPopup();
+    }
     function renderWealthGodPanelHtml() {
       if (!canUseWealthGod()) return '';
       const wg = ensureWealthGodState();
@@ -5978,6 +6027,7 @@
       if ($('nav-drawer')?.classList.contains('open')) renderDrawerNav();
       syncCoinRainOverlay();
       syncHiddenRedPacket();
+      syncGiftPopup();
     }
 
     /* ===== 12. 視圖：江湖英雄榜 ===== */
@@ -10027,7 +10077,7 @@
       collapseAnnouncement, setEventsCategory, setHallCategory, setBracketRound,
       endEvent, reopenEvent, startEvent, reopenRegistration, toggleWarBetting, createWarSnackBet, placeWarSnackBet,
       assignWealthGod, wealthGodGift, wealthGodHideRedPacket, claimHiddenRedPacket,
-      wealthGodCoinRain, tapCoinRainCoin, togglePwVisibility, filterLoginPlayers });
+      wealthGodCoinRain, tapCoinRainCoin, openGiftPopup, togglePwVisibility, filterLoginPlayers });
 
     /* ===== 24. 啟動入口 ===== */
     // 連續登入回溯：2027-01-01 起，積分不是 1000 的俠客視為有在玩，從 1/1 起算連續登入（只補一次）
