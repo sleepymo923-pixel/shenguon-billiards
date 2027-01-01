@@ -7027,7 +7027,7 @@
     }
 
     function renderArenaView() {
-      const selfLocked = !!(currentPlayerId && getPlayerById(currentPlayerId));
+      const selfLocked = !!(!isAdmin && currentPlayerId && getPlayerById(currentPlayerId));
       if (selfLocked) { arenaPreA = currentPlayerId; liveState.aId = currentPlayerId; }
       else {
         if (currentPlayerId && !arenaPreA) arenaPreA = currentPlayerId;
@@ -7047,7 +7047,8 @@
         <div class="category-tabs">
           <button type="button" class="chip ${arenaTab === 'quick' ? 'active' : ''}" onclick="switchArenaTab('quick')">快速記錄戰報</button>
           <button type="button" class="chip ${arenaTab === 'live' ? 'active' : ''}" onclick="switchArenaTab('live')">BO5 即時記分台</button>
-        </div>`;
+        </div>
+        ${isAdmin ? `<div class="text-[11px] text-amber-300"><i class="fa-solid fa-user-shield mr-1"></i>掌櫃模式：可任意選人報分，送出即直接認證為正式戰報。</div>` : ''}`;
 
       if (arenaTab === 'live') {
         const pA = getPlayerById(liveState.aId), pB = getPlayerById(liveState.bId);
