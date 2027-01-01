@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270102-35">
+  <meta name="app-build" content="20270102-36">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <script>
     // manifest / 圖示只在正式網站 (http/https) 載入；本機 file:// 開啟時跳過，避免 CORS 錯誤
@@ -1648,7 +1648,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270102-35';
+    const APP_BUILD = '20270102-36';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -6017,7 +6017,7 @@
                   ${vv ? `<span class="inline-flex items-center gap-1 text-[11px] text-zinc-400 tabular-nums">VV ID:${esc(vv)} <button type="button" class="text-zinc-400 hover:text-white bg-transparent border-0 p-0 cursor-pointer" title="複製 VV ID" onclick="copyText('${jsArg(vv)}')"><i class="fa-regular fa-copy text-[11px]"></i></button></span>` : ''}
                   ${buffPills}
                 </div>
-                <div class="text-[11px] text-zinc-500"><i class="fa-solid fa-fire mr-1 text-orange-400"></i>${isEn ? `Logged in ${appState.playerLoginStreaks?.[me.id]?.streak || 0} day(s) in a row` : `連續登入 ${appState.playerLoginStreaks?.[me.id]?.streak || 0} 天`}</div>
+                <div class="flex items-center flex-wrap gap-2.5"><span class="text-[11px] text-zinc-500"><i class="fa-solid fa-fire mr-1 text-orange-400"></i>${isEn ? `Logged in ${appState.playerLoginStreaks?.[me.id]?.streak || 0} day(s) in a row` : `連續登入 ${appState.playerLoginStreaks?.[me.id]?.streak || 0} 天`}</span><span class="pill-tag personal-stones-glow py-0 text-[11px] font-black tabular-nums"><i class="fa-solid fa-wallet mr-1"></i>${formatPlayerStones(me.id)} 靈石</span></div>
               </div>
               <div class="text-right shrink-0">
                 <div class="text-2xl sm:text-3xl font-black text-white tabular-nums leading-none">${st.rating}</div>
