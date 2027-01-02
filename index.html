@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270102-56">
+  <meta name="app-build" content="20270102-57">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <script>
     // manifest / 圖示只在正式網站 (http/https) 載入；本機 file:// 開啟時跳過，避免 CORS 錯誤
@@ -98,6 +98,36 @@
       background: var(--bg-inset);
       border: 1px solid var(--border-dim);
       color: var(--text-main);
+    }
+    /* 首頁目前三甲（金框）與最新消息（白光框）等高，消息框內滾動 */
+    .home-top3-card {
+      border-color: rgba(251, 191, 36, 0.75);
+      box-shadow: 0 0 16px rgba(251, 191, 36, 0.18);
+    }
+    .home-news-card {
+      border-color: rgba(250, 250, 250, 0.9);
+      box-shadow: 0 0 18px rgba(250, 250, 250, 0.35), inset 0 0 12px rgba(250, 250, 250, 0.08);
+      display: flex;
+      flex-direction: column;
+    }
+    .home-news-scroll {
+      overflow-y: auto;
+      max-height: 300px;
+      padding-right: 0.35rem;
+      scrollbar-width: thin;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+    @media (min-width: 768px) {
+      .home-news-card { position: relative; }
+      .home-news-scroll {
+        position: absolute;
+        left: 1rem;
+        right: 0.65rem;
+        top: 3.05rem;
+        bottom: 1rem;
+        max-height: none;
+      }
     }
 
     /* 門派靈石：藍色霓虹燈 */
@@ -1684,7 +1714,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270102-56';
+    const APP_BUILD = '20270102-57';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -6637,8 +6667,8 @@
       ].join('');
       const newsItems = [
         ...(Array.isArray(appState.newsFeed) ? appState.newsFeed : []).map(n => ({ kind: n.type, at: toMillis(n.at), n })),
-        ...[...visibleMatches].sort((a, b) => getMatchTime(b) - getMatchTime(a)).slice(0, 10).map(m => ({ kind: 'match', at: getMatchTime(m), m }))
-      ].sort((a, b) => b.at - a.at).slice(0, 9);
+        ...[...visibleMatches].sort((a, b) => getMatchTime(b) - getMatchTime(a)).slice(0, 15).map(m => ({ kind: 'match', at: getMatchTime(m), m }))
+      ].sort((a, b) => b.at - a.at).slice(0, 15);
       const newsRowsHtml = newsItems.map(item => {
         const ago = `<span class="text-[10px] text-zinc-500 shrink-0 tabular-nums">${formatNewsAgo(item.at)}</span>`;
         if (item.kind === 'funny') {
@@ -6699,20 +6729,20 @@
           </div>
           <div class="flex overflow-x-auto gap-2 pb-1">${tierOverviewCards}</div>
         </section>
-        <section class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div class="card space-y-2.5">
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
+          <div class="card home-top3-card space-y-2.5">
             <div class="flex items-center justify-between gap-2">
               <h2 class="text-sm font-black text-white m-0"><i class="fa-solid fa-trophy mr-1.5 text-zinc-400"></i>${isEn ? 'Top 3' : '目前三甲'}</h2>
               <button type="button" class="text-[11px] font-bold text-zinc-400 hover:text-white bg-transparent border-0 p-0 cursor-pointer" onclick="setLeaderboardMode('players');selectLeaderboardTier('');navigate('leaderboard')">${isEn ? 'Full Ranking' : '完整榜單'} <i class="fa-solid fa-chevron-right text-[10px]"></i></button>
             </div>
             <div class="space-y-2">${top3Html}</div>
           </div>
-          <div class="card space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
+          <div class="card home-news-card">
+            <div class="flex items-center justify-between gap-2 mb-2.5">
               <h2 class="text-sm font-black text-white m-0"><i class="fa-solid fa-bolt mr-1.5 text-zinc-400"></i>${isEn ? 'Latest News' : '最新消息'}</h2>
               <button type="button" class="text-[11px] font-bold text-zinc-400 hover:text-white bg-transparent border-0 p-0 cursor-pointer" onclick="navigate('matches')">${isEn ? 'All Matches' : '全部戰報'} <i class="fa-solid fa-chevron-right text-[10px]"></i></button>
             </div>
-            <div class="space-y-2">${feedHtml}</div>
+            <div class="home-news-scroll space-y-2" data-preserve-vscroll>${feedHtml}</div>
           </div>
         </section>`;
     }
@@ -6735,10 +6765,11 @@
         }
       });
       const scrolls = [...root.querySelectorAll('.overflow-x-auto')].map(el => el.scrollLeft);
+      const vscrolls = [...root.querySelectorAll('[data-preserve-vscroll]')].map(el => el.scrollTop);
       const details = [...root.querySelectorAll('details')].map(el => el.open);
       const ae = document.activeElement;
       const focus = (ae && ae.id && root.contains(ae)) ? { id: ae.id, start: ae.selectionStart ?? null, end: ae.selectionEnd ?? null } : null;
-      return { fields, scrolls, details, focus };
+      return { fields, scrolls, vscrolls, details, focus };
     }
     function restoreFormState(root, saved) {
       if (!root || !saved) return;
@@ -6751,6 +6782,7 @@
         } else el.value = v.value;
       });
       [...root.querySelectorAll('.overflow-x-auto')].forEach((el, i) => { if (saved.scrolls[i]) el.scrollLeft = saved.scrolls[i]; });
+      [...root.querySelectorAll('[data-preserve-vscroll]')].forEach((el, i) => { if (saved.vscrolls && saved.vscrolls[i]) el.scrollTop = saved.vscrolls[i]; });
       [...root.querySelectorAll('details')].forEach((el, i) => { if (saved.details[i] !== undefined) el.open = saved.details[i]; });
       if (saved.focus) {
         const el = document.getElementById(saved.focus.id);
