@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270102-38">
+  <meta name="app-build" content="20270102-39">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <script>
     // manifest / 圖示只在正式網站 (http/https) 載入；本機 file:// 開啟時跳過，避免 CORS 錯誤
@@ -1648,7 +1648,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270102-38';
+    const APP_BUILD = '20270102-39';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -6197,7 +6197,21 @@
         </section>`;
     }
 
-    function renderAll() {
+    let pendingRenderAll = false;
+    function isUserInteractingWithForm() {
+      const el = document.activeElement;
+      return !!(el && ['SELECT','INPUT','TEXTAREA'].includes(el.tagName) && $('main-content')?.contains(el));
+    }
+    document.addEventListener('focusout', () => {
+      setTimeout(() => { if (pendingRenderAll && !isUserInteractingWithForm()) { pendingRenderAll = false; renderAll(true); } }, 250);
+    });
+    document.addEventListener('wheel', e => {
+      if (e.target && e.target.tagName === 'SELECT') e.target.blur();
+    }, { passive: true });
+    function renderAll(force = false) {
+      if (!force && isUserInteractingWithForm()) { pendingRenderAll = true; syncCoinRainOverlay(); syncHiddenRedPacket(); syncGiftPopup(); return; }
+      pendingRenderAll = false;
+      const savedScrollY = window.scrollY;
       if (!isAdmin && currentView === 'admin') currentView = 'home';
       if (!canManageAnyFaction() && currentView === 'faction') currentView = 'home';
       renderHeaderAndIdentity();
@@ -6224,6 +6238,7 @@
           main.innerHTML = `<section class="card border-red-600/70 text-xs text-red-300">畫面渲染異常：${esc(err?.message || String(err))}</section>`;
         }
       }
+      if (Math.abs(window.scrollY - savedScrollY) > 2) window.scrollTo(0, savedScrollY);
       if ($('nav-drawer')?.classList.contains('open')) renderDrawerNav();
       syncCoinRainOverlay();
       syncHiddenRedPacket();
@@ -7236,13 +7251,13 @@
     function setArenaPlayer(side, val) {
       if (side === 'A') { arenaPreA = val; if (arenaPreB === val) arenaPreB = ''; }
       else { arenaPreB = val; if (arenaPreA === val) arenaPreA = ''; }
-      renderAll();
+      renderAll(true);
     }
     function swapArenaPlayers() { const t = arenaPreA; arenaPreA = arenaPreB; arenaPreB = t; renderAll(); }
     function setLivePlayer(side, val) {
       if (side === 'A') { liveState.aId = val; if (liveState.bId === val) liveState.bId = ''; }
       else { liveState.bId = val; if (liveState.aId === val) liveState.aId = ''; }
-      renderAll();
+      renderAll(true);
     }
     function adjustLiveScore(side, delta) {
       if (side === 'A') liveState.scoreA = Math.max(0, Math.min(3, liveState.scoreA + delta));
@@ -7282,8 +7297,8 @@
       }
 
       return `
-        <div class="card-inset text-xs space-y-1 ${rest.allowed ? 'border-emerald-500/50 text-emerald-300' : 'border-red-600/70 text-red-300'}">
-          <div><i class="fa-solid ${rest.allowed ? 'fa-circle-check' : 'fa-ban'} mr-1"></i>${rest.allowed ? (rest.reason || '符合排位配對範圍（正式計分）') : esc(rest.reason)}</div>
+        <div class="card-inset text-xs space-y-1 ${(rest.allowed || isAdmin) ? 'border-emerald-500/50 text-emerald-300' : 'border-red-600/70 text-red-300'}">
+          <div><i class="fa-solid ${(rest.allowed || isAdmin) ? 'fa-circle-check' : 'fa-ban'} mr-1"></i>${rest.allowed ? (rest.reason || '符合排位配對範圍（正式計分）') : (isAdmin ? '掌櫃模式：橫跨段位可報分，送出即直接認證為正式戰報' : esc(rest.reason))}</div>
           ${hints.length ? `<div class="text-[11px] text-zinc-300">提示：${hints.map(esc).join('・')}</div>` : ''}
         </div>`;
     }
