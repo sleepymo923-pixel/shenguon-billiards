@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270102-65">
+  <meta name="app-build" content="20270102-66">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <script>
     // manifest / 圖示只在正式網站 (http/https) 載入；本機 file:// 開啟時跳過，避免 CORS 錯誤
@@ -1719,7 +1719,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270102-65';
+    const APP_BUILD = '20270102-66';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -3067,6 +3067,63 @@
         balance: fundLedger.reduce((sum, e) => sum + e.delta, 0),
         ledger: fundLedger, orders: fundOrders
       };
+      // 補登：錢包明細上線（v65）之前的靈石進出，從既有紀錄推導補回（穩定 id 去重，只補上線前避免與真實明細重複）
+      {
+        const CUTOFF = Date.parse('2027-01-03T01:12:00+08:00');
+        const nameOf = pid => { const pl = players.find(x => x.id === pid); return pl ? (pl.name || '俠客') : '俠客'; };
+        const pushBackfill = (pid, id, delta, label, at) => {
+          if (!pid || !delta || !at || at >= CUTOFF) return;
+          if (!Array.isArray(playerStoneLogs[pid])) playerStoneLogs[pid] = [];
+          if (playerStoneLogs[pid].some(e => e.id === id)) return;
+          playerStoneLogs[pid].push({ id, delta: Math.round(delta), label, at: Math.round(at) });
+        };
+        // 戰報勝敗靈石（勝 +8／敗 +3；平手、友誼賽、再戰作廢場不發）
+        matches.forEach(m => {
+          if (m.isFriendly || m.rematchVoid) return;
+          const at = toMillis(m.confirmedAt) || toMillis(m.createdAt);
+          let dA = Math.round(Number(m.spiritStonesA) || 0);
+          let dB = Math.round(Number(m.spiritStonesB) || 0);
+          if (!dA && !dB) {
+            if (m.scoreA === m.scoreB) return;
+            dA = m.scoreA > m.scoreB ? MATCH_WIN_SPIRIT_STONES : MATCH_LOSS_SPIRIT_STONES;
+            dB = m.scoreB > m.scoreA ? MATCH_WIN_SPIRIT_STONES : MATCH_LOSS_SPIRIT_STONES;
+          }
+          pushBackfill(m.aId, `backfill-match-${m.id}-a`, dA, dA >= MATCH_WIN_SPIRIT_STONES ? `比賽勝利（vs ${nameOf(m.bId)}）` : `比賽落敗（vs ${nameOf(m.bId)}）`, at);
+          pushBackfill(m.bId, `backfill-match-${m.id}-b`, dB, dB >= MATCH_WIN_SPIRIT_STONES ? `比賽勝利（vs ${nameOf(m.aId)}）` : `比賽落敗（vs ${nameOf(m.aId)}）`, at);
+        });
+        // 活動基金買靈石包入帳（已確認訂單）
+        fundOrders.filter(o => o.status === 'done').forEach(o => {
+          pushBackfill(o.pid, `backfill-fund-${o.id}`, o.stones, '活動基金買靈石包', o.at);
+        });
+        // 門派靈石庫 log：個人貢獻（actorName 對應唯一玩家才補）
+        sectVaultLogs.filter(l => l.type === 'contribute' && l.delta > 0).forEach(l => {
+          const cands = players.filter(pl => pl.name === l.actorName);
+          if (cands.length !== 1) return;
+          pushBackfill(cands[0].id, `backfill-contrib-${l.id}`, -l.delta, `貢獻門派靈石（${l.sectName || '門派'}）`, l.at);
+        });
+        // 私人懸賞託管／退還（發起人已知才補；領賞進門派庫不算個人）
+        privateBounties.forEach(pb => {
+          if (!pb.issuerId) return;
+          const amt = Math.round(Number(pb.amount) || PRIVATE_BOUNTY_PRICE);
+          const at = toMillis(pb.createdAt) || Math.max(0, toMillis(pb.expiresAt) - PRIVATE_BOUNTY_HOURS * 3600000);
+          pushBackfill(String(pb.issuerId), `backfill-pb-escrow-${pb.id}`, -amt, '私人懸賞令託管', at);
+          if (pb.refunded) pushBackfill(String(pb.issuerId), `backfill-pb-refund-${pb.id}`, amt, '私人懸賞令退還', toMillis(pb.expiresAt) || at);
+        });
+        // 財神紅包／藏紅包／仙女散花領取紀錄
+        (wealthGod.gifts || []).forEach(g => {
+          pushBackfill(g.toId, `backfill-gift-${g.id}`, g.amount, `收到財神紅包${g.note ? `・${g.note}` : ''}`, g.at);
+        });
+        (wealthGod.redPackets || []).forEach(r => {
+          (r.claims || []).forEach(c => pushBackfill(c.pid, `backfill-rp-${r.id}-${c.pid}`, c.amount, '找到藏紅包', c.at || r.at));
+        });
+        if (wealthGod.coinRain) {
+          (wealthGod.coinRain.claims || []).forEach(c => pushBackfill(c.pid, `backfill-rain-${wealthGod.coinRain.id}-${c.pid}`, c.coins, '仙女散花金幣', c.at || wealthGod.coinRain.startedAt));
+        }
+        Object.keys(playerStoneLogs).forEach(pid => {
+          playerStoneLogs[pid].sort((a, b) => b.at - a.at);
+          if (playerStoneLogs[pid].length > 100) playerStoneLogs[pid] = playerStoneLogs[pid].slice(0, 100);
+        });
+      }
       const season = { ...defaultSeason(), ...(src.season && typeof src.season === 'object' ? src.season : {}) };
       const adminAuth = { passwordHash: String(src.adminAuth?.passwordHash || src.adminPasswordHash || '') };
       const stateRev = Math.max(0, clampInt(src.stateRev, 0, 999999999, 0));
@@ -3297,6 +3354,7 @@
             cloudErrorText = '';
             saveLocalState();
             maybePersistBackfilledNews(snap.data() || {});
+            maybePersistBackfilledStoneLogs(snap.data() || {});
             restoreAutoLogin();
             recalcAll();
             seedLoginStreaksFromJan1();
@@ -3942,7 +4000,7 @@
             <div class="flex items-center justify-between gap-3 text-[13px]">
               <span class="min-w-0">${esc(e.label)} <span class="text-zinc-500 text-[11px]">${fmtAt(e.at)}</span></span>
               <b class="tabular-nums shrink-0" style="color:${e.delta > 0 ? '#4ade80' : '#f87171'}">${e.delta > 0 ? '+' : ''}${e.delta}</b>
-            </div>`).join('') : '<p class="text-xs text-zinc-400 m-0 text-center py-4">還沒有明細紀錄。明細從現在開始記，之後每一筆靈石進出都會出現在這裡。</p>'}
+            </div>`).join('') : '<p class="text-xs text-zinc-400 m-0 text-center py-4">還沒有明細紀錄。之後每一筆靈石進出都會出現在這裡。</p>'}
         </div>`;
       $('modal-wallet').classList.remove('hidden');
     }
@@ -4336,6 +4394,18 @@
         at: getNowMs()
       });
       appState.newsFeed = appState.newsFeed.slice(0, NEWS_FEED_MAX);
+    }
+    let stoneLogBackfillPersistTried = false;
+    function maybePersistBackfilledStoneLogs(cloudData) {
+      if (stoneLogBackfillPersistTried || !fbDocRef) return;
+      const cloudLogs = (cloudData.playerStoneLogs && typeof cloudData.playerStoneLogs === 'object') ? cloudData.playerStoneLogs : {};
+      const missing = Object.keys(appState.playerStoneLogs || {}).some(pid => {
+        const cloudIds = new Set((Array.isArray(cloudLogs[pid]) ? cloudLogs[pid] : []).map(e => e && String(e.id)));
+        return (appState.playerStoneLogs[pid] || []).some(e => String(e.id).startsWith('backfill-') && !cloudIds.has(String(e.id)));
+      });
+      if (!missing) return;
+      stoneLogBackfillPersistTried = true;
+      persistPatch(['playerStoneLogs']).catch(() => {});
     }
     let newsBackfillPersistTried = false;
     function maybePersistBackfilledNews(cloudData) {
@@ -6635,6 +6705,81 @@
       } catch (_) {}
     }
 
+    // 紅點看過消失：每類通知以 id 集合為 signature 存 localStorage 已看清單，
+    // 點進對應頁面/tab 即記錄已看，之後只有新 id 出現才再亮。
+    const KEY_SEEN_BADGES = 'shenguon_inn_seen_badges_v1';
+    function loadSeenBadges() {
+      try { const v = JSON.parse(localStorage.getItem(KEY_SEEN_BADGES) || '{}'); return (v && typeof v === 'object') ? v : {}; } catch (_) { return {}; }
+    }
+    function unseenBadgeCount(cat, ids) {
+      const seen = new Set((loadSeenBadges()[cat] || []).map(String));
+      return (ids || []).filter(id => !seen.has(String(id))).length;
+    }
+    function markBadgesSeen(cat, ids) {
+      if (!ids || !ids.length) return;
+      try {
+        const all = loadSeenBadges();
+        const set = new Set([...(all[cat] || []).map(String), ...ids.map(String)]);
+        all[cat] = [...set].slice(-300);
+        localStorage.setItem(KEY_SEEN_BADGES, JSON.stringify(all));
+      } catch (_) {}
+    }
+    function getSectActionIds() {
+      const ids = new Set();
+      if (currentPlayerId) {
+        getValidInvites(currentPlayerId).forEach(i => ids.add('inv_' + i.id));
+        const led = getLedSect(currentPlayerId);
+        if (led) getValidApplications(led.id).forEach(a => ids.add('app_' + a.id));
+      }
+      if (isAdmin) getValidApplications().forEach(a => ids.add('app_' + a.id));
+      return [...ids];
+    }
+    function getLeaderManageIds() {
+      const ids = new Set();
+      if (currentPlayerId) {
+        const led = getLedSect(currentPlayerId);
+        if (led) getValidApplications(led.id).forEach(a => ids.add(a.id));
+      }
+      if (isAdmin) getValidApplications().forEach(a => ids.add(a.id));
+      return [...ids];
+    }
+    function getFundPendingIds() {
+      if (!isAdmin) return [];
+      const orders = appState.activityFund && Array.isArray(appState.activityFund.orders) ? appState.activityFund.orders : [];
+      return orders.filter(o => o && o.status === 'pending').map(o => o.id);
+    }
+    function getOpenBetIds() {
+      return (Array.isArray(appState.snackBets) ? appState.snackBets : []).filter(b => b && b.status === 'open').map(b => b.id);
+    }
+    function getActiveWarIds() {
+      return (Array.isArray(appState.sectWars) ? appState.sectWars : []).filter(isActiveSectWar).map(w => w.id);
+    }
+    function getUnverifiedMatchIds() {
+      if (!isAdmin) return [];
+      return getVisibleMatches().filter(m => !getMatchRecordInfo(m).isDouble).map(m => m.id);
+    }
+    function factionInviteIds(pid) {
+      return getValidFactionInvites(pid || '').map(i => (i.id || (i.playerId + '_' + i.faction)));
+    }
+    // 目前正在看的頁面/tab 對應通知視為已看（render 前記錄，紅點不閃爍）
+    function markCurrentViewBadgesSeen() {
+      try {
+        if (currentView === 'home') markBadgesSeen('factionMine', factionInviteIds(currentPlayerId));
+        else if (currentView === 'matches') markBadgesSeen('pendingReports', getPendingReportsForUser().map(r => r.id));
+        else if (currentView === 'sects') {
+          if (sectTab === 'mine') markBadgesSeen('sect', getSectActionIds());
+          if (sectTab === 'manage') { markBadgesSeen('sect', getSectActionIds()); markBadgesSeen('leaderManage', getLeaderManageIds()); }
+          if (sectTab === 'faction') markBadgesSeen('factionAll', factionInviteIds(''));
+        } else if (currentView === 'events') {
+          markBadgesSeen('openBets', getOpenBetIds());
+          if (eventsCategory === 'wars') markBadgesSeen('activeWars', getActiveWarIds());
+        } else if (currentView === 'admin') {
+          if (adminSubTab === 'matches') markBadgesSeen('unverified', getUnverifiedMatchIds());
+          if (adminSubTab === 'fund') markBadgesSeen('fundPending', getFundPendingIds());
+        }
+      } catch (_) {}
+    }
+
     function navigate(view) {
       currentView = view;
       if (view === 'events') markEventsSeen();
@@ -6655,14 +6800,14 @@
     function renderDrawerNav() {
       const isEn = currentLang === 'en';
       const me = getPlayerById(currentPlayerId);
-      const sectCnt = getSectActionCount();
-      const pendingCnt = getPendingReportsForUser().length;
-      const myFactionInvCnt = getPendingFactionInviteCountForUser();
+      const sectCnt = unseenBadgeCount('sect', getSectActionIds());
+      const pendingCnt = unseenBadgeCount('pendingReports', getPendingReportsForUser().map(r => r.id));
+      const myFactionInvCnt = unseenBadgeCount('factionMine', factionInviteIds(currentPlayerId));
       const eventAlertCnt = hasNewEventsUpdate() ? 1 : 0;
-      const unverifiedCnt = isAdmin ? getVisibleMatches().filter(m => !getMatchRecordInfo(m).isDouble).length : 0;
+      const unverifiedCnt = unseenBadgeCount('unverified', getUnverifiedMatchIds());
       $('drawer-title').textContent = isEn ? 'Menu' : '客棧目錄';
-      const openBetCnt = getOpenBetsCount();
-      const sectMenuBadge = sectCnt + (canManageAnyFaction() ? getValidFactionInvites().length : 0);
+      const openBetCnt = unseenBadgeCount('openBets', getOpenBetIds()) + unseenBadgeCount('activeWars', getActiveWarIds());
+      const sectMenuBadge = sectCnt + (canManageAnyFaction() ? unseenBadgeCount('factionAll', factionInviteIds('')) : 0);
       const items = [
         { id: 'home', icon: 'fa-house', label: isEn ? 'Overview' : '首頁總覽', badge: myFactionInvCnt },
         { id: 'leaderboard', icon: 'fa-crown', label: isEn ? 'Rankings' : '江湖英雄榜', badge: 0 },
@@ -6679,7 +6824,7 @@
           <span class="flex items-center gap-3 min-w-0"><i class="fa-solid ${it.icon} w-4 text-center shrink-0"></i><span class="truncate">${esc(it.label)}</span></span>
           <span class="flex items-center gap-2 shrink-0">${it.fundBadge > 0 ? `<span class="badge-inline badge-fund" title="待確認氪金訂單">${it.fundBadge}</span>` : ''}${it.badge > 0 ? `<span class="badge-inline">${it.badge}</span>` : ''}<i class="fa-solid fa-chevron-right text-[11px] opacity-60"></i></span>
         </button>`;
-      const adminBlock = isAdmin ? `<div class="border-t border-zinc-800/80 my-2 pt-2">${renderRow({ id: 'admin', icon: 'fa-user-shield', label: isEn ? 'Admin Console' : '客棧掌櫃', badge: unverifiedCnt, fundBadge: getFundPendingCount() }, 'admin-box')}</div>` : '';
+      const adminBlock = isAdmin ? `<div class="border-t border-zinc-800/80 my-2 pt-2">${renderRow({ id: 'admin', icon: 'fa-user-shield', label: isEn ? 'Admin Console' : '客棧掌櫃', badge: unverifiedCnt, fundBadge: unseenBadgeCount('fundPending', getFundPendingIds()) }, 'admin-box')}</div>` : '';
       $('drawer-nav-list').innerHTML = items.map(it => renderRow(it)).join('') + adminBlock;
       $('drawer-footer').innerHTML = `
         <button type="button" class="btn btn-secondary py-2 px-3 text-xs w-full" onclick="closeDrawer();openSettingsModal()"><i class="fa-solid fa-globe"></i><span>${isEn ? 'Settings / 繁體中文' : '設定 / English'}</span></button>
@@ -6697,10 +6842,10 @@
       $('footer-copy').textContent = isEn ? 'Shenguon Inn・Classic 8-Ball Ranking System' : '神棍客棧・經典 8 球武林排位賽系統';
       updateCloudBadge();
 
-      const totalBadge = getSectActionCount() + getPendingReportsForUser().length + (hasNewEventsUpdate() ? 1 : 0) + getPendingFactionInviteCountForUser() + getOpenBetsCount();
+      const totalBadge = unseenBadgeCount('sect', getSectActionIds()) + unseenBadgeCount('pendingReports', getPendingReportsForUser().map(r => r.id)) + (hasNewEventsUpdate() ? 1 : 0) + unseenBadgeCount('factionMine', factionInviteIds(currentPlayerId)) + unseenBadgeCount('openBets', getOpenBetIds()) + unseenBadgeCount('activeWars', getActiveWarIds());
       const badgeEl = $('drawer-trigger-badge');
       if (badgeEl) { badgeEl.textContent = String(totalBadge); badgeEl.classList.toggle('hidden', totalBadge <= 0); }
-      const fundPendingCnt = getFundPendingCount();
+      const fundPendingCnt = unseenBadgeCount('fundPending', getFundPendingIds());
       const fundBadgeEl = $('fund-trigger-badge');
       if (fundBadgeEl) { fundBadgeEl.textContent = String(fundPendingCnt); fundBadgeEl.classList.toggle('hidden', fundPendingCnt <= 0); }
 
@@ -7103,6 +7248,7 @@
       const savedForm = captureFormState($('main-content'));
       if (!isAdmin && currentView === 'admin') currentView = 'home';
       if (!canManageAnyFaction() && currentView === 'faction') currentView = 'home';
+      markCurrentViewBadgesSeen();
       renderHeaderAndIdentity();
       const main = $('main-content');
       if (main) {
@@ -8281,11 +8427,11 @@
       const me = getPlayerById(currentPlayerId);
       const mySect = me?.sectId ? getSectById(me.sectId) : null;
       const canManageAny = isAdmin || !!getLedSect(currentPlayerId);
-      const manageBadge = getLeaderManagePendingCount();
+      const manageBadge = unseenBadgeCount('leaderManage', getLeaderManageIds());
       const myInvites = currentPlayerId ? getValidInvites(currentPlayerId) : [];
       const activeWarsCnt = appState.sectWars.filter(isActiveSectWar).length;
 
-      const factionInviteBadge = getValidFactionInvites().length;
+      const factionInviteBadge = unseenBadgeCount('factionAll', factionInviteIds(''));
       if (sectTab === 'shop') sectTab = 'all';
       sectCategory = sectTab === 'faction' ? 'faction' : sectTab === 'wealth' ? 'wealth' : 'sect';
       const tabs = `
@@ -8297,7 +8443,7 @@
         ${sectCategory === 'sect' ? `<div class="category-tabs">
           ${(appState.settings.allowPlayerCreateSect || isAdmin) ? `<button type="button" class="chip ${sectTab === 'create' ? 'active' : ''}" onclick="switchSectTab('create')"><i class="fa-solid fa-plus text-[10px]"></i>創立門派</button>` : ''}
           <button type="button" class="chip ${sectTab === 'all' ? 'active' : ''}" onclick="switchSectTab('all')">所有門派 (${appState.sects.length})</button>
-          <button type="button" class="chip ${sectTab === 'mine' ? 'active' : ''}" onclick="switchSectTab('mine')">我的門派${myInvites.length ? `<span class="badge-inline">${myInvites.length}</span>` : ''}</button>
+          <button type="button" class="chip ${sectTab === 'mine' ? 'active' : ''}" onclick="switchSectTab('mine')">我的門派${unseenBadgeCount('sect', myInvites.map(i => 'inv_' + i.id)) ? `<span class="badge-inline">${unseenBadgeCount('sect', myInvites.map(i => 'inv_' + i.id))}</span>` : ''}</button>
           ${canManageAny ? `<button type="button" class="chip ${sectTab === 'manage' ? 'active' : ''}" onclick="switchSectTab('manage')">掌門事務${manageBadge > 0 ? `<span class="badge-inline">${manageBadge}</span>` : ''}</button>` : ''}
         </div>` : ''}`;
 
@@ -9038,7 +9184,7 @@
     function renderEventsView() {
       const list = appState.events.filter(e => eventsFilter === 'all' ? true : e.status === eventsFilter);
       const cnt = k => k === 'all' ? appState.events.length : appState.events.filter(e => e.status === k).length;
-      const activeWars = appState.sectWars.filter(isActiveSectWar).length;
+      const activeWars = unseenBadgeCount('activeWars', getActiveWarIds());
       const catTabs = `
         <div class="category-tabs">
           <button type="button" class="chip ${eventsCategory === 'events' ? 'active' : ''}" onclick="setEventsCategory('events')"><i class="fa-solid fa-star text-[11px]"></i>活動賽事 (${appState.events.length})</button>
@@ -10119,7 +10265,7 @@
           <button type="button" class="chip ${adminSubTab === 'matches' ? 'active' : ''}" onclick="switchAdminSubTab('matches')">戰報${unverifiedCnt ? ` (未核 ${unverifiedCnt})` : ` (${visible.length})`}</button>
           <button type="button" class="chip ${adminSubTab === 'events' ? 'active' : ''}" onclick="switchAdminSubTab('events')">活動 (${appState.events.length})</button>
           <button type="button" class="chip ${adminSubTab === 'badges' ? 'active' : ''}" onclick="switchAdminSubTab('badges')">勳章 (${getAllBadgeDefs(false).length})</button>
-          <button type="button" class="chip ${adminSubTab === 'fund' ? 'active' : ''}" onclick="switchAdminSubTab('fund')">活動基金${getFundPendingCount() > 0 ? ` <span class="badge-inline badge-fund" title="待確認氪金訂單">${getFundPendingCount()}</span>` : ''}</button>
+          <button type="button" class="chip ${adminSubTab === 'fund' ? 'active' : ''}" onclick="switchAdminSubTab('fund')">活動基金${unseenBadgeCount('fundPending', getFundPendingIds()) > 0 ? ` <span class="badge-inline badge-fund" title="待確認氪金訂單">${unseenBadgeCount('fundPending', getFundPendingIds())}</span>` : ''}</button>
           <button type="button" class="chip ${adminSubTab === 'settings' ? 'active' : ''}" onclick="switchAdminSubTab('settings')">計分與賽季</button>
           <button type="button" class="chip ${adminSubTab === 'security' ? 'active' : ''}" onclick="switchAdminSubTab('security')">安全・備份・圖示</button>
         </div>
