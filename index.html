@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270102-45">
+  <meta name="app-build" content="20270102-46">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <script>
     // manifest / 圖示只在正式網站 (http/https) 載入；本機 file:// 開啟時跳過，避免 CORS 錯誤
@@ -1665,7 +1665,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270102-45';
+    const APP_BUILD = '20270102-46';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -2012,6 +2012,8 @@
     let sectCategory = 'sect';
     let shopCategory = 'all';
     let shopSelectedSectId = '';
+    let shopFundOpen = false;
+    let shopItemsOpen = false;
     let adminManagedSectId = '';
     let manageSectSyncedForId = '';
     let manageSectPreviewColor = '#d4d4d8';
@@ -6958,6 +6960,11 @@
         .filter(o => o.pid === pid && o.status === 'done' && o.monthKey === mk)
         .reduce((sum, o) => sum + (Number(o.stones) || 0), 0);
     }
+    function toggleShopSection(which) {
+      if (which === 'fund') shopFundOpen = !shopFundOpen;
+      else shopItemsOpen = !shopItemsOpen;
+      renderAll(true);
+    }
     function scrollToFundSection(id) {
       const el = document.getElementById(id);
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -7239,15 +7246,26 @@
           </div>`;
       }).join('');
 
+      const fundBalance = ensureActivityFund().balance;
       return `
-        <section class="card space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 class="text-sm sm:text-base font-black text-white m-0"><i class="fa-solid fa-store mr-1.5 text-zinc-400"></i>靈石商店</h2>
-              <p class="text-[11px] text-zinc-400 m-0 mt-0.5">分為「個人用品」（扣個人靈石）與「門派公物」（扣門派靈石庫，限掌門／掌櫃）。</p>
+        <section class="card space-y-3">
+          <button type="button" class="w-full text-left rounded-2xl p-4 cursor-pointer" style="background:#111113;border:1px solid rgba(250,204,21,.55);box-shadow:0 0 14px rgba(250,204,21,.18)" onclick="toggleShopSection('fund')">
+            <div class="flex items-center justify-between gap-2">
+              <b class="text-sm sm:text-base" style="color:#fde68a">🏆 本賽季活動基金・儲值靈石</b>
+              <span class="text-zinc-400 shrink-0">${shopFundOpen ? '▾' : '▸'}</span>
             </div>
-          </div>
-          ${renderActivityFundHtml()}
+            <div class="text-xs text-zinc-400 mt-1.5">基金 ${formatFundAmount(fundBalance)} VV 幣・達 ${formatFundAmount(10000)} 開啟鎮魔塔</div>
+          </button>
+          ${shopFundOpen ? renderActivityFundHtml() : ''}
+          <button type="button" class="w-full text-left rounded-2xl p-4 cursor-pointer" style="background:rgba(74,222,128,.06);border:1px solid rgba(74,222,128,.65);box-shadow:0 0 14px rgba(74,222,128,.25),inset 0 0 12px rgba(74,222,128,.08)" onclick="toggleShopSection('items')">
+            <div class="flex items-center justify-between gap-2">
+              <b class="text-sm sm:text-base" style="color:#4ade80;text-shadow:0 0 12px rgba(74,222,128,.65)">🛒 靈石商店</b>
+              <span class="shrink-0" style="color:#4ade80">${shopItemsOpen ? '▾' : '▸'}</span>
+            </div>
+            <div class="text-xs text-zinc-400 mt-1.5">個人用品・門派公物${me ? `・我的靈石錢包 <span class="font-black tabular-nums" style="color:#4ade80">${formatPlayerStones(me.id)} 靈石</span>` : '・登入後即可購買'}</div>
+          </button>
+          ${shopItemsOpen ? `
+          <p class="text-[11px] text-zinc-400 m-0">分為「個人用品」（扣個人靈石）與「門派公物」（扣門派靈石庫，限掌門／掌櫃）。</p>
           ${personalHeader}
           <div class="space-y-2.5">
             <h3 class="text-xs sm:text-sm font-black text-white m-0"><i class="fa-solid fa-user-tag mr-1.5 text-emerald-400"></i>個人用品（扣個人靈石）</h3>
@@ -7266,6 +7284,7 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 items-stretch">${sectItems.map(it => renderShopItemCardHtml(it, buyerSect, canManageAny)).join('')}</div>
             ${renderShopExpandCardHtml(buyerSect, canManageAny)}
           </div>
+          ` : ''}
         </section>`;
     }
 
@@ -10794,7 +10813,7 @@
       endEvent, reopenEvent, startEvent, reopenRegistration, toggleWarBetting, createWarSnackBet, placeWarSnackBet,
       assignWealthGod, wealthGodGift, wealthGodHideRedPacket, claimHiddenRedPacket,
       wealthGodCoinRain, tapCoinRainCoin, openGiftPopup, togglePwVisibility, filterLoginPlayers,
-      scrollToFundSection, buyFundPack, confirmFundOrder, rejectFundOrder,
+      toggleShopSection, scrollToFundSection, buyFundPack, confirmFundOrder, rejectFundOrder,
       adminAddFundSponsor, adminAddFundExpense, adminAddFundAdjust });
 
     /* ===== 24. 啟動入口 ===== */
