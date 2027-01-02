@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270102-44">
+  <meta name="app-build" content="20270102-45">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <script>
     // manifest / 圖示只在正式網站 (http/https) 載入；本機 file:// 開啟時跳過，避免 CORS 錯誤
@@ -1665,7 +1665,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270102-44';
+    const APP_BUILD = '20270102-45';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -1984,6 +1984,7 @@
         playerLoginStreaks: {},
         playerPresence: {},
         wealthGod: { gifts: [], redPackets: [], coinRain: null },
+        activityFund: { balance: 0, ledger: [], orders: [] },
         factionLeaders: { righteousLeaderId: '', evilLeaderId: '', wealthGodId: '' },
         factionInvites: [],
         factionLogs: [],
@@ -2890,6 +2891,24 @@
           })) : []
         } : null
       };
+      const rawFund = (src.activityFund && typeof src.activityFund === 'object') ? src.activityFund : {};
+      const fundLedger = Array.isArray(rawFund.ledger) ? rawFund.ledger.filter(e => e && e.id).slice(-500).map(e => ({
+        id: String(e.id), at: Math.round(toMillis(e.at)),
+        delta: Math.round(Number(e.delta) || 0),
+        label: String(e.label || ''), name: String(e.name || ''),
+        kind: ['pack','sponsor','prize','adjust'].includes(e.kind) ? e.kind : 'adjust'
+      })) : [];
+      const fundOrders = Array.isArray(rawFund.orders) ? rawFund.orders.filter(o => o && o.id && o.pid).slice(-200).map(o => ({
+        id: String(o.id), pid: String(o.pid), name: String(o.name || ''),
+        packId: String(o.packId || ''), stones: Math.max(0, Math.round(Number(o.stones) || 0)),
+        priceWan: Math.max(0, Math.round(Number(o.priceWan) || 0)),
+        status: (o.status === 'done' || o.status === 'rejected') ? o.status : 'pending',
+        at: Math.round(toMillis(o.at)), monthKey: String(o.monthKey || '')
+      })) : [];
+      const activityFund = {
+        balance: fundLedger.reduce((sum, e) => sum + e.delta, 0),
+        ledger: fundLedger, orders: fundOrders
+      };
       const season = { ...defaultSeason(), ...(src.season && typeof src.season === 'object' ? src.season : {}) };
       const adminAuth = { passwordHash: String(src.adminAuth?.passwordHash || src.adminPasswordHash || '') };
       const stateRev = Math.max(0, clampInt(src.stateRev, 0, 999999999, 0));
@@ -2899,7 +2918,7 @@
         players, sects, matches, pendingReports, sectApplications, sectInvites, events, pastSeasons,
         wantedBounty, wantedBounties, wantedNextAutoAt, wantedHistory, leaderBountyLog, playerBuffs, sectWars, sectVaultLogs, privateBounties,
         badgeDefs, playerBadges, equippedBadges,
-        factionLeaders, factionInvites, factionLogs, snackBets, playerSpiritStones, playerDailyLoginClaimed, playerLoginStreaks, playerPresence, wealthGod,
+        factionLeaders, factionInvites, factionLogs, snackBets, playerSpiritStones, playerDailyLoginClaimed, playerLoginStreaks, playerPresence, wealthGod, activityFund,
         settings: mergedSettings, season, adminAuth, stateRev, lastWriteAt
       };
     }
@@ -3228,7 +3247,7 @@
           return { ...ev, bracketRounds: roundsObj };
         });
       }
-      if ((fields.includes('wantedHistory') && Array.isArray(patch.wantedHistory)) || (fields.includes('wantedBounties') && Array.isArray(patch.wantedBounties))) {
+      if ((fields.includes('wantedHistory') && Array.isArray(patch.wantedHistory)) || (fields.includes('wantedBounties') && Array.isArray(patch.wantedBounties)) || (fields.includes('activityFund') && patch.activityFund)) {
         try {
           const cloudSnap = await fbDocRef.get({ source: 'server' });
           const cloudData = cloudSnap.exists ? (cloudSnap.data() || {}) : {};
@@ -3266,6 +3285,29 @@
             appState.wantedBounties = patch.wantedBounties;
             syncWantedLegacy();
             if (Object.prototype.hasOwnProperty.call(patch, 'wantedBounty')) patch.wantedBounty = appState.wantedBounty;
+          }
+          if (fields.includes('activityFund') && patch.activityFund) {
+            // 活動基金合併：ledger/orders 以 id union，避免舊裝置整包覆蓋洗掉帳目或訂單
+            const cloudFund = (cloudData.activityFund && typeof cloudData.activityFund === 'object') ? cloudData.activityFund : {};
+            const ledgerById = new Map();
+            [...(Array.isArray(cloudFund.ledger) ? cloudFund.ledger : []), ...(Array.isArray(patch.activityFund.ledger) ? patch.activityFund.ledger : [])]
+              .forEach(e => { if (e && e.id) ledgerById.set(String(e.id), e); });
+            const orderById = new Map();
+            [...(Array.isArray(cloudFund.orders) ? cloudFund.orders : []), ...(Array.isArray(patch.activityFund.orders) ? patch.activityFund.orders : [])]
+              .forEach(o => {
+                if (!o || !o.id) return;
+                const prev = orderById.get(String(o.id));
+                if (!prev) { orderById.set(String(o.id), o); return; }
+                // done/rejected 優先於 pending，避免已確認訂單被舊的 pending 蓋回去
+                if (prev.status === 'pending' && o.status !== 'pending') orderById.set(String(o.id), o);
+              });
+            const mergedLedger = [...ledgerById.values()].sort((a, b) => toMillis(a.at) - toMillis(b.at)).slice(-500);
+            patch.activityFund = {
+              balance: mergedLedger.reduce((sum, e) => sum + (Math.round(Number(e.delta) || 0)), 0),
+              ledger: mergedLedger,
+              orders: [...orderById.values()].sort((a, b) => toMillis(a.at) - toMillis(b.at)).slice(-200)
+            };
+            appState.activityFund = patch.activityFund;
           }
         } catch (_) { /* 合併失敗就用本機資料寫入 */ }
       }
@@ -3479,7 +3521,7 @@
         'players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons',
         'wantedBounty','wantedBounties','wantedNextAutoAt','wantedHistory','leaderBountyLog','playerBuffs','sectWars','sectVaultLogs','privateBounties',
         'badgeDefs','playerBadges','equippedBadges',
-        'factionLeaders','factionInvites','factionLogs','snackBets','playerSpiritStones','playerDailyLoginClaimed','playerLoginStreaks','wealthGod',
+        'factionLeaders','factionInvites','factionLogs','snackBets','playerSpiritStones','playerDailyLoginClaimed','playerLoginStreaks','wealthGod','activityFund',
         'settings','season','adminAuth'
       ]);
       toast('已推送至雲端', 'success');
@@ -6876,6 +6918,282 @@
       if (!$('modal-event-detail').classList.contains('hidden')) renderEventDetailModal();
     }
 
+
+    /* ===== 本賽季活動基金（靈石禮包 + 贊助 + 公開帳目，金額單位：萬 VV 幣） ===== */
+    const FUND_GOAL_WAN = 10000; // 1 億
+    const FUND_MONTHLY_STONE_CAP = 500;
+    const FUND_PACKS = [
+      { id: 'pack50', stones: 50, priceWan: 50, bonus: '' },
+      { id: 'pack120', stones: 120, priceWan: 100, bonus: '送 20%' },
+      { id: 'pack350', stones: 350, priceWan: 300, bonus: '送 17%' }
+    ];
+    function ensureActivityFund() {
+      if (!appState.activityFund || typeof appState.activityFund !== 'object') appState.activityFund = { balance: 0, ledger: [], orders: [] };
+      if (!Array.isArray(appState.activityFund.ledger)) appState.activityFund.ledger = [];
+      if (!Array.isArray(appState.activityFund.orders)) appState.activityFund.orders = [];
+      appState.activityFund.balance = appState.activityFund.ledger.reduce((sum, e) => sum + (Math.round(Number(e.delta) || 0)), 0);
+      return appState.activityFund;
+    }
+    function formatFundWanText(wan) {
+      const n = Math.round(Number(wan) || 0);
+      const abs = Math.abs(n);
+      if (abs >= 10000) {
+        const yi = (abs / 10000).toFixed(1).replace(/\.0$/, '');
+        return `${n < 0 ? '-' : ''}${yi} 億`;
+      }
+      return `${n.toLocaleString('en-US')} 萬`;
+    }
+    // 金額分級色：百萬級白色、千萬級金色、億級發亮金色
+    function formatFundAmount(wan) {
+      const abs = Math.abs(Math.round(Number(wan) || 0));
+      const text = formatFundWanText(wan);
+      if (abs >= 10000) return `<span style="color:#fde047;font-weight:900;text-shadow:0 0 10px rgba(250,204,21,.95),0 0 22px rgba(250,204,21,.6)">${text}</span>`;
+      if (abs >= 1000) return `<span style="color:#facc15;font-weight:900">${text}</span>`;
+      return `<span style="color:#fafafa;font-weight:900">${text}</span>`;
+    }
+    function fundMonthKey(ms = getNowMs()) { return getDateKey(ms).slice(0, 7); }
+    function fundMonthlyBoughtStones(pid) {
+      const mk = fundMonthKey();
+      return ensureActivityFund().orders
+        .filter(o => o.pid === pid && o.status === 'done' && o.monthKey === mk)
+        .reduce((sum, o) => sum + (Number(o.stones) || 0), 0);
+    }
+    function scrollToFundSection(id) {
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    function renderActivityFundHtml() {
+      const fund = ensureActivityFund();
+      const balance = fund.balance;
+      const pct = Math.max(0, Math.min(100, Math.round(balance / FUND_GOAL_WAN * 100)));
+      const reached = balance >= FUND_GOAL_WAN;
+      const myPending = currentPlayerId ? fund.orders.filter(o => o.pid === currentPlayerId && o.status === 'pending') : [];
+      const boughtThisMonth = currentPlayerId ? fundMonthlyBoughtStones(currentPlayerId) : 0;
+      const sponsorTotals = new Map();
+      fund.ledger.filter(e => e.kind === 'sponsor' && e.delta > 0).forEach(e => {
+        const nm = e.name || e.label || '匿名俠客';
+        sponsorTotals.set(nm, (sponsorTotals.get(nm) || 0) + e.delta);
+      });
+      const sponsors = [...sponsorTotals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
+      const recentLedger = [...fund.ledger].sort((a, b) => toMillis(b.at) - toMillis(a.at)).slice(0, 30);
+      return `
+      <div class="space-y-3">
+        <div class="card-inset space-y-2" style="border-color:rgba(250,204,21,.55);background:radial-gradient(ellipse 70% 60% at 50% 0%,rgba(250,204,21,.14),transparent 70%)">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <b class="text-sm" style="color:#fde68a">🏆 本賽季活動基金</b>
+            <span class="text-[11px] text-zinc-400">達 ${formatFundAmount(10000)} 開啟鎮魔塔</span>
+          </div>
+          <div class="text-3xl font-black tabular-nums">${formatFundAmount(balance)} <span class="text-sm" style="color:#fde68a">VV 幣</span></div>
+          <div class="h-2.5 rounded-full overflow-hidden" style="background:#27272a">
+            <div class="h-full rounded-full" style="width:${pct}%;background:linear-gradient(90deg,#facc15,#fde68a);box-shadow:0 0 12px rgba(250,204,21,.7)"></div>
+          </div>
+          <div class="text-[11px] text-zinc-400">${reached ? '<strong style="color:#fde047">已達 1 億，鎮魔塔開啟！</strong>' : `距離開啟鎮魔塔（${formatFundAmount(10000)}）還差 ${formatFundAmount(FUND_GOAL_WAN - balance)}`}・獎金由大家買靈石與贊助累積，帳目公開</div>
+          <div class="flex gap-2 pt-1">
+            <button type="button" class="btn flex-1 text-xs font-black py-2" style="background:#facc15;color:#09090b;border:0" onclick="scrollToFundSection('fund-packs')">買靈石禮包</button>
+            <button type="button" class="btn btn-gold-neon flex-1 text-xs font-black py-2" onclick="scrollToFundSection('fund-sponsor')">贊助基金</button>
+          </div>
+          ${myPending.length ? `<div class="text-[11px] text-amber-300">你有 ${myPending.length} 筆禮包訂單等待掌櫃確認（${myPending.map(o => `${o.stones} 靈石／${o.priceWan} 萬 VV 幣`).join('、')}），確認後靈石自動進錢包。</div>` : ''}
+        </div>
+        <div id="fund-packs" class="space-y-2">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 class="text-xs sm:text-sm font-black text-white m-0"><i class="fa-solid fa-gem mr-1.5 text-emerald-400"></i>靈石禮包（VV 幣購買）</h3>
+            <span class="text-[11px] text-zinc-500">每人每月最多買 ${FUND_MONTHLY_STONE_CAP} 靈石${currentPlayerId ? `・本月已買 ${boughtThisMonth} 靈石` : ''}</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2.5">
+            ${FUND_PACKS.map(pack => `
+            <div class="card-inset relative text-center space-y-1.5 ${pack.id === 'pack120' ? '' : ''}" ${pack.id === 'pack120' ? 'style="border-color:rgba(250,204,21,.55)"' : ''}>
+              ${pack.bonus ? `<span class="absolute -top-2 right-2 text-[10px] font-black rounded-full px-2 py-0.5" style="background:#facc15;color:#09090b">${pack.bonus}</span>` : ''}
+              <div class="text-lg sm:text-xl font-black tabular-nums" style="color:#4ade80;text-shadow:0 0 12px rgba(74,222,128,.6)">${pack.stones} 靈石</div>
+              <div class="text-xs text-zinc-400">${formatFundAmount(pack.priceWan)} VV 幣</div>
+              <button type="button" class="btn btn-cta text-[11px] py-1 px-3 w-full" onclick="buyFundPack('${pack.id}')">購買</button>
+            </div>`).join('')}
+          </div>
+          <p class="text-[11px] text-zinc-500 m-0">流程：點購買 → 在 VV 把幣轉給掌櫃 → 點「我已轉帳」送出訂單 → 掌櫃確認收款後靈石進錢包。平台扣 20%，基金以實收八成入帳。</p>
+        </div>
+        <div id="fund-sponsor" class="card-inset space-y-1.5 text-xs">
+          <div class="font-black text-white"><i class="fa-solid fa-hand-holding-heart mr-1.5" style="color:#fde68a"></i>贊助基金</div>
+          <p class="text-[11px] text-zinc-400 m-0 leading-relaxed">不需要靈石也可以直接贊助：把 VV 幣轉給掌櫃，掌櫃登記後就進基金帳目並上贊助俠客榜。VV 朋友也可以贊助，不限玩家、金額不限（平台扣 20%，以實收八成入帳）。</p>
+        </div>
+        <div class="card-inset space-y-1 text-xs">
+          <div class="font-black text-white mb-1">贊助俠客榜</div>
+          ${sponsors.length ? sponsors.map(([nm, total], i) => `
+            <div class="flex items-center justify-between gap-2 py-0.5 ${i === 0 ? '' : 'border-t border-zinc-800/80'}">
+              <span class="${i === 0 ? 'font-bold' : ''}" ${i === 0 ? 'style="color:#fde68a"' : ''}>${i + 1}. ${esc(nm)}</span>
+              <span class="text-zinc-400">累積贊助 ${formatFundAmount(total)}</span>
+            </div>`).join('') : '<div class="text-zinc-500">尚無贊助紀錄，等第一位金主留名。</div>'}
+        </div>
+        <div class="card-inset space-y-1 text-xs">
+          <div class="font-black text-white mb-1">基金帳目（所有玩家可見）</div>
+          ${recentLedger.length ? recentLedger.map(e => `
+            <div class="flex flex-wrap items-baseline gap-x-2 py-0.5 border-t border-zinc-800/80">
+              <span class="font-black tabular-nums" style="color:${e.delta >= 0 ? '#4ade80' : '#f87171'}">${e.delta >= 0 ? '＋' : '－'}${formatFundWanText(Math.abs(e.delta))}</span>
+              <span class="text-zinc-400">${esc(e.label)}・${e.at ? new Date(e.at).toLocaleDateString() : ''}</span>
+            </div>`).join('') : '<div class="text-zinc-500">尚無帳目紀錄。</div>'}
+        </div>
+      </div>`;
+    }
+    async function buyFundPack(packId) {
+      if (!currentPlayerId) { openAuthModal('login'); toast('登入俠客帳號後即可購買靈石禮包', 'info'); return; }
+      const pack = FUND_PACKS.find(p => p.id === packId);
+      if (!pack) return;
+      const fund = ensureActivityFund();
+      if (fund.orders.some(o => o.pid === currentPlayerId && o.packId === packId && o.status === 'pending')) {
+        toast('你已有這款禮包的訂單等待掌櫃確認，請稍候', 'info'); return;
+      }
+      const bought = fundMonthlyBoughtStones(currentPlayerId);
+      const pendingStones = fund.orders.filter(o => o.pid === currentPlayerId && o.status === 'pending').reduce((s2, o) => s2 + (Number(o.stones) || 0), 0);
+      if (bought + pendingStones + pack.stones > FUND_MONTHLY_STONE_CAP) {
+        toast(`每人每月最多買 ${FUND_MONTHLY_STONE_CAP} 靈石，你本月已買 ${bought} 靈石${pendingStones ? `、待確認 ${pendingStones} 靈石` : ''}`, 'error'); return;
+      }
+      const ok = await askConfirm(`購買 ${pack.stones} 靈石禮包（${pack.priceWan} 萬 VV 幣）：請先在 VV 把 ${pack.priceWan} 萬幣轉給掌櫃，再按「我已轉帳」送出訂單。掌櫃確認收款後，${pack.stones} 靈石會進你的錢包。`, '買靈石禮包', '我已轉帳', false);
+      if (!ok) return;
+      const me = getPlayerById(currentPlayerId);
+      fund.orders.push({
+        id: uid('fo'), pid: currentPlayerId, name: me?.name || '俠客',
+        packId: pack.id, stones: pack.stones, priceWan: pack.priceWan,
+        status: 'pending', at: Math.round(getNowMs()), monthKey: fundMonthKey()
+      });
+      await persistPatch(['activityFund']);
+      toast('訂單已送出，等待掌櫃確認收款', 'success');
+      renderAll();
+    }
+    async function confirmFundOrder(orderId) {
+      if (!isAdmin) return;
+      const fund = ensureActivityFund();
+      const order = fund.orders.find(o => o.id === orderId);
+      if (!order || order.status !== 'pending') { toast('這筆訂單已處理過', 'info'); return; }
+      const netWan = Math.round(order.priceWan * 0.8);
+      const ok = await askConfirm(`確定已收到 ${order.name} 的 ${order.priceWan} 萬 VV 幣（實收 ${netWan} 萬）？確認後 ${order.stones} 靈石進他的錢包，基金 +${netWan} 萬。`, '確認收款', '確定收款', false);
+      if (!ok) return;
+      order.status = 'done';
+      if (!appState.playerSpiritStones || typeof appState.playerSpiritStones !== 'object') appState.playerSpiritStones = {};
+      appState.playerSpiritStones[order.pid] = getPlayerSpiritStones(order.pid) + order.stones;
+      fund.ledger.push({
+        id: uid('fl'), at: Math.round(getNowMs()), delta: netWan,
+        label: `${order.name}買 ${order.stones} 靈石禮包（實收）`, name: order.name, kind: 'pack'
+      });
+      ensureActivityFund();
+      await persistPatch(['activityFund', 'playerSpiritStones']);
+      toast(`已確認：${order.name} +${order.stones} 靈石，基金 +${netWan} 萬`, 'success');
+      renderAll();
+    }
+    async function rejectFundOrder(orderId) {
+      if (!isAdmin) return;
+      const fund = ensureActivityFund();
+      const order = fund.orders.find(o => o.id === orderId);
+      if (!order || order.status !== 'pending') return;
+      const ok = await askConfirm(`確定駁回 ${order.name} 的 ${order.stones} 靈石禮包訂單？（未收到款時使用）`, '駁回訂單', '確定駁回', true);
+      if (!ok) return;
+      order.status = 'rejected';
+      await persistPatch(['activityFund']);
+      toast('訂單已駁回', 'info');
+      renderAll();
+    }
+    async function adminAddFundSponsor() {
+      if (!isAdmin) return;
+      const nameEl = document.getElementById('adm-fund-sponsor-name');
+      const amtEl = document.getElementById('adm-fund-sponsor-amt');
+      const name = String(nameEl?.value || '').trim().slice(0, 32);
+      const grossWan = Math.round(Number(amtEl?.value) || 0);
+      if (!name) { toast('請輸入贊助者名字', 'error'); return; }
+      if (grossWan <= 0) { toast('請輸入贊助金額（萬 VV 幣）', 'error'); return; }
+      const netWan = Math.round(grossWan * 0.8);
+      const fund = ensureActivityFund();
+      fund.ledger.push({
+        id: uid('fl'), at: Math.round(getNowMs()), delta: netWan,
+        label: `${name}贊助（實收）`, name, kind: 'sponsor'
+      });
+      ensureActivityFund();
+      await persistPatch(['activityFund']);
+      toast(`已登記贊助：${name} +${netWan} 萬（實收）`, 'success');
+      renderAll();
+    }
+    async function adminAddFundExpense() {
+      if (!isAdmin) return;
+      const labelEl = document.getElementById('adm-fund-expense-label');
+      const amtEl = document.getElementById('adm-fund-expense-amt');
+      const label = String(labelEl?.value || '').trim().slice(0, 48);
+      const amtWan = Math.round(Number(amtEl?.value) || 0);
+      if (!label) { toast('請輸入支出名目（例如：個人淘汰賽冠軍獎金）', 'error'); return; }
+      if (amtWan <= 0) { toast('請輸入支出金額（萬 VV 幣）', 'error'); return; }
+      const fund = ensureActivityFund();
+      fund.ledger.push({
+        id: uid('fl'), at: Math.round(getNowMs()), delta: -amtWan,
+        label, name: '', kind: 'prize'
+      });
+      ensureActivityFund();
+      await persistPatch(['activityFund']);
+      toast(`已登記支出：${label} -${amtWan} 萬`, 'success');
+      renderAll();
+    }
+    async function adminAddFundAdjust() {
+      if (!isAdmin) return;
+      const labelEl = document.getElementById('adm-fund-adjust-label');
+      const amtEl = document.getElementById('adm-fund-adjust-amt');
+      const label = String(labelEl?.value || '').trim().slice(0, 48);
+      const amtWan = Math.round(Number(amtEl?.value) || 0);
+      if (!label) { toast('調整必須填寫名目', 'error'); return; }
+      if (!amtWan) { toast('請輸入調整金額（萬 VV 幣，可正可負）', 'error'); return; }
+      const fund = ensureActivityFund();
+      fund.ledger.push({
+        id: uid('fl'), at: Math.round(getNowMs()), delta: amtWan,
+        label, name: '', kind: 'adjust'
+      });
+      ensureActivityFund();
+      await persistPatch(['activityFund']);
+      toast(`已調整基金：${label} ${amtWan > 0 ? '+' : ''}${amtWan} 萬`, 'success');
+      renderAll();
+    }
+    function renderAdminFundHtml() {
+      const fund = ensureActivityFund();
+      const pending = fund.orders.filter(o => o.status === 'pending').sort((a, b) => toMillis(a.at) - toMillis(b.at));
+      const recentOrders = [...fund.orders].sort((a, b) => toMillis(b.at) - toMillis(a.at)).slice(0, 10);
+      return `
+      <div class="space-y-3 text-xs">
+        <div class="card-inset space-y-1" style="border-color:rgba(250,204,21,.55)">
+          <div class="font-black text-white">🏆 本賽季活動基金（掌櫃後台）</div>
+          <div class="text-2xl font-black tabular-nums">${formatFundAmount(fund.balance)} <span class="text-xs" style="color:#fde68a">VV 幣</span></div>
+          <div class="text-[11px] text-zinc-400">${fund.balance >= FUND_GOAL_WAN ? '已達 1 億，鎮魔塔開啟！' : `距離開啟鎮魔塔還差 ${formatFundWanText(FUND_GOAL_WAN - fund.balance)}`}・待確認訂單 ${pending.length} 筆</div>
+        </div>
+        <div class="card-inset space-y-2">
+          <div class="font-black text-white">待確認禮包訂單 (${pending.length})</div>
+          ${pending.length ? pending.map(o => `
+            <div class="flex flex-wrap items-center justify-between gap-2 py-1.5 border-t border-zinc-800/80">
+              <div class="min-w-0"><span class="font-bold text-white">${esc(o.name)}</span><span class="text-zinc-400">・${o.stones} 靈石禮包・${formatFundAmount(o.priceWan)} VV 幣（實收 ${Math.round(o.priceWan * 0.8)} 萬）・${o.at ? new Date(o.at).toLocaleString() : ''}</span></div>
+              <div class="flex gap-1.5 shrink-0">
+                <button type="button" class="btn btn-cta py-1 px-2.5 text-[11px]" onclick="confirmFundOrder('${jsArg(o.id)}')">確認收款</button>
+                <button type="button" class="btn btn-danger-outline py-1 px-2.5 text-[11px]" onclick="rejectFundOrder('${jsArg(o.id)}')">駁回</button>
+              </div>
+            </div>`).join('') : '<div class="text-zinc-500">目前沒有待確認訂單。</div>'}
+          ${recentOrders.length ? `<div class="text-[11px] text-zinc-500 pt-1">最近訂單：${recentOrders.map(o => `${esc(o.name)} ${o.stones}靈石（${o.status === 'done' ? '已確認' : o.status === 'rejected' ? '已駁回' : '待確認'}）`).join('、')}</div>` : ''}
+        </div>
+        <div class="card-inset space-y-2">
+          <div class="font-black text-white">手動登記贊助（VV 朋友也可以）</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input id="adm-fund-sponsor-name" type="text" maxlength="32" class="input-field text-xs" placeholder="贊助者名字（例：VV 朋友・阿強）">
+            <input id="adm-fund-sponsor-amt" type="number" min="1" class="input-field text-xs tabular-nums" placeholder="轉帳金額（萬 VV 幣）">
+            <button type="button" class="btn btn-cta text-xs py-1.5" onclick="adminAddFundSponsor()">登記贊助（實收八成入帳）</button>
+          </div>
+        </div>
+        <div class="card-inset space-y-2">
+          <div class="font-black text-white">手動支出登記（獎金支出）</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input id="adm-fund-expense-label" type="text" maxlength="48" class="input-field text-xs" placeholder="支出名目（例：個人淘汰賽冠軍獎金）">
+            <input id="adm-fund-expense-amt" type="number" min="1" class="input-field text-xs tabular-nums" placeholder="支出金額（萬 VV 幣）">
+            <button type="button" class="btn btn-danger-outline text-xs py-1.5" onclick="adminAddFundExpense()">登記支出</button>
+          </div>
+        </div>
+        <div class="card-inset space-y-2">
+          <div class="font-black text-white">手動調整（可正可負，名目必填）</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input id="adm-fund-adjust-label" type="text" maxlength="48" class="input-field text-xs" placeholder="調整名目（必填）">
+            <input id="adm-fund-adjust-amt" type="number" class="input-field text-xs tabular-nums" placeholder="調整金額（萬，可正可負）">
+            <button type="button" class="btn btn-secondary text-xs py-1.5" onclick="adminAddFundAdjust()">登記調整</button>
+          </div>
+        </div>
+      </div>`;
+    }
+
     function renderShopView() {
       const me = getPlayerById(currentPlayerId);
       const myStones = me ? getPlayerSpiritStones(me.id) : 0;
@@ -6929,6 +7247,7 @@
               <p class="text-[11px] text-zinc-400 m-0 mt-0.5">分為「個人用品」（扣個人靈石）與「門派公物」（扣門派靈石庫，限掌門／掌櫃）。</p>
             </div>
           </div>
+          ${renderActivityFundHtml()}
           ${personalHeader}
           <div class="space-y-2.5">
             <h3 class="text-xs sm:text-sm font-black text-white m-0"><i class="fa-solid fa-user-tag mr-1.5 text-emerald-400"></i>個人用品（扣個人靈石）</h3>
@@ -8667,6 +8986,15 @@
               <li><strong class="text-zinc-100">仙女散花</strong>：財神施展後，所有在線俠客的螢幕掉落一大堆金幣，持續 30 秒，每點到一顆領 1 個人靈石，時間到自動結算，能領多少看手速。</li>
             </ul>
           </details>
+          <details class="card-inset space-y-1.5"><summary class="text-sm sm:text-base font-black text-white cursor-pointer">九、活動基金與靈石禮包</summary>
+            <ul class="m-0 pl-5 space-y-1.5 text-xs text-zinc-400 leading-relaxed list-disc">
+              <li><strong class="text-zinc-100">本賽季活動基金</strong>：比賽與賽季獎金由基金支出，不再由掌櫃自掏腰包。基金沒有上限、一直累積，辦活動發獎金就扣回去；所有進出帳目公開，在靈石商店頁面人人可見。</li>
+              <li><strong class="text-zinc-100">靈石禮包</strong>：50 靈石／50 萬 VV 幣、120 靈石／100 萬 VV 幣、350 靈石／300 萬 VV 幣。在 VV 把幣轉給掌櫃並送出訂單，掌櫃確認收款後靈石進錢包。每人每月最多買 500 靈石，保護遊戲平衡。</li>
+              <li><strong class="text-zinc-100">贊助基金</strong>：不需要靈石也可以直接贊助，VV 朋友也可以贊助，不限玩家、金額不限，登記後上贊助俠客榜。</li>
+              <li><strong class="text-zinc-100">實收八成</strong>：轉幣時平台扣 20%，禮包與贊助都以實收八成入帳基金，帳目寫明實收金額。</li>
+              <li><strong class="text-zinc-100">鎮魔塔</strong>：基金累積達到 1 億 VV 幣就開啟鎮魔塔，獎金 1 億由基金支出。</li>
+            </ul>
+          </details>
         </section>
         <section class="card space-y-2.5 text-xs text-zinc-300">
           <h2 class="text-sm font-black text-white m-0"><i class="fa-solid fa-coins mr-1.5 text-emerald-400"></i>個人靈石賺取與每日登入規則</h2>
@@ -9024,6 +9352,7 @@
           <button type="button" class="chip ${adminSubTab === 'matches' ? 'active' : ''}" onclick="switchAdminSubTab('matches')">戰報${unverifiedCnt ? ` (未核 ${unverifiedCnt})` : ` (${visible.length})`}</button>
           <button type="button" class="chip ${adminSubTab === 'events' ? 'active' : ''}" onclick="switchAdminSubTab('events')">活動 (${appState.events.length})</button>
           <button type="button" class="chip ${adminSubTab === 'badges' ? 'active' : ''}" onclick="switchAdminSubTab('badges')">勳章 (${getAllBadgeDefs(false).length})</button>
+          <button type="button" class="chip ${adminSubTab === 'fund' ? 'active' : ''}" onclick="switchAdminSubTab('fund')">活動基金${ensureActivityFund().orders.some(o => o.status === 'pending') ? ` (待確認 ${ensureActivityFund().orders.filter(o => o.status === 'pending').length})` : ''}</button>
           <button type="button" class="chip ${adminSubTab === 'settings' ? 'active' : ''}" onclick="switchAdminSubTab('settings')">計分與賽季</button>
           <button type="button" class="chip ${adminSubTab === 'security' ? 'active' : ''}" onclick="switchAdminSubTab('security')">安全・備份・圖示</button>
         </div>
@@ -9160,6 +9489,8 @@
           ${renderWealthGodPanelHtml()}`;
       } else if (adminSubTab === 'badges') {
         content = renderAdminBadgesConsoleHtml();
+      } else if (adminSubTab === 'fund') {
+        content = renderAdminFundHtml();
       } else if (adminSubTab === 'settings') {
         const cfg = appState.settings, sn = appState.season;
         content = `
@@ -10462,7 +10793,9 @@
       collapseAnnouncement, setEventsCategory, setHallCategory, setBracketRound,
       endEvent, reopenEvent, startEvent, reopenRegistration, toggleWarBetting, createWarSnackBet, placeWarSnackBet,
       assignWealthGod, wealthGodGift, wealthGodHideRedPacket, claimHiddenRedPacket,
-      wealthGodCoinRain, tapCoinRainCoin, openGiftPopup, togglePwVisibility, filterLoginPlayers });
+      wealthGodCoinRain, tapCoinRainCoin, openGiftPopup, togglePwVisibility, filterLoginPlayers,
+      scrollToFundSection, buyFundPack, confirmFundOrder, rejectFundOrder,
+      adminAddFundSponsor, adminAddFundExpense, adminAddFundAdjust });
 
     /* ===== 24. 啟動入口 ===== */
     // 連續登入回溯：2027-01-01 起，積分不是 1000 的俠客視為有在玩，從 1/1 起算連續登入（只補一次）
