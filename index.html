@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270102-58">
+  <meta name="app-build" content="20270102-59">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <script>
     // manifest / 圖示只在正式網站 (http/https) 載入；本機 file:// 開啟時跳過，避免 CORS 錯誤
@@ -1714,7 +1714,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270102-58';
+    const APP_BUILD = '20270102-59';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -2742,10 +2742,52 @@
         .map(n => ({
           id: String(n.id), type: n.type,
           actorId: String(n.actorId || ''), targetId: String(n.targetId || ''),
+          actorName: String(n.actorName || ''),
           text: String(n.text || ''), amount: Math.max(0, Math.round(Number(n.amount) || 0)),
           at: toMillis(n.at)
         }))
         .sort((a, b) => b.at - a.at).slice(0, NEWS_FEED_MAX) : [];
+      // 補登：newsFeed 上線（v56）之前的蓋章/懸賞沒有消息紀錄，從現有狀態推導補回（穩定 id 去重）
+      {
+        const seenIds = new Set(newsFeed.map(n => n.id));
+        const nowMs = getNowMs();
+        Object.keys(playerBuffs).forEach(pid => {
+          const fs = playerBuffs[pid] && playerBuffs[pid].funnyStamp;
+          if (!fs || !fs.text) return;
+          const exp = toMillis(fs.expiresAt);
+          if (!exp || exp <= nowMs) return;
+          const at = exp - 48 * 3600000;
+          const id = `backfill-funny-${pid}-${exp}`;
+          if (seenIds.has(id)) return;
+          // 已有真實消息（同目標同詞、時間接近）就不重複補
+          if (newsFeed.some(n => n.type === 'funny' && n.targetId === pid && n.text === String(fs.text) && Math.abs(n.at - at) < 3600000)) return;
+          const fromName = String(fs.fromSectName || '');
+          newsFeed.push({
+            id, type: 'funny',
+            actorId: fromName === '自貼' ? pid : String(fs.fromId || ''),
+            targetId: pid,
+            actorName: (fromName && fromName !== '自貼') ? fromName : '',
+            text: String(fs.text), amount: 0, at
+          });
+          seenIds.add(id);
+        });
+        privateBounties.forEach(pb => {
+          const id = `backfill-bounty-${pb.id}`;
+          if (seenIds.has(id)) return;
+          const at = toMillis(pb.createdAt) || Math.max(0, toMillis(pb.expiresAt) - PRIVATE_BOUNTY_HOURS * 3600000);
+          if (newsFeed.some(n => n.type === 'bounty' && n.targetId === String(pb.targetId) && Math.abs(n.at - at) < 3600000)) return;
+          const issuerSect = pb.issuerSectId ? sects.find(x => x.id === pb.issuerSectId) : null;
+          newsFeed.push({
+            id, type: 'bounty',
+            actorId: String(pb.issuerId || ''), targetId: String(pb.targetId),
+            actorName: pb.issuerId ? '' : (issuerSect ? issuerSect.name : ''),
+            text: '', amount: Math.max(0, Math.round(Number(pb.amount) || PRIVATE_BOUNTY_PRICE)), at
+          });
+          seenIds.add(id);
+        });
+        newsFeed.sort((a, b) => b.at - a.at);
+        if (newsFeed.length > NEWS_FEED_MAX) newsFeed.length = NEWS_FEED_MAX;
+      }
 
       const rawS = (src.settings && typeof src.settings === 'object') ? src.settings : {};
       const mergedSettings = {
@@ -3210,6 +3252,7 @@
             cloudStatus = 'live';
             cloudErrorText = '';
             saveLocalState();
+            maybePersistBackfilledNews(snap.data() || {});
             restoreAutoLogin();
             recalcAll();
             seedLoginStreaksFromJan1();
@@ -4151,7 +4194,7 @@
           if (!funnyText) { toast('請先填自訂趣味詞（最多 2 個字）', 'error'); return; }
         }
         const tBuff = ensurePlayerBuff(target.id);
-        tBuff.funnyStamp = { text: funnyText, expiresAt: now + 48 * 3600000, fromSectName: target.id === me.id ? '自貼' : (getSectById(me.sectId)?.name || getDisplayName(me)) };
+        tBuff.funnyStamp = { text: funnyText, expiresAt: now + 48 * 3600000, fromId: me.id, fromSectName: target.id === me.id ? '自貼' : (getSectById(me.sectId)?.name || getDisplayName(me)) };
         pushNewsFeed('funny', me.id, target.id, { text: funnyText });
         patches.push('newsFeed');
       } else if (itemId === 'cleanse') {
@@ -4173,6 +4216,15 @@
         at: getNowMs()
       });
       appState.newsFeed = appState.newsFeed.slice(0, NEWS_FEED_MAX);
+    }
+    let newsBackfillPersistTried = false;
+    function maybePersistBackfilledNews(cloudData) {
+      if (newsBackfillPersistTried || !fbDocRef) return;
+      const cloudIds = new Set((Array.isArray(cloudData.newsFeed) ? cloudData.newsFeed : []).map(n => n && String(n.id)));
+      const missing = (appState.newsFeed || []).some(n => String(n.id).startsWith('backfill-') && !cloudIds.has(String(n.id)));
+      if (!missing) return;
+      newsBackfillPersistTried = true;
+      persistPatch(['newsFeed']).catch(() => {});
     }
     function formatNewsAgo(at) {
       const diff = Math.max(0, getNowMs() - toMillis(at));
@@ -6665,24 +6717,29 @@
           </button>`;
         })
       ].join('');
-      const newsItems = [
-        ...(Array.isArray(appState.newsFeed) ? appState.newsFeed : []).map(n => ({ kind: n.type, at: toMillis(n.at), n })),
-        ...[...visibleMatches].sort((a, b) => getMatchTime(b) - getMatchTime(a)).slice(0, 15).map(m => ({ kind: 'match', at: getMatchTime(m), m }))
-      ].sort((a, b) => b.at - a.at).slice(0, 15);
+      const newsOnly = (Array.isArray(appState.newsFeed) ? appState.newsFeed : [])
+        .map(n => ({ kind: n.type, at: toMillis(n.at), n })).sort((a, b) => b.at - a.at);
+      const matchOnly = [...visibleMatches].sort((a, b) => getMatchTime(b) - getMatchTime(a))
+        .slice(0, 15).map(m => ({ kind: 'match', at: getMatchTime(m), m }));
+      // 蓋章/懸賞消息保留名額（最近 10 則必顯示），不被戰報擠掉；整體依時間混排、框內滾動
+      const newsItems = [...newsOnly.slice(0, 10), ...matchOnly]
+        .sort((a, b) => b.at - a.at).slice(0, 25);
       const newsRowsHtml = newsItems.map(item => {
         const ago = `<span class="text-[10px] text-zinc-500 shrink-0 tabular-nums">${formatNewsAgo(item.at)}</span>`;
         if (item.kind === 'funny') {
           const actor = getPlayerById(item.n.actorId), target = getPlayerById(item.n.targetId);
-          const actorName = actor ? getDisplayName(actor) : '有人';
+          const actorName = actor ? getDisplayName(actor) : (item.n.actorName || '');
           const targetName = target ? getDisplayName(target) : '已刪俠客';
           const line = item.n.actorId && item.n.actorId === item.n.targetId
-            ? `<b class="text-white">${esc(actorName)}</b> 給自己蓋了幽默方印「${esc(item.n.text)}」`
-            : `<b class="text-white">${esc(actorName)}</b> 對 <b class="text-white">${esc(targetName)}</b> 蓋了幽默方印「${esc(item.n.text)}」`;
+            ? `<b class="text-white">${esc(actorName || targetName)}</b> 給自己蓋了幽默方印「${esc(item.n.text)}」`
+            : (actorName
+              ? `<b class="text-white">${esc(actorName)}</b> 對 <b class="text-white">${esc(targetName)}</b> 蓋了幽默方印「${esc(item.n.text)}」`
+              : `<b class="text-white">${esc(targetName)}</b> 被蓋了幽默方印「${esc(item.n.text)}」`);
           return `<div class="flex items-start justify-between gap-2 text-xs text-zinc-300 leading-relaxed"><span class="min-w-0"><span style="display:inline-block;border:1.5px dashed #fafafa;color:#fafafa;border-radius:3px;padding:0 4px;font-size:11px;font-weight:900;letter-spacing:1px;transform:rotate(-6deg)">${esc(item.n.text)}</span> ${line}</span>${ago}</div>`;
         }
         if (item.kind === 'bounty') {
           const actor = getPlayerById(item.n.actorId), target = getPlayerById(item.n.targetId);
-          const actorName = actor ? getDisplayName(actor) : '有人';
+          const actorName = actor ? getDisplayName(actor) : (item.n.actorName || '有人');
           const targetName = target ? getDisplayName(target) : '已刪俠客';
           return `<div class="flex items-start justify-between gap-2 text-xs text-zinc-300 leading-relaxed"><span class="min-w-0"><span style="display:inline-block;border:1px solid rgba(248,113,113,.8);color:#f87171;border-radius:6px;padding:0 5px;font-size:11px;font-weight:900">賞</span> <b class="text-white">${esc(actorName)}</b> 發放私人懸賞令，懸賞 <b class="text-white">${esc(targetName)}</b> ${item.n.amount || PRIVATE_BOUNTY_PRICE} 靈石</span>${ago}</div>`;
         }
@@ -10171,7 +10228,7 @@
         const immuneHrs = getFunnyImmuneRemainingHours(target.id);
         if (immuneHrs) { showErr(`對方洗白免疫中，剩 ${immuneHrs} 小時`); return; }
         const b = ensurePlayerBuff(target.id);
-        b.funnyStamp = { text: preset || FUNNY_PRESETS[0], expiresAt: now + 48 * 3600000, fromSectName: sect.name };
+        b.funnyStamp = { text: preset || FUNNY_PRESETS[0], expiresAt: now + 48 * 3600000, fromId: currentPlayerId || '', fromSectName: sect.name };
         sect.dailyFunnyCount = (sect.dailyFunnyCount || 0) + 1;
         pushNewsFeed('funny', currentPlayerId || '', target.id, { text: preset || FUNNY_PRESETS[0] });
         patches.push('playerBuffs', 'newsFeed');
