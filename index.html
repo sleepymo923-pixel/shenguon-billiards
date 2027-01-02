@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270102-40">
+  <meta name="app-build" content="20270102-41">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <script>
     // manifest / 圖示只在正式網站 (http/https) 載入；本機 file:// 開啟時跳過，避免 CORS 錯誤
@@ -1304,6 +1304,13 @@
             <button type="button" id="lang-btn-en" class="chip py-1 px-2.5 text-xs" onclick="setLanguage('en')">English</button>
           </div>
         </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-zinc-300">顯示名稱（僅本裝置生效）</span>
+          <div class="flex gap-1.5">
+            <button type="button" id="name-mode-game" class="chip py-1 px-2.5 text-xs" onclick="setDisplayNameMode('game')">遊戲名號</button>
+            <button type="button" id="name-mode-vv" class="chip py-1 px-2.5 text-xs" onclick="setDisplayNameMode('vv')">VV 名稱</button>
+          </div>
+        </div>
       </div>
       <div id="settings-player-section" class="space-y-3"></div>
     </div>
@@ -1648,7 +1655,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270102-40';
+    const APP_BUILD = '20270102-41';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -1673,6 +1680,7 @@
     const KEY_PLAYER_ID = 'shenguon_inn_player_id';
     const KEY_DEVICE_UID = 'shenguon_inn_device_uid';
     const KEY_LANG = 'shenguon_inn_lang_v1';
+    const KEY_DISPLAY_NAME_MODE = 'display-name-mode';
     const KEY_EVENTS_SEEN = 'shenguon_inn_events_seen_v1';
 
     const MAX_DISCIPLES = 5;
@@ -1980,6 +1988,7 @@
 
     let appState = emptyState();
     let currentLang = loadLang();
+    let displayNameMode = loadDisplayNameMode();
     let currentView = 'home';
     let currentPlayerId = '';
     let isAdmin = false;
@@ -2113,6 +2122,9 @@
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     }
 
+    function loadDisplayNameMode() {
+      try { return localStorage.getItem(KEY_DISPLAY_NAME_MODE) === 'vv' ? 'vv' : 'game'; } catch (_) { return 'game'; }
+    }
     function loadLang() {
       try {
         return localStorage.getItem(KEY_LANG) === 'en' ? 'en' : 'zh';
@@ -2262,6 +2274,21 @@
       if (!p || typeof p !== 'object') return '';
       const c = p.vvName ?? p.vv_name ?? p.VVName ?? p.profile?.vvName ?? '';
       return typeof c === 'string' ? c.trim() : String(c || '').trim();
+    }
+
+    function getDisplayName(playerOrId) {
+      const pl = (playerOrId && typeof playerOrId === 'object') ? playerOrId : getPlayerById(playerOrId);
+      if (!pl) return '';
+      if (displayNameMode === 'vv') { const vv = extractVvName(pl); if (vv) return vv; }
+      return pl.name || '';
+    }
+    function setDisplayNameMode(mode) {
+      displayNameMode = mode === 'vv' ? 'vv' : 'game';
+      try { localStorage.setItem(KEY_DISPLAY_NAME_MODE, displayNameMode); } catch (_) {}
+      const bGame = $('name-mode-game'), bVv = $('name-mode-vv');
+      if (bGame) bGame.classList.toggle('active', displayNameMode === 'game');
+      if (bVv) bVv.classList.toggle('active', displayNameMode === 'vv');
+      renderAll(true);
     }
 
     function sanitizeVvIdInput(el) {
@@ -3831,7 +3858,7 @@
             ensureWantedList().push(autoW);
             archiveWantedBounty(autoW, '進行中');
             appState.wantedNextAutoAt = 0;
-            addedName = r.pick.name;
+            addedName = getDisplayName(r.pick);
           } else {
             appState.wantedNextAutoAt = now + 600000;
           }
@@ -4001,8 +4028,8 @@
     function getMatchRecordInfo(m) {
       const pA = getPlayerById(m.aId);
       const pB = getPlayerById(m.bId);
-      const nameA = pA ? pA.name : '已刪俠客';
-      const nameB = pB ? pB.name : '已刪俠客';
+      const nameA = pA ? getDisplayName(pA) : '已刪俠客';
+      const nameB = pB ? getDisplayName(pB) : '已刪俠客';
       const rec = String(m.recordedBy || '');
       const isEn = currentLang === 'en';
       if (m.manualDoubleVerified || rec === '雙人互核' || (m.reporterId && m.confirmerId && m.reporterId !== m.confirmerId)) {
@@ -4155,7 +4182,7 @@
       }
       appState.factionLeaders.wealthGodId = pid;
       await persistPatch(['factionLeaders']);
-      toast(pid ? `已指派「${getPlayerById(pid)?.name || ''}」為財神` : '已卸除財神印', 'success');
+      toast(pid ? `已指派「${(getDisplayName(pid) || '')}」為財神` : '已卸除財神印', 'success');
       renderAll();
     }
 
@@ -4180,7 +4207,7 @@
       const wg = ensureWealthGodState();
       wg.gifts.push({ id: uid('wg'), toId: pid, toName: target.name, amount, note, byName: wealthGodActorName(), at: Math.round(getNowMs()) });
       wg.gifts = wg.gifts.slice(-100);
-      toast(`財神發紅包：${target.name} +${amount} 個人靈石${note ? `・${note}` : ''}`, 'success');
+      toast(`財神發紅包：${getDisplayName(target)} +${amount} 個人靈石${note ? `・${note}` : ''}`, 'success');
       renderAll();
       await persistPatch(['playerSpiritStones', 'wealthGod']);
     }
@@ -4456,7 +4483,7 @@
         <div class="space-y-1.5">
           <div class="text-xs font-black gold-neon-text">發紅包（指定俠客）</div>
           <div class="flex flex-wrap items-center gap-2">
-            <select id="wg-gift-player" class="input-field w-auto py-1 px-2 text-xs">${rankedPlayersCache.map(pl => `<option value="${esc(pl.id)}">${esc(pl.name)}</option>`).join('')}</select>
+            <select id="wg-gift-player" class="input-field w-auto py-1 px-2 text-xs">${rankedPlayersCache.map(pl => `<option value="${esc(pl.id)}">${esc(getDisplayName(pl))}</option>`).join('')}</select>
             <input id="wg-gift-amount" type="number" min="1" class="input-field py-1 px-2 text-xs tabular-nums" style="width:96px" value="100" aria-label="紅包靈石數量">
             <input id="wg-gift-note" type="text" class="input-field py-1 px-2 text-xs" style="width:140px" placeholder="祝福語（財神自訂）">
             <button type="button" class="btn btn-gold-neon py-1 px-3 text-[11px]" onclick="wealthGodGift()">發紅包</button>
@@ -4493,7 +4520,7 @@
           </div>
           <div class="text-[11px] text-zinc-500">${rainActive ? `仙女散花進行中：已結算 ${rain.claims.length} 人。` : '施展後，所有在線俠客的螢幕會掉一大堆金幣，每點到一顆領 1 靈石，時間到自動結算，能領多少看手速。'}</div>
         </div>
-        ${recentGifts.length ? `<div class="text-[11px] text-zinc-500">最近發紅包：${recentGifts.map(g => `${esc(g.toName)} +${g.amount}`).join('・')}</div>` : ''}
+        ${recentGifts.length ? `<div class="text-[11px] text-zinc-500">最近發紅包：${recentGifts.map(g => `${esc(getDisplayName(g.toId) || g.toName)} +${g.amount}`).join('・')}</div>` : ''}
       </div>`;
     }
 
@@ -4719,7 +4746,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center flex-wrap gap-1.5 text-xs">
                 ${renderFactionPrefixHtml(p)}
-                <span class="font-black text-white text-sm">${esc(p.name)}</span>
+                <span class="font-black text-white text-sm">${esc(getDisplayName(p))}</span>
                 <span class="pill-tag border-emerald-500/50 text-emerald-300 py-0 text-[10px]">已獲得${rec.count > 1 ? ` ×${rec.count}` : ''}</span>
               </div>
               ${canEquip ? `<button type="button" class="btn ${isEquipped ? 'btn-secondary' : 'btn-cta'} py-1 px-2.5 text-[11px]" onclick="equipBadgeToggle('${jsArg(p.id)}','${jsArg(def.id)}',true,true)">${isEquipped ? `已展示・卸下` : `配戴 (${eqIds.length}/${MAX_EQUIPPED_BADGES})`}</button>` : ''}
@@ -4769,7 +4796,7 @@
       } else if (p && !rec) {
         playerSectionHtml = `
           <div class="card-inset text-xs text-zinc-400 flex flex-wrap items-center justify-between gap-2">
-            <span><strong class="text-white">${esc(p.name)}</strong> 尚未獲得此勳章。</span>
+            <span><strong class="text-white">${esc(getDisplayName(p))}</strong> 尚未獲得此勳章。</span>
             ${isAdmin && !def.autoByLeader ? `<button type="button" class="btn btn-cta py-1 px-2.5 text-[11px]" onclick="closeModal('modal-badge-detail');openAdminBadgeGrantModal({badgeId:'${jsArg(def.id)}',preselectIds:['${jsArg(p.id)}']})">立即頒發給他</button>` : ''}
           </div>`;
       }
@@ -4782,7 +4809,7 @@
           </div>
           ${holders.length ? `<div class="space-y-1.5 max-h-60 overflow-y-auto pr-0.5">${holders.map(h => `
             <button type="button" class="w-full text-left rounded-lg px-2.5 py-2 bg-zinc-900 border border-zinc-800 hover:border-zinc-500 flex items-center justify-between gap-2 cursor-pointer transition text-xs" onclick="openBadgeDetailModal('${jsArg(def.id)}','${jsArg(h.player.id)}')">
-              <span class="inline-flex items-center gap-1.5 min-w-0">${renderFactionPrefixHtml(h.player)}<span class="font-bold text-white truncate">${esc(h.player.name)}</span>${h.record.count > 1 ? `<span class="pill-tag py-0 text-[10px] text-zinc-300 tabular-nums">×${h.record.count}</span>` : ''}</span>
+              <span class="inline-flex items-center gap-1.5 min-w-0">${renderFactionPrefixHtml(h.player)}<span class="font-bold text-white truncate">${esc(getDisplayName(h.player))}</span>${h.record.count > 1 ? `<span class="pill-tag py-0 text-[10px] text-zinc-300 tabular-nums">×${h.record.count}</span>` : ''}</span>
               <span class="text-[11px] text-zinc-400 tabular-nums shrink-0">${def.autoByLeader ? esc(h.record.eventTitle || '現任掌門') : esc(formatBadgeDate(h.record.grantedAt))}</span>
             </button>`).join('')}</div>` : `<p class="text-xs text-zinc-500 m-0">目前尚無俠客獲得此勳章。</p>`}
         </div>` : '';
@@ -4931,7 +4958,7 @@
 
     function adminBadgeSelectPreset(mode) {
       const q = adminBadgeGrantSearch.trim().toLowerCase();
-      const filtered = rankedPlayersCache.filter(p => !q || p.name.toLowerCase().includes(q) || extractVvId(p).includes(q));
+      const filtered = rankedPlayersCache.filter(p => !q || p.name.toLowerCase().includes(q) || extractVvName(p).toLowerCase().includes(q) || extractVvId(p).includes(q));
       if (mode === 'all') adminBadgeGrantSelected = filtered.map(p => p.id);
       else if (mode === 'missing') adminBadgeGrantSelected = filtered.filter(p => !getPlayerBadgeRecord(p.id, adminBadgeGrantId)).map(p => p.id);
       else if (mode === 'clear') adminBadgeGrantSelected = [];
@@ -4944,7 +4971,7 @@
 
     function buildAdminBadgeGrantPlayerListHtml() {
       const q = adminBadgeGrantSearch.trim().toLowerCase();
-      const list = rankedPlayersCache.filter(p => !q || p.name.toLowerCase().includes(q) || extractVvId(p).includes(q));
+      const list = rankedPlayersCache.filter(p => !q || p.name.toLowerCase().includes(q) || extractVvName(p).toLowerCase().includes(q) || extractVvId(p).includes(q));
       const selSet = new Set(adminBadgeGrantSelected);
       if (!list.length) return `<p class="text-xs text-zinc-500 m-0 py-2">查無符合關鍵字之俠客。</p>`;
       return list.map(p => {
@@ -4954,7 +4981,7 @@
             <span class="flex items-center gap-2 min-w-0">
               <input type="checkbox" class="accent-emerald-500 w-3.5 h-3.5 shrink-0" ${selSet.has(p.id) ? 'checked' : ''} onchange="toggleAdminBadgeSelect('${jsArg(p.id)}',this.checked)">
               ${renderFactionPrefixHtml(p)}
-              <span class="font-bold text-white truncate">${esc(p.name)}</span>
+              <span class="font-bold text-white truncate">${esc(getDisplayName(p))}</span>
             </span>
             <span class="text-[10px] shrink-0 tabular-nums ${rec ? 'text-emerald-400 font-bold' : 'text-zinc-500'}">${rec ? `已獲 ×${rec.count}・${formatBadgeDate(rec.grantedAt)}` : '未持有'}</span>
           </label>`;
@@ -5276,7 +5303,7 @@
                 <span class="flex items-center gap-2 min-w-0">
                   <input type="checkbox" data-mbg-pid="${esc(p.id)}" data-mbg-hl="${priorityIds.has(p.id) ? '1' : '0'}" class="accent-emerald-500 w-3.5 h-3.5 shrink-0" ${selSet.has(p.id) ? 'checked' : ''} onchange="mbgSyncCount()">
                   ${renderFactionPrefixHtml(p)}
-                  <span class="font-bold text-white truncate">${esc(p.name)}</span>
+                  <span class="font-bold text-white truncate">${esc(getDisplayName(p))}</span>
                 </span>
                 ${priorityIds.has(p.id) ? `<span class="text-[10px] text-emerald-400 shrink-0">關聯名單</span>` : ''}
               </label>`).join('')}
@@ -5699,7 +5726,7 @@
       return `
         <span class="inline-flex items-center flex-wrap gap-1.5 min-w-0">
           ${renderFactionPrefixHtml(p)}
-          <span class="font-extrabold text-white break-all">${esc(p.name)}</span>
+          <span class="font-extrabold text-white break-all">${esc(getDisplayName(p))}</span>
           ${renderPlayerBadges(p, !!opts.showTier, !!opts.showRating)}
         </span>`;
     }
@@ -5751,7 +5778,7 @@
           <div class="min-w-0 space-y-1.5">
             <div class="flex items-center flex-wrap gap-2">
               <span class="wanted-label-pill"><i class="fa-regular fa-circle-dot text-[11px]"></i>江湖通緝令</span>
-              <button type="button" class="text-base sm:text-lg font-black text-white bg-transparent border-0 p-0 cursor-pointer hover:underline leading-none" onclick="openProfileModal('${jsArg(target.id)}')">${esc(target.name)}</button>
+              <button type="button" class="text-base sm:text-lg font-black text-white bg-transparent border-0 p-0 cursor-pointer hover:underline leading-none" onclick="openProfileModal('${jsArg(target.id)}')">${esc(getDisplayName(target))}</button>
               <span class="text-xs sm:text-sm font-bold text-zinc-300 tabular-nums">${st.rating} 分</span>
             </div>
             <div class="flex items-center flex-wrap gap-x-3 gap-y-1 text-xs text-zinc-300 tabular-nums">
@@ -5773,7 +5800,7 @@
           <div class="min-w-0 space-y-1.5">
             <div class="flex items-center flex-wrap gap-2">
               <span class="wanted-label-pill"><i class="fa-solid fa-scroll text-[11px]"></i>私人懸賞令</span>
-              <button type="button" class="text-base sm:text-lg font-black text-white bg-transparent border-0 p-0 cursor-pointer hover:underline leading-none" onclick="openProfileModal('${jsArg(target.id)}')">${esc(target.name)}</button>
+              <button type="button" class="text-base sm:text-lg font-black text-white bg-transparent border-0 p-0 cursor-pointer hover:underline leading-none" onclick="openProfileModal('${jsArg(target.id)}')">${esc(getDisplayName(target))}</button>
               ${st ? `<span class="text-xs sm:text-sm font-bold text-zinc-300 tabular-nums">${st.rating} 分</span>` : ''}
             </div>
             <div class="flex items-center flex-wrap gap-x-3 gap-y-1 text-xs text-zinc-300 tabular-nums">
@@ -5883,7 +5910,7 @@
       $('drawer-nav-list').innerHTML = items.map(it => renderRow(it)).join('') + adminBlock;
       $('drawer-footer').innerHTML = `
         <button type="button" class="btn btn-secondary py-2 px-3 text-xs w-full" onclick="closeDrawer();openSettingsModal()"><i class="fa-solid fa-globe"></i><span>${isEn ? 'Settings / 繁體中文' : '設定 / English'}</span></button>
-        ${me ? `<button type="button" class="btn btn-danger-outline py-2 px-3 text-xs w-full min-w-0" onclick="closeDrawer();logoutPlayer()"><i class="fa-solid fa-right-from-bracket shrink-0"></i><span class="truncate">${isEn ? 'Logout' : '登出'} (${esc(me.name)})</span></button>`
+        ${me ? `<button type="button" class="btn btn-danger-outline py-2 px-3 text-xs w-full min-w-0" onclick="closeDrawer();logoutPlayer()"><i class="fa-solid fa-right-from-bracket shrink-0"></i><span class="truncate">${isEn ? 'Logout' : '登出'} (${esc(getDisplayName(me))})</span></button>`
              : `<button type="button" class="btn btn-primary py-2 px-3 text-xs w-full" onclick="closeDrawer();openAuthModal('login')"><i class="fa-solid fa-right-to-bracket"></i><span>${isEn ? 'Sign In' : '俠客登入'}</span></button>`}`;
     }
 
@@ -6145,7 +6172,7 @@
                 </div>
                 <span class="pill-tag py-0 text-[10px] shrink-0 ${rec.isDouble ? 'border-emerald-500/50 text-emerald-300' : 'border-red-600/60 text-red-300'}">${esc(rec.badgeText)}</span>
               </div>
-              <div class="text-[10px] text-zinc-500 tabular-nums">${esc(when)}${winner ? `・勝者 ${esc(winner.name)}` : ''}</div>
+              <div class="text-[10px] text-zinc-500 tabular-nums">${esc(when)}${winner ? `・勝者 ${esc(getDisplayName(winner))}` : ''}</div>
             </button>`;
         })
       ].join('') || `<div class="card-inset text-center text-xs text-zinc-500 py-4">暫無最新動態</div>`;
@@ -6383,7 +6410,7 @@
 
     function buildSectLeaderboardHtml() {
       const q = lbSearch.trim().toLowerCase();
-      const filtered = q ? sectStatsCache.filter(row => row.sect.name.toLowerCase().includes(q) || (getPlayerById(row.sect.leaderId)?.name || '').toLowerCase().includes(q)) : sectStatsCache;
+      const filtered = q ? sectStatsCache.filter(row => row.sect.name.toLowerCase().includes(q) || (getPlayerById(row.sect.leaderId)?.name || '').toLowerCase().includes(q) || extractVvName(getPlayerById(row.sect.leaderId)).toLowerCase().includes(q)) : sectStatsCache;
       if (!filtered.length) return `<div class="card-inset text-center text-xs text-zinc-500 py-6">${q ? '查無符合關鍵字的門派' : '尚無門派'}</div>`;
       return filtered.map(row => {
         const trueIdx = sectStatsCache.indexOf(row);
@@ -6399,7 +6426,7 @@
                 <span class="pill-tag sect-stones-glow py-0 text-[10px] tabular-nums">${row.sect.silver || 0} 靈石</span>
               </div>
               <div class="text-[11px] text-zinc-400 flex flex-wrap gap-x-3 gap-y-0.5">
-                <span>掌門：${leader ? esc(leader.name) : '--'}</span>
+                <span>掌門：${leader ? esc(getDisplayName(leader)) : '--'}</span>
                 <span>人數：${row.members.length}（弟子 ${row.discipleCount}/${row.maxDisciples}）</span>
                 <span>外戰：<span class="text-emerald-400">${row.extWins}W</span> / <span class="text-red-400">${row.extLosses}L</span></span>
               </div>
@@ -7031,7 +7058,7 @@
             <div class="rounded-lg p-2.5 bg-zinc-900 border border-zinc-800 space-y-1.5">
               <div class="flex items-center justify-between"><span class="font-bold text-white">${esc(sA?.name || '甲方')}</span><span class="pill-tag py-0 text-[10px] ${lockA ? 'border-emerald-500/50 text-emerald-300' : 'text-zinc-500'}">${lockA ? '已鎖定暗牌' : '未排陣'}</span></div>
               ${lockA ? `<div class="text-[10px] text-zinc-500">${w.fogByA ? '已布設迷霧陣符' : (w.lineupAAt ? `覆蓋時間：${new Date(toMillis(w.lineupAAt)).toLocaleTimeString()}` : '已鎖定')}</div>` : ''}
-              ${scoutBTgt && (canB || isAdmin) ? `<div class="text-[10px] text-emerald-400">乙方探子已偵察到：<strong>${esc(getPlayerById(scoutBTgt)?.name || '--')}</strong></div>` : (w.fogBlockedByA && (canB || isAdmin) ? `<div class="text-[10px] text-red-300">乙方探子已遭迷霧陣符擋下</div>` : '')}
+              ${scoutBTgt && (canB || isAdmin) ? `<div class="text-[10px] text-emerald-400">乙方探子已偵察到：<strong>${esc((getDisplayName(scoutBTgt) || '--'))}</strong></div>` : (w.fogBlockedByA && (canB || isAdmin) ? `<div class="text-[10px] text-red-300">乙方探子已遭迷霧陣符擋下</div>` : '')}
               <div class="flex flex-wrap gap-1.5 pt-1">
                 ${canA ? `<button type="button" class="btn btn-secondary py-0.5 px-2 text-[11px]" onclick="openWarLineupModal('${jsArg(w.id)}','A')">${lockA ? '重排暗牌' : '鎖定 3 棒'}</button>` : ''}
                 ${canA && lockA && !w.fogByA && !w.fogUsedByA && (sA?.fogTokens || 0) > 0 ? `<button type="button" class="btn btn-secondary py-0.5 px-2 text-[11px]" onclick="useFogInWar('${jsArg(w.id)}','A')">布設迷霧</button>` : ''}
@@ -7041,7 +7068,7 @@
             <div class="rounded-lg p-2.5 bg-zinc-900 border border-zinc-800 space-y-1.5">
               <div class="flex items-center justify-between"><span class="font-bold text-white">${esc(sB?.name || '乙方')}</span><span class="pill-tag py-0 text-[10px] ${lockB ? 'border-emerald-500/50 text-emerald-300' : 'text-zinc-500'}">${lockB ? '已鎖定暗牌' : '未排陣'}</span></div>
               ${lockB ? `<div class="text-[10px] text-zinc-500">${w.fogByB ? '已布設迷霧陣符' : (w.lineupBAt ? `覆蓋時間：${new Date(toMillis(w.lineupBAt)).toLocaleTimeString()}` : '已鎖定')}</div>` : ''}
-              ${scoutATgt && (canA || isAdmin) ? `<div class="text-[10px] text-emerald-400">甲方探子已偵察到：<strong>${esc(getPlayerById(scoutATgt)?.name || '--')}</strong></div>` : (w.fogBlockedByB && (canA || isAdmin) ? `<div class="text-[10px] text-red-300">甲方探子已遭迷霧陣符擋下</div>` : '')}
+              ${scoutATgt && (canA || isAdmin) ? `<div class="text-[10px] text-emerald-400">甲方探子已偵察到：<strong>${esc((getDisplayName(scoutATgt) || '--'))}</strong></div>` : (w.fogBlockedByB && (canA || isAdmin) ? `<div class="text-[10px] text-red-300">甲方探子已遭迷霧陣符擋下</div>` : '')}
               <div class="flex flex-wrap gap-1.5 pt-1">
                 ${canB ? `<button type="button" class="btn btn-secondary py-0.5 px-2 text-[11px]" onclick="openWarLineupModal('${jsArg(w.id)}','B')">${lockB ? '重排暗牌' : '鎖定 3 棒'}</button>` : ''}
                 ${canB && lockB && !w.fogByB && !w.fogUsedByB && (sB?.fogTokens || 0) > 0 ? `<button type="button" class="btn btn-secondary py-0.5 px-2 text-[11px]" onclick="useFogInWar('${jsArg(w.id)}','B')">布設迷霧</button>` : ''}
@@ -7169,7 +7196,7 @@
                       <span class="pill-tag sect-stones-glow py-0 text-[10px] tabular-nums">${s.silver || 0} 靈石</span>
                       ${row.extraSlots > 0 ? `<span class="pill-tag py-0 text-[10px] border-zinc-500 text-zinc-200 tabular-nums">擴編 +${row.extraSlots}</span>` : ''}
                     </div>
-                    <div class="text-[11px] text-zinc-400">掌門：${leader ? esc(leader.name) : '--'}・弟子 ${row.discipleCount}/${row.maxDisciples}</div>
+                    <div class="text-[11px] text-zinc-400">掌門：${leader ? esc(getDisplayName(leader)) : '--'}・弟子 ${row.discipleCount}/${row.maxDisciples}</div>
                   </div>
                   <div class="text-right shrink-0"><div class="text-[10px] text-zinc-500">均分</div><div class="text-lg font-black text-white tabular-nums leading-none">${row.avg}</div></div>
                 </div>
@@ -7256,7 +7283,7 @@
               <div class="card-inset">${renderPaletteBlock('manage', manageSectPreviewColor, target.name, target.id)}</div>
               <div class="card-inset space-y-2">
                 <div class="text-xs font-extrabold text-white">待審入門申請 (${apps.length})</div>
-                ${apps.length ? apps.map(a => `<div class="flex flex-wrap items-center justify-between gap-2 py-1.5 border-t border-zinc-800 text-xs"><div><span class="font-bold text-white">${esc(getPlayerById(a.playerId)?.name || '已刪')}</span>${a.note ? `<span class="text-zinc-400 ml-1">「${esc(a.note)}」</span>` : ''}</div><div class="flex gap-1.5"><button type="button" class="btn btn-cta py-1 px-2 text-[11px]" onclick="approveSectApp('${jsArg(a.id)}')">批准</button><button type="button" class="btn btn-danger-outline py-1 px-2 text-[11px]" onclick="rejectSectApp('${jsArg(a.id)}')">婉拒</button></div></div>`).join('') : `<p class="text-xs text-zinc-500 m-0">目前無待審申請</p>`}
+                ${apps.length ? apps.map(a => `<div class="flex flex-wrap items-center justify-between gap-2 py-1.5 border-t border-zinc-800 text-xs"><div><span class="font-bold text-white">${esc((getDisplayName(a.playerId) || '已刪'))}</span>${a.note ? `<span class="text-zinc-400 ml-1">「${esc(a.note)}」</span>` : ''}</div><div class="flex gap-1.5"><button type="button" class="btn btn-cta py-1 px-2 text-[11px]" onclick="approveSectApp('${jsArg(a.id)}')">批准</button><button type="button" class="btn btn-danger-outline py-1 px-2 text-[11px]" onclick="rejectSectApp('${jsArg(a.id)}')">婉拒</button></div></div>`).join('') : `<p class="text-xs text-zinc-500 m-0">目前無待審申請</p>`}
               </div>
               <div class="card-inset space-y-2">
                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -7270,7 +7297,7 @@
                 </div>
                 ${extraSlots < SECT_MAX_EXTRA_SLOTS && !isDiscFull ? `<p class="text-[10px] text-zinc-500 m-0">滿編（${maxDisc}/${maxDisc}）後可於此或「靈石商店」花費 ${nextExpandPrice} 靈石擴編下一格（最多 +${SECT_MAX_EXTRA_SLOTS} 格至全派 ${MAX_DISCIPLES + SECT_MAX_EXTRA_SLOTS + 1} 人）。</p>` : ''}
                 ${disciples.length ? disciples.map(d => `<div class="flex flex-wrap items-center justify-between gap-2 py-1.5 border-t border-zinc-800 text-xs"><div class="min-w-0 truncate">${renderPlayerInline(d)} <span class="text-zinc-400 ml-1 tabular-nums">${playerStatsMap[d.id].rating}</span></div><div class="flex gap-1.5"><button type="button" class="btn btn-secondary py-1 px-2 text-[11px]" onclick="abdicateLeader('${jsArg(target.id)}','${jsArg(d.id)}')">禪讓掌門</button><button type="button" class="btn btn-danger-outline py-1 px-2 text-[11px]" onclick="kickSectMember('${jsArg(target.id)}','${jsArg(d.id)}')">請離</button></div></div>`).join('') : `<p class="text-xs text-zinc-500 m-0">尚無弟子</p>`}
-                ${sentInvites.length ? `<div class="pt-2 border-t border-zinc-800 space-y-1"><div class="text-[11px] text-zinc-400 font-bold">已發出邀請 (${sentInvites.length})</div>${sentInvites.map(i => `<div class="flex items-center justify-between text-xs"><span class="text-zinc-300">${esc(getPlayerById(i.playerId)?.name || '--')}</span><button type="button" class="btn btn-danger-outline py-0.5 px-2 text-[10px]" onclick="cancelSectInvite('${jsArg(i.id)}')">撤銷</button></div>`).join('')}</div>` : ''}
+                ${sentInvites.length ? `<div class="pt-2 border-t border-zinc-800 space-y-1"><div class="text-[11px] text-zinc-400 font-bold">已發出邀請 (${sentInvites.length})</div>${sentInvites.map(i => `<div class="flex items-center justify-between text-xs"><span class="text-zinc-300">${esc((getDisplayName(i.playerId) || '--'))}</span><button type="button" class="btn btn-danger-outline py-0.5 px-2 text-[10px]" onclick="cancelSectInvite('${jsArg(i.id)}')">撤銷</button></div>`).join('')}</div>` : ''}
               </div>
             </div>`;
         }
@@ -7328,7 +7355,7 @@
       const hints = [];
       getActiveWantedList().filter(w => w.targetId === aId || w.targetId === bId).forEach(w => {
         const opp = w.targetId === aId ? bId : aId;
-        if (!w.claimedByIds.includes(opp)) hints.push(`觸發「江湖通緝令」（${esc(getPlayerById(w.targetId)?.name || '')}：斬首 +${w.killBonus ?? appState.settings.wantedKillBonus}／守擂 +${w.defendBonus ?? appState.settings.wantedDefendBonus}）`);
+        if (!w.claimedByIds.includes(opp)) hints.push(`觸發「江湖通緝令」（${esc((getDisplayName(w.targetId) || ''))}：斬首 +${w.killBonus ?? appState.settings.wantedKillBonus}／守擂 +${w.defendBonus ?? appState.settings.wantedDefendBonus}）`);
       });
       if (appState.settings.leaderBountyEnabled) {
         const pA = getPlayerById(aId), pB = getPlayerById(bId);
@@ -7362,7 +7389,7 @@
         if (currentPlayerId && !arenaPreA) arenaPreA = currentPlayerId;
         if (currentPlayerId && !liveState.aId) liveState.aId = currentPlayerId;
       }
-      const labelOf = p => `${esc(p.name)}（${playerStatsMap[p.id].rating}・${esc(getTierName(getTierForRating(playerStatsMap[p.id].rating)))}）`;
+      const labelOf = p => `${esc(getDisplayName(p))}（${playerStatsMap[p.id].rating}・${esc(getTierName(getTierForRating(playerStatsMap[p.id].rating)))}）`;
       const opts = sel => `<option value="">-- 請選擇俠客 --</option>` + rankedPlayersCache.map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${labelOf(p)}</option>`).join('');
       const selfOpts = () => { const me = getPlayerById(currentPlayerId); return me ? `<option value="${esc(me.id)}" selected>${labelOf(me)}</option>` : ''; };
       const oppOpts = sel => `<option value="">-- 請選擇俠客 --</option>` + rankedPlayersCache
@@ -7820,7 +7847,7 @@
           <div class="flex justify-between gap-2"><span class="text-zinc-400">${esc(pB?.name || '乙方')}</span><span class="tabular-nums text-zinc-200">Elo ${calc.baseDeltaB >= 0 ? '+' : ''}${calc.baseDeltaB}${calc.bonusB ? ` ｜ 賞金 <strong class="text-emerald-400">+${calc.bonusB}</strong>` : ''}${calc.factionDeltaB ? ` ｜ 正邪 <strong class="${calc.factionDeltaB > 0 ? 'text-emerald-400' : 'text-red-400'}">${calc.factionDeltaB > 0 ? '+' : ''}${calc.factionDeltaB}</strong>` : ''}${m.doubleTokenUsedBy === m.bId ? ' (含×2)' : ''}${m.shieldTokenUsedBy === m.bId ? ' (含止損)' : ''}</span></div>
           ${(m.spiritStonesA || m.spiritStonesB) ? `<div class="flex justify-between gap-2 pt-1 border-t border-zinc-800/80 text-emerald-300"><span>本場獲得個人靈石</span><span class="tabular-nums font-bold">${esc(pA?.name || '甲方')} +${m.spiritStonesA || 0} ／ ${esc(pB?.name || '乙方')} +${m.spiritStonesB || 0}</span></div>` : ''}
           ${(tagsA.length || tagsB.length) ? `<div class="flex flex-wrap gap-1.5 pt-1">${[...tagsA, ...tagsB].map(t => `<span class="pill-tag border-emerald-500/50 text-emerald-300 py-0 text-[10px]">${esc(t)}</span>`).join('')}</div>` : ''}
-          ${m.streakGuardUsedBy ? `<div class="text-[11px] text-zinc-300">護脈丹生效：保留 ${esc(getPlayerById(m.streakGuardUsedBy)?.name || '')} 的連勝展示（不改扣分）。</div>` : ''}
+          ${m.streakGuardUsedBy ? `<div class="text-[11px] text-zinc-300">護脈丹生效：保留 ${esc((getDisplayName(m.streakGuardUsedBy) || ''))} 的連勝展示（不改扣分）。</div>` : ''}
           ${m.privateBountyAmount ? `<div class="text-[11px] text-emerald-300">私人懸賞已發放：${m.privateBountyAmount} 靈石 → ${esc(getSectById(m.privateBountyPaidToSectId)?.name || '')}</div>` : ''}
         </div>
         ${m.note ? `<div class="card-inset text-xs text-zinc-300">備註：${esc(m.note)}</div>` : ''}
@@ -7846,8 +7873,8 @@
 
     function getDoublesTeamLabel(team) {
       if (!team) return '輪空 (BYE)';
-      const n1 = team.p1Id ? (getPlayerById(team.p1Id)?.name || '已刪') : '';
-      const n2 = team.p2Id ? (getPlayerById(team.p2Id)?.name || '已刪') : '';
+      const n1 = team.p1Id ? ((getDisplayName(team.p1Id) || '已刪')) : '';
+      const n2 = team.p2Id ? ((getDisplayName(team.p2Id) || '已刪')) : '';
       const pair = [n1, n2].filter(Boolean).join(' & ');
       if (team.name && pair) return `${team.name}（${pair}）`;
       return team.name || pair || '未命名搭檔';
@@ -7927,7 +7954,7 @@
       if (ev.type === 'doubles' && Array.isArray(ev.doublesTeams) && ev.doublesTeams.length) {
         ev.doublesTeams.forEach(t => defaultOpts.push(getDoublesTeamLabel(t)));
       } else if (Array.isArray(ev.participants) && ev.participants.length) {
-        ev.participants.forEach(pid => { const n = getPlayerById(pid)?.name; if (n) defaultOpts.push(n); });
+        ev.participants.forEach(pid => { const n = getDisplayName(pid); if (n) defaultOpts.push(n); });
       }
 
       const createBox = isAdmin ? `
@@ -8119,7 +8146,7 @@
         const t = (ev.doublesTeams || []).find(x => x.id === cid);
         return t ? getDoublesTeamLabel(t) : '';
       }
-      return getPlayerById(cid)?.name || '';
+      return (getDisplayName(cid) || '');
     }
     function setBracketRound(evId, roundIdx) { bracketRoundView[evId] = roundIdx; renderEventDetailModal(); }
     function renderBracketLadderHtml(ev, labelOf, grantBadgeId) {
@@ -8302,16 +8329,16 @@
       let extraHtml = '';
       if (ev.type === 'tower') {
         const rows = ev.participants.map(pid => ({ p: getPlayerById(pid), pid, floor: Number(ev.towerFloors?.[pid]) || 1 })).filter(x => x.p).sort((a, b) => b.floor - a.floor);
-        extraHtml = `<div class="card-inset space-y-2"><div class="text-xs font-extrabold text-white">鎮魔塔樓層進度</div>${rows.length ? rows.map(r => `<div class="flex flex-wrap items-center justify-between gap-2 py-1.5 border-t border-zinc-800 text-xs"><span class="inline-flex items-center gap-1.5 min-w-0">${renderFactionPrefixHtml(r.p)}<span class="font-bold text-white truncate">${esc(r.p.name)}</span></span><div class="flex items-center flex-wrap gap-1.5">${isAdmin && towerEditingFloor === r.pid ? `<input id="tower-edit-${esc(r.pid)}" type="number" min="0" class="input-field py-0.5 px-2 text-xs tabular-nums" style="width:72px" value="${r.floor}"><button type="button" class="btn btn-cta py-0.5 px-2 text-[10px]" onclick="saveTowerFloorInline('${jsArg(ev.id)}','${jsArg(r.pid)}')">儲存</button><button type="button" class="btn btn-secondary py-0.5 px-2 text-[10px]" onclick="setTowerEditingFloor(null)">取消</button>` : `<span class="font-black text-white tabular-nums mr-1">第 ${r.floor} 層</span>${isAdmin ? `<button type="button" class="btn btn-secondary py-0.5 px-2 text-[10px]" onclick="adjustTowerFloor('${jsArg(ev.id)}','${jsArg(r.pid)}',-1)">-1</button><button type="button" class="btn btn-cta py-0.5 px-2 text-[10px]" onclick="adjustTowerFloor('${jsArg(ev.id)}','${jsArg(r.pid)}',1)">+1</button><button type="button" class="btn btn-secondary py-0.5 px-2 text-[10px]" onclick="setTowerEditingFloor('${jsArg(r.pid)}')">編輯</button><button type="button" class="btn btn-cta py-0.5 px-2 text-[10px]" onclick="openAdminBadgeGrantModal({badgeId:'${jsArg(grantBadgeFallback)}',eventId:'${jsArg(ev.id)}',eventTitle:'${esc(jsArg(ev.title))}',dateStr:'${jsArg(ev.date || getDateKey())}',note:'第 ${r.floor} 層',preselectIds:['${jsArg(r.pid)}'],highlightIds:['${jsArg(r.pid)}']})">頒發</button>` : ''}`}</div></div>`).join('') : `<p class="text-xs text-zinc-500 m-0">尚無參賽者</p>`}</div>`;
+        extraHtml = `<div class="card-inset space-y-2"><div class="text-xs font-extrabold text-white">鎮魔塔樓層進度</div>${rows.length ? rows.map(r => `<div class="flex flex-wrap items-center justify-between gap-2 py-1.5 border-t border-zinc-800 text-xs"><span class="inline-flex items-center gap-1.5 min-w-0">${renderFactionPrefixHtml(r.p)}<span class="font-bold text-white truncate">${esc(getDisplayName(r.p))}</span></span><div class="flex items-center flex-wrap gap-1.5">${isAdmin && towerEditingFloor === r.pid ? `<input id="tower-edit-${esc(r.pid)}" type="number" min="0" class="input-field py-0.5 px-2 text-xs tabular-nums" style="width:72px" value="${r.floor}"><button type="button" class="btn btn-cta py-0.5 px-2 text-[10px]" onclick="saveTowerFloorInline('${jsArg(ev.id)}','${jsArg(r.pid)}')">儲存</button><button type="button" class="btn btn-secondary py-0.5 px-2 text-[10px]" onclick="setTowerEditingFloor(null)">取消</button>` : `<span class="font-black text-white tabular-nums mr-1">第 ${r.floor} 層</span>${isAdmin ? `<button type="button" class="btn btn-secondary py-0.5 px-2 text-[10px]" onclick="adjustTowerFloor('${jsArg(ev.id)}','${jsArg(r.pid)}',-1)">-1</button><button type="button" class="btn btn-cta py-0.5 px-2 text-[10px]" onclick="adjustTowerFloor('${jsArg(ev.id)}','${jsArg(r.pid)}',1)">+1</button><button type="button" class="btn btn-secondary py-0.5 px-2 text-[10px]" onclick="setTowerEditingFloor('${jsArg(r.pid)}')">編輯</button><button type="button" class="btn btn-cta py-0.5 px-2 text-[10px]" onclick="openAdminBadgeGrantModal({badgeId:'${jsArg(grantBadgeFallback)}',eventId:'${jsArg(ev.id)}',eventTitle:'${esc(jsArg(ev.title))}',dateStr:'${jsArg(ev.date || getDateKey())}',note:'第 ${r.floor} 層',preselectIds:['${jsArg(r.pid)}'],highlightIds:['${jsArg(r.pid)}']})">頒發</button>` : ''}`}</div></div>`).join('') : `<p class="text-xs text-zinc-500 m-0">尚無參賽者</p>`}</div>`;
       } else if (ev.type === 'knockout') {
-        extraHtml = `<div class="card-inset space-y-2.5"><div class="flex items-center justify-between gap-2"><span class="text-xs font-extrabold text-white"><i class="fa-solid fa-trophy mr-1.5 text-amber-300"></i>淘汰賽爬梯籤表</span>${isAdmin ? `<button type="button" class="btn btn-secondary text-[11px] py-1 px-2" onclick="generateKnockoutBracket('${jsArg(ev.id)}')">產生/重排籤表</button>` : ''}</div>${renderBracketLadderHtml(ev, pid => getPlayerById(pid)?.name || '--', grantBadgeFallback)}</div>`;
+        extraHtml = `<div class="card-inset space-y-2.5"><div class="flex items-center justify-between gap-2"><span class="text-xs font-extrabold text-white"><i class="fa-solid fa-trophy mr-1.5 text-amber-300"></i>淘汰賽爬梯籤表</span>${isAdmin ? `<button type="button" class="btn btn-secondary text-[11px] py-1 px-2" onclick="generateKnockoutBracket('${jsArg(ev.id)}')">產生/重排籤表</button>` : ''}</div>${renderBracketLadderHtml(ev, pid => (getDisplayName(pid) || '--'), grantBadgeFallback)}</div>`;
       } else if (ev.type === 'doubles') {
         const teams = Array.isArray(ev.doublesTeams) ? ev.doublesTeams : [];
         const assignedSet = new Set();
         teams.forEach(t => { if (t.p1Id) assignedSet.add(t.p1Id); if (t.p2Id) assignedSet.add(t.p2Id); });
         const unassigned = ev.participants.filter(pid => !assignedSet.has(pid) && !!getPlayerById(pid));
-        const poolOpts = unassigned.map(pid => `<option value="${esc(pid)}">${esc(getPlayerById(pid)?.name || '--')}</option>`).join('');
-        const allPoolOpts = appState.players.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+        const poolOpts = unassigned.map(pid => `<option value="${esc(pid)}">${esc((getDisplayName(pid) || '--'))}</option>`).join('');
+        const allPoolOpts = appState.players.map(p => `<option value="${esc(p.id)}">${esc(getDisplayName(p))}</option>`).join('');
         const pickOpts = unassigned.length >= 2 ? `<option value="">-- 選擇搭檔 --</option>${poolOpts}` : `<option value="">-- 選擇俠客 --</option>${allPoolOpts}`;
         const teamMap = new Map(teams.map(t => [t.id, t]));
 
@@ -8372,7 +8399,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs text-zinc-400 tabular-nums">已報名：${ev.participants.length}${ev.max ? ` / ${ev.max}` : ''}</span><div class="flex gap-2">${ev.status === 'open' && !joined && !isFull ? `<button type="button" class="btn btn-cta text-xs" onclick="registerForEvent('${jsArg(ev.id)}')">立即報名</button>` : ''}${joined && ev.status === 'open' ? `<button type="button" class="btn btn-danger-outline text-xs" onclick="withdrawFromEvent('${jsArg(ev.id)}')">退出報名</button>` : ''}${isAdmin ? `<button type="button" class="btn btn-secondary text-xs" onclick="closeEventModal();openAdminEventModal('${jsArg(ev.id)}')">編輯活動</button>` : ''}${isAdmin && ev.status === 'open' ? `<button type="button" class="btn btn-cta text-xs" onclick="startEvent('${jsArg(ev.id)}')">截止報名・開始活動</button>` : ''}${isAdmin && ev.status === 'active' ? `<button type="button" class="btn btn-secondary text-xs" onclick="reopenRegistration('${jsArg(ev.id)}')">重新開放報名</button>` : ''}${isAdmin && ev.status !== 'closed' ? `<button type="button" class="btn btn-danger-outline text-xs" onclick="endEvent('${jsArg(ev.id)}')">結束活動</button>` : ''}${isAdmin && ev.status === 'closed' ? `<button type="button" class="btn btn-cta text-xs" onclick="reopenEvent('${jsArg(ev.id)}')">重新開啟活動</button>` : ''}</div></div>
         ${extraHtml}
         ${evBetHtml}
-        <div class="card-inset space-y-2"><div class="text-xs font-extrabold text-white">參賽名單 (${ev.participants.length})</div><div class="flex flex-wrap gap-1.5">${ev.participants.length ? ev.participants.map(pid => { const pl = getPlayerById(pid); return `<span class="pill-tag text-xs">${pl ? renderFactionPrefixHtml(pl) : ''}${esc(pl?.name || '已刪')}</span>`; }).join('') : `<span class="text-xs text-zinc-500">尚無人報名</span>`}</div></div>`;
+        <div class="card-inset space-y-2"><div class="text-xs font-extrabold text-white">參賽名單 (${ev.participants.length})</div><div class="flex flex-wrap gap-1.5">${ev.participants.length ? ev.participants.map(pid => { const pl = getPlayerById(pid); return `<span class="pill-tag text-xs">${pl ? renderFactionPrefixHtml(pl) : ''}${esc(pl ? getDisplayName(pl) : '已刪')}</span>`; }).join('') : `<span class="text-xs text-zinc-500">尚無人報名</span>`}</div></div>`;
       restoreEventModalForm(savedModalForm, savedModalScroll);
     }
 
@@ -8420,7 +8447,7 @@
       ev.doublesTeams = teams;
       ev.bracket = []; ev.bracketRounds = []; delete bracketRoundView[ev.id];
       await persistPatch(['events']);
-      const leftover = shuffled.length % 2 === 1 ? `（剩餘 1 人輪空：${getPlayerById(shuffled[shuffled.length - 1])?.name || ''}）` : '';
+      const leftover = shuffled.length % 2 === 1 ? `（剩餘 1 人輪空：${(getDisplayName(shuffled[shuffled.length - 1]) || '')}）` : '';
       toast(`已盲抽組成 ${teams.length} 組搭檔${leftover}`, 'success');
       renderEventDetailModal();
     }
@@ -8624,7 +8651,7 @@
                 <div class="rounded-lg bg-zinc-900/80 border border-red-600/35 px-2.5 py-1.5 flex items-center justify-between gap-2"><span class="text-red-300 font-bold">邪修教主</span><span class="text-white font-black truncate">${s.evilLeader?.name ? esc(s.evilLeader.name) : '<span class="text-zinc-500 font-normal">未指定</span>'}</span></div>
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                <div class="space-y-1"><div class="text-zinc-400 font-bold">個人三甲</div>${(s.topPlayers || []).map((p, i) => `<div class="flex justify-between"><span>#${i + 1} ${esc(p.name)}</span><span class="font-bold text-white tabular-nums">${p.rating}</span></div>`).join('') || '<span class="text-zinc-600">--</span>'}</div>
+                <div class="space-y-1"><div class="text-zinc-400 font-bold">個人三甲</div>${(s.topPlayers || []).map((p, i) => `<div class="flex justify-between"><span>#${i + 1} ${esc(getDisplayName(p))}</span><span class="font-bold text-white tabular-nums">${p.rating}</span></div>`).join('') || '<span class="text-zinc-600">--</span>'}</div>
                 <div class="space-y-1"><div class="text-zinc-400 font-bold">門派三甲</div>${(s.topSects || []).map((st, i) => `<div class="flex justify-between"><span>#${i + 1} ${esc(st.name)}</span><span class="font-bold text-white tabular-nums">${st.avg}</span></div>`).join('') || '<span class="text-zinc-600">--</span>'}</div>
               </div>
             </div>`).join('') : `<div class="card-inset text-center text-xs text-zinc-500 py-8">第一季尚未結算封存，期待首位盟主誕生！</div>`}
@@ -8641,15 +8668,15 @@
       const wantedList = getActiveWantedList();
       const history = getCombinedWantedHistory();
       const showList = wantedHistoryExpanded ? history : history.slice(0, 3);
-      const targetOpts = `<option value="">-- 手動指定目標 --</option>` + rankedPlayersCache.map(p => `<option value="${esc(p.id)}">${esc(p.name)}（${playerStatsMap[p.id].rating}${hasActiveTruce(p.id) ? '・免戰中' : ''}）</option>`).join('');
+      const targetOpts = `<option value="">-- 手動指定目標 --</option>` + rankedPlayersCache.map(p => `<option value="${esc(p.id)}">${esc(getDisplayName(p))}（${playerStatsMap[p.id].rating}${hasActiveTruce(p.id) ? '・免戰中' : ''}）</option>`).join('');
 
       const activeBox = wantedList.length ? `<div class="space-y-2">${wantedList.map(w => `
         <div class="rounded-xl p-3 border border-red-600/70 bg-red-950/25 space-y-2 text-xs">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center flex-wrap gap-2"><span class="wanted-label-pill"><i class="fa-regular fa-circle-dot text-[10px]"></i>進行中</span><strong class="text-white text-sm">${esc(getPlayerById(w.targetId)?.name || '已刪')}</strong><span class="text-zinc-300 tabular-nums">進度 ${w.completedMatches || 0}/${w.maxMatches || 3}</span></div>
+            <div class="flex items-center flex-wrap gap-2"><span class="wanted-label-pill"><i class="fa-regular fa-circle-dot text-[10px]"></i>進行中</span><strong class="text-white text-sm">${esc((getDisplayName(w.targetId) || '已刪'))}</strong><span class="text-zinc-300 tabular-nums">進度 ${w.completedMatches || 0}/${w.maxMatches || 3}</span></div>
             <span class="text-zinc-300 tabular-nums">剩餘 <strong class="text-white" data-wanted-countdown="${esc(w.id)}">${esc(formatWantedRemaining(w.endAt))}</strong></span>
           </div>
-          <div class="text-[11px] text-zinc-400">${w.source ? `<span class="pill-tag py-0 text-[10px] border-red-500/60 text-red-300 mr-1.5">${esc(w.source)}</span>` : ''}已交手領賞：${w.claimedByIds.length ? w.claimedByIds.map(id => esc(getPlayerById(id)?.name || '已刪')).join('、') : '尚無'}</div>
+          <div class="text-[11px] text-zinc-400">${w.source ? `<span class="pill-tag py-0 text-[10px] border-red-500/60 text-red-300 mr-1.5">${esc(w.source)}</span>` : ''}已交手領賞：${w.claimedByIds.length ? w.claimedByIds.map(id => esc((getDisplayName(id) || '已刪'))).join('、') : '尚無'}</div>
           <div class="flex flex-wrap gap-1.5 pt-1">
             <button type="button" class="btn btn-secondary text-[11px] py-1 px-2.5" onclick="publishRandomWanted('${jsArg(w.id)}')">重抽不同目標</button>
             <button type="button" class="btn btn-danger-outline text-[11px] py-1 px-2.5" onclick="cancelWantedBounty('${jsArg(w.id)}')">提前撤銷</button>
@@ -8666,12 +8693,12 @@
             ${showList.map(h => `
               <div class="rounded-lg p-2.5 bg-zinc-900 border border-zinc-800 space-y-1.5 text-xs">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                  <div class="flex items-center flex-wrap gap-1.5"><strong class="text-white">${esc(h.targetName || getPlayerById(h.targetId)?.name || '已刪')}</strong><span class="pill-tag py-0 text-[10px]">${esc(h.endedReason || '已結束')}</span>${h.fromSnapshot ? `<span class="pill-tag py-0 text-[10px] border-zinc-600 text-zinc-400">由戰報還原</span>` : ''}</div>
+                  <div class="flex items-center flex-wrap gap-1.5"><strong class="text-white">${esc(getDisplayName(h.targetId) || h.targetName || '已刪')}</strong><span class="pill-tag py-0 text-[10px]">${esc(h.endedReason || '已結束')}</span>${h.fromSnapshot ? `<span class="pill-tag py-0 text-[10px] border-zinc-600 text-zinc-400">由戰報還原</span>` : ''}</div>
                   <span class="text-[11px] text-zinc-400 tabular-nums">共 ${h.completedMatches || (h.relatedMatches?.length || 0)} 場</span>
                 </div>
                 <div class="text-[10px] text-zinc-500 tabular-nums">${h.startAt ? new Date(h.startAt).toLocaleString() : '--'} → ${h.endedAt ? new Date(h.endedAt).toLocaleString() : '--'}</div>
-                <div class="text-[11px] text-zinc-400">已交手領賞：${(h.claimedByIds || []).length ? h.claimedByIds.map(id => esc(getPlayerById(id)?.name || '已刪')).join('、') : '無'}</div>
-                ${(h.relatedMatches && h.relatedMatches.length) ? `<div class="flex flex-wrap gap-1.5 pt-1">${h.relatedMatches.map(m => `<button type="button" class="pill-tag py-0.5 px-2 text-[10px] hover:border-zinc-400 cursor-pointer" onclick="openMatchDetail('${jsArg(m.id)}')">${esc(getPlayerById(m.aId)?.name || '甲')} ${m.scoreA}:${m.scoreB} ${esc(getPlayerById(m.bId)?.name || '乙')}・${isWantedKillOutcome(m.wantedOutcome) ? '斬首' : '守擂'}</button>`).join('')}</div>` : ''}
+                <div class="text-[11px] text-zinc-400">已交手領賞：${(h.claimedByIds || []).length ? h.claimedByIds.map(id => esc((getDisplayName(id) || '已刪'))).join('、') : '無'}</div>
+                ${(h.relatedMatches && h.relatedMatches.length) ? `<div class="flex flex-wrap gap-1.5 pt-1">${h.relatedMatches.map(m => `<button type="button" class="pill-tag py-0.5 px-2 text-[10px] hover:border-zinc-400 cursor-pointer" onclick="openMatchDetail('${jsArg(m.id)}')">${esc((getDisplayName(m.aId) || '甲'))} ${m.scoreA}:${m.scoreB} ${esc((getDisplayName(m.bId) || '乙'))}・${isWantedKillOutcome(m.wantedOutcome) ? '斬首' : '守擂'}</button>`).join('')}</div>` : ''}
               </div>`).join('')}
           </div>
         </div>` : '';
@@ -8764,13 +8791,13 @@
         const mates = rankedPlayersCache.filter(pl => getPlayerFaction(pl) === 'zhengpai' && pl.id !== currentPlayerId);
         abdicateHtml = `<div class="card-inset border-emerald-500/40 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="space-y-0.5"><div class="font-extrabold text-emerald-300">禪讓武林盟主</div><div class="text-[11px] text-zinc-400">可將正派蓋印權移交給另一位正派成員。</div></div>
-          ${mates.length ? `<div class="flex flex-wrap items-center gap-2"><select id="abd-r-select" class="input-field w-auto py-1 px-2 text-xs">${mates.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</select><button type="button" class="btn btn-cta py-1 px-3 text-[11px]" onclick="abdicateFactionLeader('zhengpai')">禪讓職位</button></div>` : `<span class="text-zinc-500">目前尚無其他正派成員</span>`}
+          ${mates.length ? `<div class="flex flex-wrap items-center gap-2"><select id="abd-r-select" class="input-field w-auto py-1 px-2 text-xs">${mates.map(m => `<option value="${esc(m.id)}">${esc(getDisplayName(m))}</option>`).join('')}</select><button type="button" class="btn btn-cta py-1 px-3 text-[11px]" onclick="abdicateFactionLeader('zhengpai')">禪讓職位</button></div>` : `<span class="text-zinc-500">目前尚無其他正派成員</span>`}
         </div>`;
       } else if (isEvilLeader() && !isAdmin) {
         const mates = rankedPlayersCache.filter(pl => getPlayerFaction(pl) === 'xiexiu' && pl.id !== currentPlayerId);
         abdicateHtml = `<div class="card-inset border-red-600/40 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="space-y-0.5"><div class="font-extrabold text-red-300">禪讓邪修教主</div><div class="text-[11px] text-zinc-400">可將邪修蓋印權移交給另一位邪修成員。</div></div>
-          ${mates.length ? `<div class="flex flex-wrap items-center gap-2"><select id="abd-e-select" class="input-field w-auto py-1 px-2 text-xs">${mates.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</select><button type="button" class="btn btn-danger-outline py-1 px-3 text-[11px]" onclick="abdicateFactionLeader('xiexiu')">禪讓職位</button></div>` : `<span class="text-zinc-500">目前尚無其他邪修成員</span>`}
+          ${mates.length ? `<div class="flex flex-wrap items-center gap-2"><select id="abd-e-select" class="input-field w-auto py-1 px-2 text-xs">${mates.map(m => `<option value="${esc(m.id)}">${esc(getDisplayName(m))}</option>`).join('')}</select><button type="button" class="btn btn-danger-outline py-1 px-3 text-[11px]" onclick="abdicateFactionLeader('xiexiu')">禪讓職位</button></div>` : `<span class="text-zinc-500">目前尚無其他邪修成員</span>`}
         </div>`;
       }
 
@@ -8785,11 +8812,11 @@
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
             <div class="card-inset border-emerald-500/40 flex items-center justify-between gap-2">
-              <div><div class="text-zinc-400 text-[10px]">正派（武林盟主）</div><div class="font-bold text-white mt-0.5 truncate">${rLeader ? esc(rLeader.name) : '尚未指派'}</div></div>
+              <div><div class="text-zinc-400 text-[10px]">正派（武林盟主）</div><div class="font-bold text-white mt-0.5 truncate">${rLeader ? esc(getDisplayName(rLeader)) : '尚未指派'}</div></div>
               <span class="text-xl font-black text-emerald-400 tabular-nums">${zCnt}</span>
             </div>
             <div class="card-inset border-red-600/40 flex items-center justify-between gap-2">
-              <div><div class="text-zinc-400 text-[10px]">邪修（邪修教主）</div><div class="font-bold text-white mt-0.5 truncate">${eLeader ? esc(eLeader.name) : '尚未指派'}</div></div>
+              <div><div class="text-zinc-400 text-[10px]">邪修（邪修教主）</div><div class="font-bold text-white mt-0.5 truncate">${eLeader ? esc(getDisplayName(eLeader)) : '尚未指派'}</div></div>
               <span class="text-xl font-black text-red-400 tabular-nums">${xCnt}</span>
             </div>
             <div class="card-inset flex items-center justify-between gap-2">
@@ -8829,7 +8856,7 @@
       if (!target || target.id === currentPlayerId) { toast('請選擇同陣營的其他成員', 'error'); return; }
       if (getPlayerFaction(target) !== side) { toast('僅能禪讓給同陣營成員', 'error'); return; }
       const titleTxt = isR ? '武林盟主' : '邪修教主';
-      const ok = await askConfirm(`確定將「${titleTxt}」職位與蓋印權禪讓給「${target.name}」？
+      const ok = await askConfirm(`確定將「${titleTxt}」職位與蓋印權禪讓給「${getDisplayName(target)}」？
 移交後您將立即卸下此職務權限。`, `禪讓${titleTxt}`, '確定禪讓', true);
       if (!ok) return;
       if (!appState.factionLeaders || typeof appState.factionLeaders !== 'object') {
@@ -8839,7 +8866,7 @@
       else appState.factionLeaders.evilLeaderId = target.id;
       addFactionLog(target, `禪讓${titleTxt}予`, side, side);
       await persistPatch(['factionLeaders', 'factionLogs']);
-      toast(`已將「${titleTxt}」禪讓給 ${target.name}`, 'success');
+      toast(`已將「${titleTxt}」禪讓給 ${getDisplayName(target)}`, 'success');
       currentView = 'home';
       renderAll();
     }
@@ -8869,7 +8896,7 @@
       });
       addFactionLog(p, '送出陣營邀請（等待確認）', 'none', 'pending');
       await persistPatch(['factionInvites', 'factionLogs']);
-      toast(`已對 ${p.name} 送出邀請，等待確認`, 'success');
+      toast(`已對 ${getDisplayName(p)} 送出邀請，等待確認`, 'success');
       renderAll();
     }
 
@@ -8908,8 +8935,8 @@
       }
       appState.factionLeaders.righteousLeaderId = rId;
       appState.factionLeaders.evilLeaderId = eId;
-      const rName = rId ? (getPlayerById(rId)?.name || '未知') : '未指派';
-      const eName = eId ? (getPlayerById(eId)?.name || '未知') : '未指派';
+      const rName = rId ? ((getDisplayName(rId) || '未知')) : '未指派';
+      const eName = eId ? ((getDisplayName(eId) || '未知')) : '未指派';
       addFactionLog({ id: '', name: `正派→${rName} / 邪修→${eName}` }, '更新盟主授權', '', '');
       await persistPatch(['factionLeaders', 'factionLogs']);
       toast('已儲存正邪盟主授權設定', 'success');
@@ -8941,7 +8968,7 @@
       let content = '';
       if (adminSubTab === 'players') {
         const fl = appState.factionLeaders || { righteousLeaderId: '', evilLeaderId: '' };
-        const leaderOpts = sel => `<option value="">-- 尚未指派 --</option>` + rankedPlayersCache.map(pl => `<option value="${esc(pl.id)}" ${pl.id === sel ? 'selected' : ''}>${esc(pl.name)}</option>`).join('');
+        const leaderOpts = sel => `<option value="">-- 尚未指派 --</option>` + rankedPlayersCache.map(pl => `<option value="${esc(pl.id)}" ${pl.id === sel ? 'selected' : ''}>${esc(getDisplayName(pl))}</option>`).join('');
         content = `
           <div class="card-inset ${appState.settings?.maintenanceEnabled ? 'border-amber-500/80 bg-amber-950/20' : 'border-zinc-700'} space-y-2 text-xs">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -8961,7 +8988,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <select id="adm-stone-target" class="input-field text-xs">
                 <option value="ALL">全體在冊俠客（每人 +X 靈石）</option>
-                ${appState.players.map(p => `<option value="${esc(p.id)}">${esc(p.name)}（目前 ${formatPlayerStones(p.id)} 靈石）</option>`).join('')}
+                ${appState.players.map(p => `<option value="${esc(p.id)}">${esc(getDisplayName(p))}（目前 ${formatPlayerStones(p.id)} 靈石）</option>`).join('')}
               </select>
               <input id="adm-stone-amt" type="number" class="input-field text-xs tabular-nums" placeholder="正數發放／負數扣除" value="50">
               <div class="flex gap-1.5">
@@ -8997,7 +9024,7 @@
         const isR = adminSubTab === 'righteous';
         const curId = isR ? (fl2.righteousLeaderId || '') : (fl2.evilLeaderId || '');
         const cur = getPlayerById(curId);
-        const opts2 = `<option value="">-- 尚未指派 --</option>` + rankedPlayersCache.map(pl => `<option value="${esc(pl.id)}" ${pl.id === curId ? 'selected' : ''}>${esc(pl.name)}</option>`).join('');
+        const opts2 = `<option value="">-- 尚未指派 --</option>` + rankedPlayersCache.map(pl => `<option value="${esc(pl.id)}" ${pl.id === curId ? 'selected' : ''}>${esc(getDisplayName(pl))}</option>`).join('');
         content = `
           <div class="card-inset space-y-2.5 text-xs">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -9007,7 +9034,7 @@
               </div>
               <button type="button" class="btn btn-secondary text-[11px] py-1 px-2.5" onclick="navigate('faction')">檢視陣營管理頁</button>
             </div>
-            <div class="text-xs text-zinc-300">目前${isR ? '武林盟主' : '邪修教主'}：<strong class="text-white">${cur ? esc(cur.name) : '尚未指派'}</strong></div>
+            <div class="text-xs text-zinc-300">目前${isR ? '武林盟主' : '邪修教主'}：<strong class="text-white">${cur ? esc(getDisplayName(cur)) : '尚未指派'}</strong></div>
             <div>
               <label class="block ${isR ? 'text-emerald-300' : 'text-red-300'} font-bold mb-1">${isR ? '武林盟主（可蓋／卸「正派」印）' : '邪修教主（可蓋／卸「邪修」印）'}</label>
               <select id="${isR ? 'adm-fl-righteous' : 'adm-fl-evil'}" class="input-field text-xs">${opts2}</select>
@@ -9023,7 +9050,7 @@
           <div class="space-y-2">
             ${appState.sects.map(s => {
               const col = safeSectColor(s.color), leader = getPlayerById(s.leaderId), disciples = getSectDisciples(s.id);
-              return `<div class="card-inset flex flex-wrap items-center justify-between gap-2 text-xs"><div class="flex items-center flex-wrap gap-2"><span class="sect-seal text-sm px-2 py-0.5" style="color:${col};background:${hexRgba(col, 0.14)};border-color:${hexRgba(col, 0.7)}">${esc(s.name)}</span><span class="text-zinc-400">掌門：${leader ? esc(leader.name) : '無'}・弟子 ${disciples.length}/${getSectMaxDisciples(s)}${getSectExtraSlots(s) > 0 ? ` (+${getSectExtraSlots(s)})` : ''}・<strong class="text-white tabular-nums">${s.silver || 0} 靈石</strong></span></div><div class="flex gap-1.5"><button type="button" class="btn btn-secondary py-1 px-2 text-[11px]" onclick="openManageSect('${jsArg(s.id)}');navigate('sects')">試色/審核</button><button type="button" class="btn btn-secondary py-1 px-2 text-[11px]" onclick="openAdminSectModal('${jsArg(s.id)}')">編輯</button><button type="button" class="btn btn-danger-outline py-1 px-2 text-[11px]" onclick="disbandSect('${jsArg(s.id)}')">解散</button></div></div>`;
+              return `<div class="card-inset flex flex-wrap items-center justify-between gap-2 text-xs"><div class="flex items-center flex-wrap gap-2"><span class="sect-seal text-sm px-2 py-0.5" style="color:${col};background:${hexRgba(col, 0.14)};border-color:${hexRgba(col, 0.7)}">${esc(s.name)}</span><span class="text-zinc-400">掌門：${leader ? esc(getDisplayName(leader)) : '無'}・弟子 ${disciples.length}/${getSectMaxDisciples(s)}${getSectExtraSlots(s) > 0 ? ` (+${getSectExtraSlots(s)})` : ''}・<strong class="text-white tabular-nums">${s.silver || 0} 靈石</strong></span></div><div class="flex gap-1.5"><button type="button" class="btn btn-secondary py-1 px-2 text-[11px]" onclick="openManageSect('${jsArg(s.id)}');navigate('sects')">試色/審核</button><button type="button" class="btn btn-secondary py-1 px-2 text-[11px]" onclick="openAdminSectModal('${jsArg(s.id)}')">編輯</button><button type="button" class="btn btn-danger-outline py-1 px-2 text-[11px]" onclick="disbandSect('${jsArg(s.id)}')">解散</button></div></div>`;
             }).join('') || `<p class="text-xs text-zinc-500 m-0">尚無門派</p>`}
           </div>`;
       } else if (adminSubTab === 'matches') {
@@ -9056,7 +9083,7 @@
             <div class="flex flex-wrap items-center gap-2">
               <select id="wealth-god-select" class="input-field w-auto py-1 px-2 text-xs">
                 <option value="">-- 無財神 --</option>
-                ${rankedPlayersCache.map(pl => `<option value="${esc(pl.id)}" ${wGod && wGod.id === pl.id ? 'selected' : ''}>${esc(pl.name)}</option>`).join('')}
+                ${rankedPlayersCache.map(pl => `<option value="${esc(pl.id)}" ${wGod && wGod.id === pl.id ? 'selected' : ''}>${esc(getDisplayName(pl))}</option>`).join('')}
               </select>
               <button type="button" class="btn btn-cta py-1 px-3 text-[11px]" onclick="assignWealthGod()">確定指派</button>
             </div>
@@ -9145,7 +9172,7 @@
     async function createWantedTarget(targetId, srcLabel, replaceId = '') {
       const target = getPlayerById(targetId); if (!target) return;
       const activeList = getActiveWantedList();
-      if (activeList.some(w => w.targetId === targetId)) { toast(`${target.name} 已在江湖通緝令中`, 'error'); return; }
+      if (activeList.some(w => w.targetId === targetId)) { toast(`${getDisplayName(target)} 已在江湖通緝令中`, 'error'); return; }
       if (!replaceId && activeList.length >= 3) { toast('江湖通緝令已同時通緝 3 人，請先撤銷一位再發布', 'error'); return; }
       if (replaceId) {
         const old = ensureWantedList().find(w => w.id === replaceId);
@@ -9163,14 +9190,14 @@
       appState.wantedNextAutoAt = 0;
       syncWantedLegacy();
       await persistPatch(['wantedBounty', 'wantedBounties', 'wantedNextAutoAt', 'wantedHistory']);
-      toast(`已發布通緝令：${target.name}（${srcLabel}，目前同時通緝 ${getActiveWantedList().length} 人）`, 'success');
+      toast(`已發布通緝令：${getDisplayName(target)}（${srcLabel}，目前同時通緝 ${getActiveWantedList().length} 人）`, 'success');
       renderAll();
     }
 
     async function cancelWantedBounty(wantedId = '') {
       const w = wantedId ? ensureWantedList().find(x => x.id === wantedId) : getActiveWanted();
       if (!w) return;
-      const targetName = getPlayerById(w.targetId)?.name || '已刪';
+      const targetName = (getDisplayName(w.targetId) || '已刪');
       const ok = await askConfirm(`確定提前撤銷對「${targetName}」的江湖通緝令？（將封存至過往紀錄）`, '撤銷通緝令', '確定撤銷', true);
       if (!ok) return;
       w.active = false;
@@ -9234,7 +9261,7 @@
         else if (it.targetMode === 'enemy') pool = appState.players.filter(p => p.sectId !== sect.id);
         else if (it.targetMode === 'any_unflagged') pool = appState.players.filter(p => !getActiveFunnyText(p.id));
         else if (it.targetMode === 'own_funny') pool = getSectMembers(sect.id).filter(p => !!getActiveFunnyText(p.id));
-        targetSelectHtml = `<div><label class="block text-xs font-bold text-zinc-300 mb-1">指定對象</label><select id="sb-target" class="input-field text-xs">${pool.length ? pool.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('') : `<option value="">目前無符合條件之玩家</option>`}</select></div>`;
+        targetSelectHtml = `<div><label class="block text-xs font-bold text-zinc-300 mb-1">指定對象</label><select id="sb-target" class="input-field text-xs">${pool.length ? pool.map(p => `<option value="${esc(p.id)}">${esc(getDisplayName(p))}</option>`).join('') : `<option value="">目前無符合條件之玩家</option>`}</select></div>`;
       }
       let presetHtml = '';
       if (it.presetType === 'title') presetHtml = `<div><label class="block text-xs font-bold text-zinc-300 mb-1">選擇稱號</label><select id="sb-preset" class="input-field text-xs">${TITLE_PRESETS.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select></div>`;
@@ -9335,7 +9362,7 @@
       sect.silver = Math.max(0, (sect.silver || 0) - it.price);
       addVaultLog(
         sect, -it.price,
-        isExpand ? `購買 ${it.name}（弟子上限 → ${getSectMaxDisciples(sect)} 人）` : (itemId === 'funnyStamp' ? `對 ${target.name} 貼上幽默方印「${preset || FUNNY_PRESETS[0]}」（48h）` : `購買 ${it.name}${target ? ` → ${target.name}` : ''}`),
+        isExpand ? `購買 ${it.name}（弟子上限 → ${getSectMaxDisciples(sect)} 人）` : (itemId === 'funnyStamp' ? `對 ${getDisplayName(target)} 貼上幽默方印「${preset || FUNNY_PRESETS[0]}」（48h）` : `購買 ${it.name}${target ? ` → ${getDisplayName(target)}` : ''}`),
         getPlayerById(currentPlayerId)?.name || '客棧掌櫃', 'shop'
       );
       await persistPatch(patches);
@@ -9436,7 +9463,7 @@
       if (!canManageSect(sectId)) return;
       const members = getSectMembers(sectId);
       const cur = side === 'A' ? w.lineupA : w.lineupB;
-      const opts = sel => `<option value="">-- 請選擇 --</option>` + members.map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)}（${playerStatsMap[p.id].rating}）</option>`).join('');
+      const opts = sel => `<option value="">-- 請選擇 --</option>` + members.map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(getDisplayName(p))}（${playerStatsMap[p.id].rating}）</option>`).join('');
       $('modal-war-lineup-body').innerHTML = `
         <div class="flex items-center justify-between"><h3 class="text-base font-black text-white m-0">覆蓋鎖定暗牌 3 棒</h3><button type="button" class="modal-close" onclick="closeModal('modal-war-lineup')"><i class="fa-solid fa-xmark"></i></button></div>
         <p class="text-xs text-zinc-400 m-0">鎖定後對手僅看得到「已鎖定暗牌」，直到雙方就緒並按下「開賽翻牌」才揭曉。</p>
@@ -9489,7 +9516,7 @@
         const tId = enemyLineup[Math.floor(Math.random() * 3)];
         w.scoutedByA = { targetId: tId, at: getNowMs() };
         await persistPatch(['sects', 'sectWars']);
-        toast(`偵察成功！敵方出戰名單包含「${getPlayerById(tId)?.name || ''}」`, 'success');
+        toast(`偵察成功！敵方出戰名單包含「${(getDisplayName(tId) || '')}」`, 'success');
       } else {
         if (w.fogByA) {
           w.fogByA = false; w.fogBlockedByA = true;
@@ -9500,7 +9527,7 @@
         const tId = enemyLineup[Math.floor(Math.random() * 3)];
         w.scoutedByB = { targetId: tId, at: getNowMs() };
         await persistPatch(['sects', 'sectWars']);
-        toast(`偵察成功！敵方出戰名單包含「${getPlayerById(tId)?.name || ''}」`, 'success');
+        toast(`偵察成功！敵方出戰名單包含「${(getDisplayName(tId) || '')}」`, 'success');
       }
       renderAll();
     }
@@ -9526,8 +9553,8 @@
         <div class="flex items-center justify-between"><h3 class="text-base font-black text-white m-0">易位令：臨陣換棒</h3><button type="button" class="modal-close" onclick="closeModal('modal-war-swap')"><i class="fa-solid fa-xmark"></i></button></div>
         <p class="text-xs text-zinc-400 m-0">選擇要對調位置的兩棒（不影響均分與讓局判定，消耗 1 張易位令）。</p>
         <div class="grid grid-cols-2 gap-3 text-xs">
-          <div><label class="block text-zinc-300 font-bold mb-1">棒次 A</label><select id="ws-i1" class="input-field">${lineup.map((id, i) => `<option value="${i}">${['先鋒', '中堅', '大將'][i]}：${esc(getPlayerById(id)?.name || '--')}</option>`).join('')}</select></div>
-          <div><label class="block text-zinc-300 font-bold mb-1">棒次 B</label><select id="ws-i2" class="input-field">${lineup.map((id, i) => `<option value="${i}" ${i === 1 ? 'selected' : ''}>${['先鋒', '中堅', '大將'][i]}：${esc(getPlayerById(id)?.name || '--')}</option>`).join('')}</select></div>
+          <div><label class="block text-zinc-300 font-bold mb-1">棒次 A</label><select id="ws-i1" class="input-field">${lineup.map((id, i) => `<option value="${i}">${['先鋒', '中堅', '大將'][i]}：${esc((getDisplayName(id) || '--'))}</option>`).join('')}</select></div>
+          <div><label class="block text-zinc-300 font-bold mb-1">棒次 B</label><select id="ws-i2" class="input-field">${lineup.map((id, i) => `<option value="${i}" ${i === 1 ? 'selected' : ''}>${['先鋒', '中堅', '大將'][i]}：${esc((getDisplayName(id) || '--'))}</option>`).join('')}</select></div>
         </div>
         <div class="flex justify-end gap-2"><button type="button" class="btn btn-secondary text-xs" onclick="closeModal('modal-war-swap')">取消</button><button type="button" class="btn btn-cta text-xs px-4" onclick="confirmWarSwap('${jsArg(warId)}','${side}')">確認對調</button></div>`;
       $('modal-war-swap').classList.remove('hidden');
@@ -9608,8 +9635,8 @@
     }
     function filterLoginPlayers(keyword) {
       const kw = String(keyword || '').trim().toLowerCase();
-      const list = kw ? appState.players.filter(p => p.name.toLowerCase().includes(kw)) : appState.players;
-      $('login-player-select').innerHTML = list.length ? list.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('') : `<option value="">查無符合名號的俠客</option>`;
+      const list = kw ? appState.players.filter(p => p.name.toLowerCase().includes(kw) || extractVvName(p).toLowerCase().includes(kw)) : appState.players;
+      $('login-player-select').innerHTML = list.length ? list.map(p => `<option value="${esc(p.id)}">${esc(getDisplayName(p))}</option>`).join('') : `<option value="">查無符合名號的俠客</option>`;
     }
     function openAuthModal(tab = 'login') {
       const searchInp = $('login-search-input'); if (searchInp) searchInp.value = ''; filterLoginPlayers('');
@@ -9635,7 +9662,7 @@
       if (!p.autoLoginUids.includes(devUid)) { p.autoLoginUids.push(devUid); patched = true; }
       savePlayerSession(p.id);
       if (patched) await persistPatch(['players']);
-      closeModal('modal-auth'); toast(`歡迎回來，${p.name}！`, 'success'); renderAll();
+      closeModal('modal-auth'); toast(`歡迎回來，${getDisplayName(p)}！`, 'success'); renderAll();
     }
     async function submitRegister() {
       const name = ($('reg-name-input').value || '').trim();
@@ -9659,6 +9686,8 @@
     function openSettingsModal() {
       $('lang-btn-zh').classList.toggle('active', currentLang === 'zh');
       $('lang-btn-en').classList.toggle('active', currentLang === 'en');
+      $('name-mode-game')?.classList.toggle('active', displayNameMode === 'game');
+      $('name-mode-vv')?.classList.toggle('active', displayNameMode === 'vv');
       const me = getPlayerById(currentPlayerId), host = $('settings-player-section');
       if (!me) host.innerHTML = `<div class="card-inset text-xs text-zinc-400 text-center py-4">登入後即可修改名號、VV ID、VV 名稱與暗號。</div>` + (isAdmin ? `<div class="flex flex-wrap gap-2"><button type="button" class="btn btn-primary flex-1 text-xs py-2" onclick="closeModal('modal-settings');openSettleModal()">結算本季</button><button type="button" class="btn btn-danger-outline flex-1 text-xs py-2" onclick="closeModal('modal-settings');exitAdminMode()">退出掌櫃</button></div>` : '');
       else host.innerHTML = `
@@ -9861,16 +9890,16 @@
       const maxDisc = getSectMaxDisciples(s);
       if (getSectDisciples(s.id).length >= maxDisc) { toast(`本派弟子已達上限 ${maxDisc} 人`, 'error'); return; }
       p.sectId = s.id; appState.sectApplications = appState.sectApplications.filter(a => a.playerId !== p.id); appState.sectInvites = appState.sectInvites.filter(i => i.playerId !== p.id);
-      await persistPatch(['players', 'sectApplications', 'sectInvites']); toast(`已批准「${p.name}」入門！`, 'success'); renderAll();
+      await persistPatch(['players', 'sectApplications', 'sectInvites']); toast(`已批准「${getDisplayName(p)}」入門！`, 'success'); renderAll();
     }
     async function rejectSectApp(appId) { appState.sectApplications = appState.sectApplications.filter(a => a.id !== appId); await persistPatch(['sectApplications']); toast('已婉拒此拜帖', 'info'); renderAll(); }
-    function openSectInviteModal(sectId) { $('si-sect-id').value = sectId; const loose = appState.players.filter(p => !p.sectId); $('si-player-select').innerHTML = loose.length ? loose.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('') : `<option value="">目前無未入派散修</option>`; $('si-error').classList.add('hidden'); $('modal-sect-invite').classList.remove('hidden'); }
+    function openSectInviteModal(sectId) { $('si-sect-id').value = sectId; const loose = appState.players.filter(p => !p.sectId); $('si-player-select').innerHTML = loose.length ? loose.map(p => `<option value="${esc(p.id)}">${esc(getDisplayName(p))}</option>`).join('') : `<option value="">目前無未入派散修</option>`; $('si-error').classList.add('hidden'); $('modal-sect-invite').classList.remove('hidden'); }
     async function submitSectInvite() { const sectId = $('si-sect-id').value, pid = $('si-player-select').value; if (!pid || !canManageSect(sectId)) return; const maxDisc = getSectMaxDisciples(sectId); if (getSectDisciples(sectId).length >= maxDisc) { $('si-error').textContent = `弟子已滿 ${maxDisc} 人`; $('si-error').classList.remove('hidden'); return; } if (!appState.sectInvites.some(i => i.sectId === sectId && i.playerId === pid)) { appState.sectInvites.push({ id: uid('si'), sectId, playerId: pid, createdAt: getNowMs() }); await persistPatch(['sectInvites']); } closeModal('modal-sect-invite'); toast('已發出邀請', 'success'); renderAll(); }
     async function acceptSectInvite(invId) { const inv = appState.sectInvites.find(i => i.id === invId); if (!inv || inv.playerId !== currentPlayerId) return; const p = getPlayerById(currentPlayerId), s = getSectById(inv.sectId); if (!p || !s) return; const maxDisc = getSectMaxDisciples(s); if (getSectDisciples(s.id).length >= maxDisc) { toast(`該門派弟子已滿（${maxDisc} 人）`, 'error'); return; } p.sectId = s.id; appState.sectInvites = appState.sectInvites.filter(i => i.playerId !== p.id); appState.sectApplications = appState.sectApplications.filter(a => a.playerId !== p.id); await persistPatch(['players', 'sectInvites', 'sectApplications']); toast(`已拜入「${s.name}」！`, 'success'); renderAll(); }
     async function rejectSectInvite(invId) { appState.sectInvites = appState.sectInvites.filter(i => i.id !== invId); await persistPatch(['sectInvites']); renderAll(); }
     async function cancelSectInvite(invId) { appState.sectInvites = appState.sectInvites.filter(i => i.id !== invId); await persistPatch(['sectInvites']); toast('已撤銷邀請', 'info'); renderAll(); }
-    async function kickSectMember(sectId, pid) { if (!canManageSect(sectId)) return; const p = getPlayerById(pid); if (!p) return; const ok = await askConfirm(`確定將「${p.name}」請離門派？（將進入 ${SECT_CREATE_COOLDOWN_DAYS} 天創派冷卻）`, '請離弟子', '確定請離', true); if (!ok) return; p.sectId = ''; p.lastSectLeftAt = getNowMs(); await persistPatch(['players']); toast(`已請離 ${p.name}`, 'info'); renderAll(); }
-    async function abdicateLeader(sectId, newLeaderId) { if (!canManageSect(sectId)) return; const s = getSectById(sectId), p = getPlayerById(newLeaderId); if (!s || !p) return; const ok = await askConfirm(`確定將「${s.name}」掌門之位禪讓給「${p.name}」？`, '禪讓掌門', '確定禪讓', false); if (!ok) return; s.leaderId = newLeaderId; s.leaderAssignedAt = Math.round(getNowMs()); await persistPatch(['sects']); toast(`掌門已交棒給 ${p.name}`, 'success'); renderAll(); }
+    async function kickSectMember(sectId, pid) { if (!canManageSect(sectId)) return; const p = getPlayerById(pid); if (!p) return; const ok = await askConfirm(`確定將「${getDisplayName(p)}」請離門派？（將進入 ${SECT_CREATE_COOLDOWN_DAYS} 天創派冷卻）`, '請離弟子', '確定請離', true); if (!ok) return; p.sectId = ''; p.lastSectLeftAt = getNowMs(); await persistPatch(['players']); toast(`已請離 ${getDisplayName(p)}`, 'info'); renderAll(); }
+    async function abdicateLeader(sectId, newLeaderId) { if (!canManageSect(sectId)) return; const s = getSectById(sectId), p = getPlayerById(newLeaderId); if (!s || !p) return; const ok = await askConfirm(`確定將「${s.name}」掌門之位禪讓給「${getDisplayName(p)}」？`, '禪讓掌門', '確定禪讓', false); if (!ok) return; s.leaderId = newLeaderId; s.leaderAssignedAt = Math.round(getNowMs()); await persistPatch(['sects']); toast(`掌門已交棒給 ${getDisplayName(p)}`, 'success'); renderAll(); }
     async function leaveMySect() { const me = getPlayerById(currentPlayerId); if (!me || !me.sectId) return; const ok = await askConfirm(`確定退出目前門派，恢復散修身分？（將進入 ${SECT_CREATE_COOLDOWN_DAYS} 天創派冷卻）`, '退出門派', '確定退出', true); if (!ok) return; me.sectId = ''; me.lastSectLeftAt = getNowMs(); await persistPatch(['players']); toast('已退出門派', 'info'); renderAll(); }
     async function disbandSect(sectId) {
       if (!canManageSect(sectId)) return; const s = getSectById(sectId); if (!s) return;
@@ -9982,7 +10011,7 @@
         const next = mode === 'set' ? Math.max(0, rawAmt) : Math.max(0, cur + rawAmt);
         appState.playerSpiritStones[p.id] = next;
         await persistPatch(['playerSpiritStones']);
-        toast(`已將「${p.name}」的個人靈石更新為 ${next} 靈石！`, 'success');
+        toast(`已將「${getDisplayName(p)}」的個人靈石更新為 ${next} 靈石！`, 'success');
       }
       renderAll();
     }
@@ -10039,7 +10068,7 @@
       const actionTxt = faction === 'xiexiu' ? '蓋上邪修印' : faction === 'zhengpai' ? '蓋上正派印' : `卸除${cur === 'xiexiu' ? '邪修' : '正派'}印`;
       addFactionLog(p, actionTxt, cur, faction);
       await persistPatch(['players', 'factionInvites', 'factionLogs']);
-      const msg = faction === 'xiexiu' ? `已設為「邪修紅印」：${p.name}` : faction === 'zhengpai' ? `已設為「正派翠綠」：${p.name}` : `已清除陣營前置印：${p.name}`;
+      const msg = faction === 'xiexiu' ? `已設為「邪修紅印」：${getDisplayName(p)}` : faction === 'zhengpai' ? `已設為「正派翠綠」：${getDisplayName(p)}` : `已清除陣營前置印：${getDisplayName(p)}`;
       toast(msg, 'success');
       renderAll();
     }
@@ -10047,10 +10076,10 @@
       const p = getPlayerById(pid); if (!p) return;
       await setPlayerFaction(pid, p.hasXiexiuStamp ? 'none' : 'xiexiu');
     }
-    async function resetPlayerStats(pid) { const p = getPlayerById(pid); if (!p) return; const ok = await askConfirm(`確定清除「${p.name}」本季所有戰報並重置回底分？`, '重置分數', '確定重置', true); if (!ok) return; appState.matches = appState.matches.filter(m => m.aId !== pid && m.bId !== pid); await persistPatch(['matches']); toast(`已重置分數`, 'success'); renderAll(); }
+    async function resetPlayerStats(pid) { const p = getPlayerById(pid); if (!p) return; const ok = await askConfirm(`確定清除「${getDisplayName(p)}」本季所有戰報並重置回底分？`, '重置分數', '確定重置', true); if (!ok) return; appState.matches = appState.matches.filter(m => m.aId !== pid && m.bId !== pid); await persistPatch(['matches']); toast(`已重置分數`, 'success'); renderAll(); }
     async function deletePlayer(pid) {
       const p = getPlayerById(pid); if (!p) return;
-      const ok = await askConfirm(`確定刪除「${p.name}」帳號？`, '刪除俠客', '確定刪除', true); if (!ok) return;
+      const ok = await askConfirm(`確定刪除「${getDisplayName(p)}」帳號？`, '刪除俠客', '確定刪除', true); if (!ok) return;
       ensureWantedList().filter(w => w.targetId === pid).forEach(w => { w.active = false; w.endedReason = '目標刪除'; w.endedAt = getNowMs(); archiveWantedBounty(w, '目標刪除'); });
       appState.wantedBounties = ensureWantedList().filter(w => w.targetId !== pid);
       scheduleNextAutoWanted();
@@ -10076,7 +10105,7 @@
       if (appState.equippedBadges) delete appState.equippedBadges[pid];
       if (currentPlayerId === pid) savePlayerSession('');
       await persistPatch(['players', 'sects', 'sectApplications', 'sectInvites', 'events', 'wantedBounty', 'wantedBounties', 'wantedNextAutoAt', 'wantedHistory', 'playerBadges', 'equippedBadges']);
-      toast(`已刪除 ${p.name}`, 'success'); renderAll();
+      toast(`已刪除 ${getDisplayName(p)}`, 'success'); renderAll();
     }
 
     function openAdminSectModal(sid) {
@@ -10089,7 +10118,7 @@
       $('ase-fog').value = s ? (s.fogTokens || 0) : 0;
       $('ase-swap').value = s ? (s.swapTokens || 0) : 0;
       $('ase-highstakes').value = s ? (s.highStakesTokens || 0) : 0;
-      $('ase-leader').innerHTML = `<option value="">暫無掌門</option>` + appState.players.map(p => `<option value="${esc(p.id)}" ${s?.leaderId === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+      $('ase-leader').innerHTML = `<option value="">暫無掌門</option>` + appState.players.map(p => `<option value="${esc(p.id)}" ${s?.leaderId === p.id ? 'selected' : ''}>${esc(getDisplayName(p))}</option>`).join('');
       $('ase-palette-host').innerHTML = renderPaletteBlock('admin', s ? s.color : '#34d399', s ? s.name : '新門派', s ? s.id : '');
       $('ase-error').classList.add('hidden'); $('modal-admin-sect').classList.remove('hidden');
     }
@@ -10317,7 +10346,7 @@
     Object.assign(window, {
       navigate, toggleDrawer, closeDrawer, handleBrandTitleClick, handleXiexiuClick, forceHardReload,
       openAuthModal, switchAuthTab, submitLogin, submitRegister, logoutPlayer,
-      openSettingsModal, setLanguage, pasteVvIdFromClipboard, saveMySettings, sanitizeVvIdInput,
+      openSettingsModal, setLanguage, setDisplayNameMode, getDisplayName, pasteVvIdFromClipboard, saveMySettings, sanitizeVvIdInput,
       openProfileModal, copyText, challengePlayer,
       openCloudModal, reconnectCloud, forcePushToCloud, manualCreateCloudBackup, loadCloudBackupsList, downloadCloudBackup, mergeMissingMatchesFromCloudBackup, closeModal, closeEventModal,
       resolveConfirm, toast,
