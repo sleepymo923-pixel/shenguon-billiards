@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270102-36">
+  <meta name="app-build" content="20270102-37">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <script>
     // manifest / 圖示只在正式網站 (http/https) 載入；本機 file:// 開啟時跳過，避免 CORS 錯誤
@@ -1648,7 +1648,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270102-36';
+    const APP_BUILD = '20270102-37';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -7131,7 +7131,7 @@
                 <span class="text-zinc-300 font-bold"><i class="fa-solid fa-wallet mr-1.5 text-emerald-400"></i>我的靈石錢包：</span>
                 <span class="pill-tag personal-stones-glow font-black tabular-nums">${formatPlayerStones(currentPlayerId)} 靈石</span>
                 <input id="sect-contrib-amt" type="number" min="1" value="20" class="input-field py-0.5 px-2 text-xs tabular-nums" style="width:76px">
-                <button type="button" class="btn btn-secondary py-1 px-2.5 text-[11px]" onclick="contributeSpiritStonesToSect('${jsArg(currentPlayerId)}', $('sect-contrib-amt')?.value || 20)">貢獻給${esc(mySect.name)}</button>
+                <button type="button" class="btn btn-secondary py-1 px-2.5 text-[11px]" onclick="contributeSpiritStonesToSect('${jsArg(currentPlayerId)}', document.getElementById('sect-contrib-amt')?.value || 20)">貢獻給${esc(mySect.name)}</button>
               </div>
               <div class="space-y-1.5">${members.map(m => `<div class="flex items-center justify-between gap-2 py-1.5 border-t border-zinc-800/80 text-xs"><div class="min-w-0 truncate">${renderPlayerInline(m)}</div><span class="font-bold text-white tabular-nums shrink-0">${playerStatsMap[m.id].rating}</span></div>`).join('')}</div>
             </div>`;
@@ -9689,7 +9689,7 @@
             </div>
             ${p.sectId ? `<div class="flex items-center gap-1.5">
               <input id="prof-contrib-amt" type="number" min="1" ${isWealthGod(p.id) ? '' : `max="${getPlayerSpiritStones(p.id)}"`} value="20" class="input-field py-0.5 px-2 text-xs tabular-nums" style="width:74px">
-              <button type="button" class="btn btn-cta py-1 px-2.5 text-[11px]" onclick="contributeSpiritStonesToSect('${jsArg(p.id)}', $('prof-contrib-amt')?.value || 20)">貢獻門派</button>
+              <button type="button" class="btn btn-cta py-1 px-2.5 text-[11px]" onclick="contributeSpiritStonesToSect('${jsArg(p.id)}', document.getElementById('prof-contrib-amt')?.value || 20)">貢獻門派</button>
             </div>` : ''}
           </div>` : ''}
         <div class="card-inset space-y-2.5">
