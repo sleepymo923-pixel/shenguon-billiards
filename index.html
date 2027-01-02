@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270102-48">
+  <meta name="app-build" content="20270102-49">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <script>
     // manifest / 圖示只在正式網站 (http/https) 載入；本機 file:// 開啟時跳過，避免 CORS 錯誤
@@ -886,6 +886,10 @@
       border: 2px solid #09090b;
       line-height: 1;
     }
+    .badge-fund {
+      background: #ef4444 !important;
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.85);
+    }
     .badge-inline {
       min-width: 18px;
       height: 18px;
@@ -1186,6 +1190,7 @@
           <button type="button" class="btn-icon" aria-label="開啟目錄" title="目錄" onclick="toggleDrawer()">
             <i class="fa-solid fa-bars text-base"></i>
             <span id="drawer-trigger-badge" class="badge-dot hidden">0</span>
+            <span id="fund-trigger-badge" class="badge-dot badge-fund hidden" style="left:-4px;right:auto" title="待確認氪金訂單">0</span>
           </button>
         </div>
       </div>
@@ -1665,7 +1670,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270102-48';
+    const APP_BUILD = '20270102-49';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -5988,6 +5993,11 @@
       try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) { window.scrollTo(0, 0); }
     }
 
+    function getFundPendingCount() {
+      if (!isAdmin) return 0;
+      const orders = appState.activityFund && Array.isArray(appState.activityFund.orders) ? appState.activityFund.orders : [];
+      return orders.filter(o => o && o.status === 'pending').length;
+    }
     function getOpenBetsCount() {
       return (Array.isArray(appState.snackBets) ? appState.snackBets : []).filter(b => b && b.status === 'open').length;
     }
@@ -6017,9 +6027,9 @@
       const renderRow = (it, extraCls = '') => `
         <button type="button" class="drawer-item ${extraCls} ${currentView === it.id ? 'active' : ''}" onclick="navigate('${it.id}')">
           <span class="flex items-center gap-3 min-w-0"><i class="fa-solid ${it.icon} w-4 text-center shrink-0"></i><span class="truncate">${esc(it.label)}</span></span>
-          <span class="flex items-center gap-2 shrink-0">${it.badge > 0 ? `<span class="badge-inline">${it.badge}</span>` : ''}<i class="fa-solid fa-chevron-right text-[11px] opacity-60"></i></span>
+          <span class="flex items-center gap-2 shrink-0">${it.fundBadge > 0 ? `<span class="badge-inline badge-fund" title="待確認氪金訂單">${it.fundBadge}</span>` : ''}${it.badge > 0 ? `<span class="badge-inline">${it.badge}</span>` : ''}<i class="fa-solid fa-chevron-right text-[11px] opacity-60"></i></span>
         </button>`;
-      const adminBlock = isAdmin ? `<div class="border-t border-zinc-800/80 my-2 pt-2">${renderRow({ id: 'admin', icon: 'fa-user-shield', label: isEn ? 'Admin Console' : '客棧掌櫃', badge: unverifiedCnt }, 'admin-box')}</div>` : '';
+      const adminBlock = isAdmin ? `<div class="border-t border-zinc-800/80 my-2 pt-2">${renderRow({ id: 'admin', icon: 'fa-user-shield', label: isEn ? 'Admin Console' : '客棧掌櫃', badge: unverifiedCnt, fundBadge: getFundPendingCount() }, 'admin-box')}</div>` : '';
       $('drawer-nav-list').innerHTML = items.map(it => renderRow(it)).join('') + adminBlock;
       $('drawer-footer').innerHTML = `
         <button type="button" class="btn btn-secondary py-2 px-3 text-xs w-full" onclick="closeDrawer();openSettingsModal()"><i class="fa-solid fa-globe"></i><span>${isEn ? 'Settings / 繁體中文' : '設定 / English'}</span></button>
@@ -6040,6 +6050,9 @@
       const totalBadge = getSectActionCount() + getPendingReportsForUser().length + (hasNewEventsUpdate() ? 1 : 0) + getPendingFactionInviteCountForUser() + getOpenBetsCount();
       const badgeEl = $('drawer-trigger-badge');
       if (badgeEl) { badgeEl.textContent = String(totalBadge); badgeEl.classList.toggle('hidden', totalBadge <= 0); }
+      const fundPendingCnt = getFundPendingCount();
+      const fundBadgeEl = $('fund-trigger-badge');
+      if (fundBadgeEl) { fundBadgeEl.textContent = String(fundPendingCnt); fundBadgeEl.classList.toggle('hidden', fundPendingCnt <= 0); }
 
       const sn = appState.season;
       const sMs = Date.parse(sn.startDate || '') || 0;
@@ -9372,7 +9385,7 @@
           <button type="button" class="chip ${adminSubTab === 'matches' ? 'active' : ''}" onclick="switchAdminSubTab('matches')">戰報${unverifiedCnt ? ` (未核 ${unverifiedCnt})` : ` (${visible.length})`}</button>
           <button type="button" class="chip ${adminSubTab === 'events' ? 'active' : ''}" onclick="switchAdminSubTab('events')">活動 (${appState.events.length})</button>
           <button type="button" class="chip ${adminSubTab === 'badges' ? 'active' : ''}" onclick="switchAdminSubTab('badges')">勳章 (${getAllBadgeDefs(false).length})</button>
-          <button type="button" class="chip ${adminSubTab === 'fund' ? 'active' : ''}" onclick="switchAdminSubTab('fund')">活動基金${ensureActivityFund().orders.some(o => o.status === 'pending') ? ` (待確認 ${ensureActivityFund().orders.filter(o => o.status === 'pending').length})` : ''}</button>
+          <button type="button" class="chip ${adminSubTab === 'fund' ? 'active' : ''}" onclick="switchAdminSubTab('fund')">活動基金${getFundPendingCount() > 0 ? ` <span class="badge-inline badge-fund" title="待確認氪金訂單">${getFundPendingCount()}</span>` : ''}</button>
           <button type="button" class="chip ${adminSubTab === 'settings' ? 'active' : ''}" onclick="switchAdminSubTab('settings')">計分與賽季</button>
           <button type="button" class="chip ${adminSubTab === 'security' ? 'active' : ''}" onclick="switchAdminSubTab('security')">安全・備份・圖示</button>
         </div>
