@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270102-47">
+  <meta name="app-build" content="20270102-48">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <script>
     // manifest / 圖示只在正式網站 (http/https) 載入；本機 file:// 開啟時跳過，避免 CORS 錯誤
@@ -1665,7 +1665,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270102-47';
+    const APP_BUILD = '20270102-48';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -6923,12 +6923,12 @@
 
     /* ===== 本賽季活動基金（靈石禮包 + 贊助 + 公開帳目，金額單位：萬 VV 幣） ===== */
     const FUND_GOAL_WAN = 10000; // 1 億
-    const FUND_MONTHLY_WAN_CAP = 1000; // 每人每月購買總額上限 1,000 萬 VV 幣
+    const FUND_MONTHLY_WAN_CAP = 500; // 每人每月購買總額上限 500 萬 VV 幣
     const FUND_PACKS = [
       { id: 'pack10', stones: 10, priceWan: 10, bonus: '' },
       { id: 'pack30', stones: 30, priceWan: 30, bonus: '' },
       { id: 'pack120', stones: 120, priceWan: 100, bonus: '送 20%' },
-      { id: 'pack1300', stones: 1300, priceWan: 1000, bonus: '送 30%' }
+      { id: 'pack650', stones: 650, priceWan: 500, bonus: '送 30%' }
     ];
     function ensureActivityFund() {
       if (!appState.activityFund || typeof appState.activityFund !== 'object') appState.activityFund = { balance: 0, ledger: [], orders: [] };
@@ -9009,7 +9009,7 @@
           <details class="card-inset space-y-1.5"><summary class="text-sm sm:text-base font-black text-white cursor-pointer">九、活動基金與靈石禮包</summary>
             <ul class="m-0 pl-5 space-y-1.5 text-xs text-zinc-400 leading-relaxed list-disc">
               <li><strong class="text-zinc-100">本賽季活動基金</strong>：比賽與賽季獎金由基金支出，不再由掌櫃自掏腰包。基金沒有上限、一直累積，辦活動發獎金就扣回去；所有進出帳目公開，在靈石商店頁面人人可見。</li>
-              <li><strong class="text-zinc-100">靈石禮包</strong>：10 靈石／10 萬 VV 幣、30 靈石／30 萬 VV 幣、120 靈石／100 萬 VV 幣（送 20%）、1,300 靈石／1,000 萬 VV 幣（送 30%）。在 VV 把幣轉給掌櫃並送出訂單，掌櫃確認收款後靈石進錢包。每人每月購買總額上限 1,000 萬 VV 幣，保護遊戲平衡。</li>
+              <li><strong class="text-zinc-100">靈石禮包</strong>：10 靈石／10 萬 VV 幣、30 靈石／30 萬 VV 幣、120 靈石／100 萬 VV 幣（送 20%）、650 靈石／500 萬 VV 幣（送 30%）。在 VV 把幣轉給掌櫃並送出訂單，掌櫃確認收款後靈石進錢包。每人每月購買總額上限 500 萬 VV 幣，保護遊戲平衡。</li>
               <li><strong class="text-zinc-100">贊助基金</strong>：不需要靈石也可以直接贊助，VV 朋友也可以贊助，不限玩家、金額不限，登記後上贊助俠客榜。</li>
               <li><strong class="text-zinc-100">實收八成</strong>：轉幣時平台扣 20%，禮包與贊助都以實收八成入帳基金，帳目寫明實收金額。</li>
               <li><strong class="text-zinc-100">鎮魔塔</strong>：基金累積達到 1 億 VV 幣就開啟鎮魔塔，獎金 1 億由基金支出。</li>
