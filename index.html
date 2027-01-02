@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270102-39">
+  <meta name="app-build" content="20270102-40">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <script>
     // manifest / 圖示只在正式網站 (http/https) 載入；本機 file:// 開啟時跳過，避免 CORS 錯誤
@@ -1648,7 +1648,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270102-39';
+    const APP_BUILD = '20270102-40';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -3073,6 +3073,8 @@
                 incoming.pendingReports = mergeByIdKeepLatest(appState.pendingReports, incoming.pendingReports);
               }
             }
+            const visualSig = st => { const c = { ...st }; delete c.playerPresence; delete c.lastWriteAt; delete c.stateRev; return JSON.stringify(c); };
+            const visualChanged = visualSig(incoming) !== visualSig(appState);
             appState = incoming;
             lastCloudPlayerCount = incoming.players.length;
             lastCloudSyncAt = Date.now();
@@ -3085,7 +3087,7 @@
             if (currentPlayerId) claimDailyLoginSpiritStonesIfNeeded(currentPlayerId);
             updateCloudBadge();
             syncPresenceFromState();
-            renderAll();
+            if (visualChanged) scheduleCloudRender();
           }, err => {
             cloudStatus = 'error';
             cloudErrorText = err?.message || '雲端監聽失敗';
@@ -6198,6 +6200,53 @@
     }
 
     let pendingRenderAll = false;
+    let cloudRenderTimer = null;
+    // 表單保存/還原：整頁重畫前記住使用者改過（dirty）的欄位、橫向捲動、details 展開，重畫後填回，避免操作到一半被雲端更新清掉
+    function captureFormState(root) {
+      if (!root) return null;
+      const fields = {};
+      root.querySelectorAll('input[id], select[id], textarea[id]').forEach(el => {
+        if (el.type === 'password' || el.type === 'file') return;
+        if (el.type === 'checkbox' || el.type === 'radio') {
+          if (el.checked !== el.defaultChecked) fields[el.id] = { checked: el.checked };
+        } else if (el.tagName === 'SELECT') {
+          const def = [...el.options].find(o => o.defaultSelected);
+          if (el.value !== (def ? def.value : '')) fields[el.id] = { value: el.value };
+        } else if (el.value !== el.defaultValue) {
+          fields[el.id] = { value: el.value };
+        }
+      });
+      const scrolls = [...root.querySelectorAll('.overflow-x-auto')].map(el => el.scrollLeft);
+      const details = [...root.querySelectorAll('details')].map(el => el.open);
+      const ae = document.activeElement;
+      const focus = (ae && ae.id && root.contains(ae)) ? { id: ae.id, start: ae.selectionStart ?? null, end: ae.selectionEnd ?? null } : null;
+      return { fields, scrolls, details, focus };
+    }
+    function restoreFormState(root, saved) {
+      if (!root || !saved) return;
+      Object.entries(saved.fields).forEach(([id, v]) => {
+        const el = document.getElementById(id);
+        if (!el || !root.contains(el)) return;
+        if ('checked' in v) { el.checked = v.checked; return; }
+        if (el.tagName === 'SELECT') {
+          if ([...el.options].some(o => o.value === v.value)) el.value = v.value;
+        } else el.value = v.value;
+      });
+      [...root.querySelectorAll('.overflow-x-auto')].forEach((el, i) => { if (saved.scrolls[i]) el.scrollLeft = saved.scrolls[i]; });
+      [...root.querySelectorAll('details')].forEach((el, i) => { if (saved.details[i] !== undefined) el.open = saved.details[i]; });
+      if (saved.focus) {
+        const el = document.getElementById(saved.focus.id);
+        if (el && root.contains(el) && document.activeElement !== el) {
+          el.focus({ preventScroll: true });
+          if (saved.focus.start !== null && el.setSelectionRange) { try { el.setSelectionRange(saved.focus.start, saved.focus.end); } catch (_) {} }
+        }
+      }
+    }
+    // 雲端更新合併：短時間多次只畫最後一次；本地操作 renderAll() 維持即時
+    function scheduleCloudRender() {
+      if (cloudRenderTimer) clearTimeout(cloudRenderTimer);
+      cloudRenderTimer = setTimeout(() => { cloudRenderTimer = null; renderAll(); }, 1000);
+    }
     function isUserInteractingWithForm() {
       const el = document.activeElement;
       return !!(el && ['SELECT','INPUT','TEXTAREA'].includes(el.tagName) && $('main-content')?.contains(el));
@@ -6211,7 +6260,9 @@
     function renderAll(force = false) {
       if (!force && isUserInteractingWithForm()) { pendingRenderAll = true; syncCoinRainOverlay(); syncHiddenRedPacket(); syncGiftPopup(); return; }
       pendingRenderAll = false;
+      if (cloudRenderTimer) { clearTimeout(cloudRenderTimer); cloudRenderTimer = null; }
       const savedScrollY = window.scrollY;
+      const savedForm = captureFormState($('main-content'));
       if (!isAdmin && currentView === 'admin') currentView = 'home';
       if (!canManageAnyFaction() && currentView === 'faction') currentView = 'home';
       renderHeaderAndIdentity();
@@ -6238,6 +6289,7 @@
           main.innerHTML = `<section class="card border-red-600/70 text-xs text-red-300">畫面渲染異常：${esc(err?.message || String(err))}</section>`;
         }
       }
+      restoreFormState($('main-content'), savedForm);
       if (Math.abs(window.scrollY - savedScrollY) > 2) window.scrollTo(0, savedScrollY);
       if ($('nav-drawer')?.classList.contains('open')) renderDrawerNav();
       syncCoinRainOverlay();
@@ -8311,6 +8363,8 @@
       }
 
       const evBetHtml = renderEventIndependentBettingHtml(ev);
+      const savedModalForm = captureFormState($('modal-event-detail-body'));
+      const savedModalScroll = $('modal-event-detail-body')?.closest('.modal-panel')?.scrollTop || 0;
       $('modal-event-detail-body').innerHTML = `
         <div class="flex items-center justify-between gap-2"><div class="min-w-0"><h3 class="text-base font-black text-white m-0 truncate">${esc(ev.title)}</h3><div class="text-[11px] text-zinc-400 mt-0.5">${eventTypeLabel(ev.type)}・${eventStatusLabel(ev.status)}・${esc(ev.date || '待定')}</div></div><button type="button" class="modal-close" onclick="closeEventModal()"><i class="fa-solid fa-xmark"></i></button></div>
         ${rewardStripHtml}
@@ -8319,6 +8373,13 @@
         ${extraHtml}
         ${evBetHtml}
         <div class="card-inset space-y-2"><div class="text-xs font-extrabold text-white">參賽名單 (${ev.participants.length})</div><div class="flex flex-wrap gap-1.5">${ev.participants.length ? ev.participants.map(pid => { const pl = getPlayerById(pid); return `<span class="pill-tag text-xs">${pl ? renderFactionPrefixHtml(pl) : ''}${esc(pl?.name || '已刪')}</span>`; }).join('') : `<span class="text-xs text-zinc-500">尚無人報名</span>`}</div></div>`;
+      restoreEventModalForm(savedModalForm, savedModalScroll);
+    }
+
+    function restoreEventModalForm(savedForm, savedScroll) {
+      restoreFormState($('modal-event-detail-body'), savedForm);
+      const panel = $('modal-event-detail-body')?.closest('.modal-panel');
+      if (panel && savedScroll) panel.scrollTop = savedScroll;
     }
 
     async function addDoublesTeam(evId) {
