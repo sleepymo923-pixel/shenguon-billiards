@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270102-55">
+  <meta name="app-build" content="20270102-56">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <script>
     // manifest / 圖示只在正式網站 (http/https) 載入；本機 file:// 開啟時跳過，避免 CORS 錯誤
@@ -1684,7 +1684,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270102-55';
+    const APP_BUILD = '20270102-56';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -1727,6 +1727,7 @@
     const PRIVATE_BOUNTY_PRICE = 90;
     const PRIVATE_BOUNTY_HOURS = 48;
     const WANTED_HISTORY_MAX = 50;
+    const NEWS_FEED_MAX = 50;
     const VAULT_LOG_MAX = 150;
 
     const MAX_EQUIPPED_BADGES = 3;
@@ -1995,6 +1996,7 @@
         sectWars: [],
         sectVaultLogs: [],
         privateBounties: [],
+        newsFeed: [],
         badgeDefs: [],
         playerBadges: {},
         equippedBadges: {},
@@ -2705,6 +2707,16 @@
 
       const privateBounties = Array.isArray(src.privateBounties) ? src.privateBounties.filter(pb => pb && pb.id && pb.targetId) : [];
 
+      const newsFeed = Array.isArray(src.newsFeed) ? src.newsFeed
+        .filter(n => n && n.id && (n.type === 'funny' || n.type === 'bounty'))
+        .map(n => ({
+          id: String(n.id), type: n.type,
+          actorId: String(n.actorId || ''), targetId: String(n.targetId || ''),
+          text: String(n.text || ''), amount: Math.max(0, Math.round(Number(n.amount) || 0)),
+          at: toMillis(n.at)
+        }))
+        .sort((a, b) => b.at - a.at).slice(0, NEWS_FEED_MAX) : [];
+
       const rawS = (src.settings && typeof src.settings === 'object') ? src.settings : {};
       const mergedSettings = {
         ...defaultSettings(),
@@ -2946,7 +2958,7 @@
 
       return {
         players, sects, matches, pendingReports, sectApplications, sectInvites, events, pastSeasons,
-        wantedBounty, wantedBounties, wantedNextAutoAt, wantedHistory, leaderBountyLog, playerBuffs, sectWars, sectVaultLogs, privateBounties,
+        wantedBounty, wantedBounties, wantedNextAutoAt, wantedHistory, leaderBountyLog, playerBuffs, sectWars, sectVaultLogs, privateBounties, newsFeed,
         badgeDefs, playerBadges, equippedBadges,
         factionLeaders, factionInvites, factionLogs, snackBets, playerSpiritStones, playerDailyLoginClaimed, playerLoginStreaks, playerPresence, wealthGod, activityFund,
         settings: mergedSettings, season, adminAuth, stateRev, lastWriteAt
@@ -3277,7 +3289,7 @@
           return { ...ev, bracketRounds: roundsObj };
         });
       }
-      if ((fields.includes('wantedHistory') && Array.isArray(patch.wantedHistory)) || (fields.includes('wantedBounties') && Array.isArray(patch.wantedBounties)) || (fields.includes('activityFund') && patch.activityFund)) {
+      if ((fields.includes('wantedHistory') && Array.isArray(patch.wantedHistory)) || (fields.includes('wantedBounties') && Array.isArray(patch.wantedBounties)) || (fields.includes('activityFund') && patch.activityFund) || (fields.includes('newsFeed') && Array.isArray(patch.newsFeed))) {
         try {
           const cloudSnap = await fbDocRef.get({ source: 'server' });
           const cloudData = cloudSnap.exists ? (cloudSnap.data() || {}) : {};
@@ -3318,6 +3330,14 @@
             appState.wantedBounties = patch.wantedBounties;
             syncWantedLegacy();
             if (Object.prototype.hasOwnProperty.call(patch, 'wantedBounty')) patch.wantedBounty = appState.wantedBounty;
+          }
+          if (fields.includes('newsFeed') && Array.isArray(patch.newsFeed)) {
+            // 最新消息合併：以 id union，避免舊裝置整包覆蓋洗掉別人的消息
+            const newsById = new Map();
+            [...(Array.isArray(cloudData.newsFeed) ? cloudData.newsFeed : []), ...patch.newsFeed]
+              .forEach(n => { if (n && n.id) newsById.set(String(n.id), n); });
+            patch.newsFeed = [...newsById.values()].sort((a, b) => toMillis(b.at) - toMillis(a.at)).slice(0, NEWS_FEED_MAX);
+            appState.newsFeed = patch.newsFeed;
           }
           if (fields.includes('activityFund') && patch.activityFund) {
             // 活動基金合併：ledger/orders 以 id union，避免舊裝置整包覆蓋洗掉帳目或訂單
@@ -3552,7 +3572,7 @@
       if (!ok) return;
       await persistPatch([
         'players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons',
-        'wantedBounty','wantedBounties','wantedNextAutoAt','wantedHistory','leaderBountyLog','playerBuffs','sectWars','sectVaultLogs','privateBounties',
+        'wantedBounty','wantedBounties','wantedNextAutoAt','wantedHistory','leaderBountyLog','playerBuffs','sectWars','sectVaultLogs','privateBounties','newsFeed',
         'badgeDefs','playerBadges','equippedBadges',
         'factionLeaders','factionInvites','factionLogs','snackBets','playerSpiritStones','playerDailyLoginClaimed','playerLoginStreaks','wealthGod','activityFund',
         'settings','season','adminAuth'
@@ -4082,7 +4102,8 @@
           amount: PRIVATE_BOUNTY_PRICE, createdAt: now,
           expiresAt: now + PRIVATE_BOUNTY_HOURS * 3600000, claimed: false, refunded: false
         });
-        patches.push('privateBounties');
+        pushNewsFeed('bounty', me.id, target.id, { amount: PRIVATE_BOUNTY_PRICE });
+        patches.push('privateBounties', 'newsFeed');
       } else if (itemId === 'title') {
         const sel = document.getElementById('bp-title-preset');
         buff.title = { text: (sel && sel.value) || TITLE_PRESETS[0], expiresAt: now + 30 * 86400000 };
@@ -4101,6 +4122,8 @@
         }
         const tBuff = ensurePlayerBuff(target.id);
         tBuff.funnyStamp = { text: funnyText, expiresAt: now + 48 * 3600000, fromSectName: target.id === me.id ? '自貼' : (getSectById(me.sectId)?.name || getDisplayName(me)) };
+        pushNewsFeed('funny', me.id, target.id, { text: funnyText });
+        patches.push('newsFeed');
       } else if (itemId === 'cleanse') {
         if (!getActiveFunnyText(me.id)) { toast('目前身上沒有幽默方印，不用洗白', 'error'); return; }
         buff.funnyStamp = null;
@@ -4111,6 +4134,24 @@
       toast(`已使用「${it?.name || itemId}」`, 'success');
       renderAll();
       renderBackpackModal();
+    }
+    function pushNewsFeed(type, actorId, targetId, extra = {}) {
+      if (!Array.isArray(appState.newsFeed)) appState.newsFeed = [];
+      appState.newsFeed.unshift({
+        id: uid('news'), type, actorId: actorId || '', targetId: targetId || '',
+        text: String(extra.text || ''), amount: Math.max(0, Math.round(Number(extra.amount) || 0)),
+        at: getNowMs()
+      });
+      appState.newsFeed = appState.newsFeed.slice(0, NEWS_FEED_MAX);
+    }
+    function formatNewsAgo(at) {
+      const diff = Math.max(0, getNowMs() - toMillis(at));
+      const mins = Math.floor(diff / 60000);
+      if (mins < 1) return '剛剛';
+      if (mins < 60) return `${mins} 分鐘前`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return `${hrs} 小時前`;
+      return `${Math.floor(hrs / 24)} 天前`;
     }
     function getActivePrivateBountyForTarget(pid) {
       const now = getNowMs();
@@ -6571,13 +6612,13 @@
           </div>`;
       }).join('') : `<div class="card-inset text-center text-xs text-zinc-500 py-4">尚無俠客資料</div>`;
 
-      const latestMatches = [...visibleMatches].sort((a, b) => getMatchTime(b) - getMatchTime(a)).slice(0, 3);
-      const latestEvents = appState.events.filter(e => e.status === 'open' || e.status === 'active').slice(0, 2);
-      const feedHtml = [
-        ...latestEvents.map(ev => {
+      const pinnedEvents = appState.events.filter(e => e.status === 'open' || e.status === 'active');
+      const pinnedWars = (appState.sectWars || []).filter(isActiveSectWar);
+      const pinnedHtml = [
+        ...pinnedEvents.map(ev => {
           const pct = ev.max > 0 ? Math.min(100, Math.round((ev.participants.length / ev.max) * 100)) : 0;
           return `
-          <button type="button" class="card-inset w-full text-left space-y-1.5 cursor-pointer hover:border-zinc-500 transition" onclick="openEventDetail('${jsArg(ev.id)}')">
+          <button type="button" class="card-inset w-full text-left space-y-1.5 cursor-pointer transition" style="border-color:rgba(251,191,36,.55);background:rgba(251,191,36,.05)" onclick="openEventDetail('${jsArg(ev.id)}')">
             <div class="flex items-center justify-between gap-2">
               <div class="min-w-0"><div class="text-xs font-extrabold text-white truncate">${esc(ev.title)}</div><div class="text-[10px] text-zinc-500 mt-0.5">${eventTypeLabel(ev.type)}・已報名 ${ev.participants.length}${ev.max > 0 ? ` / ${ev.max}` : ''}</div></div>
               <span class="pill-tag py-0 text-[10px] ${ev.status === 'open' ? 'border-emerald-500/60 text-emerald-300' : 'border-white text-white'} shrink-0">${eventStatusLabel(ev.status)}</span>
@@ -6585,24 +6626,47 @@
             ${ev.max > 0 ? `<div class="progress-track"><div class="progress-fill" style="width:${pct}%${pct >= 100 ? ';background:#dc2626' : ''}"></div></div>` : ''}
           </button>`;
         }),
-        ...latestMatches.map(m => {
-          const pA = getPlayerById(m.aId), pB = getPlayerById(m.bId), rec = getMatchRecordInfo(m);
-          const winner = m.scoreA > m.scoreB ? pA : (m.scoreB > m.scoreA ? pB : null);
-          const when = new Date(getMatchTime(m)).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+        ...pinnedWars.map(w => {
+          const sA = getSectById(w.sectAId), sB = getSectById(w.sectBId);
           return `
-            <button type="button" class="card-inset w-full text-left space-y-1 cursor-pointer hover:border-zinc-500 transition" onclick="openMatchDetail('${jsArg(m.id)}')">
-              <div class="flex items-center justify-between gap-2">
-                <div class="min-w-0 flex items-center flex-wrap gap-1.5 text-xs">
-                  <span class="font-bold text-white truncate max-w-[110px]">${esc(pA?.name || '已刪')}</span>
-                  <span class="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[11px] font-black text-white tabular-nums">${m.scoreA}:${m.scoreB}</span>
-                  <span class="font-bold text-white truncate max-w-[110px]">${esc(pB?.name || '已刪')}</span>
-                </div>
-                <span class="pill-tag py-0 text-[10px] shrink-0 ${rec.isDouble ? 'border-emerald-500/50 text-emerald-300' : 'border-red-600/60 text-red-300'}">${esc(rec.badgeText)}</span>
-              </div>
-              <div class="text-[10px] text-zinc-500 tabular-nums">${esc(when)}${winner ? `・勝者 ${esc(getDisplayName(winner))}` : ''}</div>
-            </button>`;
+          <button type="button" class="card-inset w-full text-left cursor-pointer transition" style="border-color:rgba(96,165,250,.55);background:rgba(96,165,250,.05)" onclick="setEventsCategory('wars');navigate('events')">
+            <div class="text-xs font-extrabold text-white truncate">${esc(sA?.name || '甲方')} vs ${esc(sB?.name || '乙方')}</div>
+            <div class="text-[10px] text-zinc-500 mt-0.5">暗牌對賭進行中${w.wager ? `・賭注 ${w.wager} 靈石` : ''}</div>
+          </button>`;
         })
-      ].join('') || `<div class="card-inset text-center text-xs text-zinc-500 py-4">暫無最新動態</div>`;
+      ].join('');
+      const newsItems = [
+        ...(Array.isArray(appState.newsFeed) ? appState.newsFeed : []).map(n => ({ kind: n.type, at: toMillis(n.at), n })),
+        ...[...visibleMatches].sort((a, b) => getMatchTime(b) - getMatchTime(a)).slice(0, 10).map(m => ({ kind: 'match', at: getMatchTime(m), m }))
+      ].sort((a, b) => b.at - a.at).slice(0, 9);
+      const newsRowsHtml = newsItems.map(item => {
+        const ago = `<span class="text-[10px] text-zinc-500 shrink-0 tabular-nums">${formatNewsAgo(item.at)}</span>`;
+        if (item.kind === 'funny') {
+          const actor = getPlayerById(item.n.actorId), target = getPlayerById(item.n.targetId);
+          const actorName = actor ? getDisplayName(actor) : '有人';
+          const targetName = target ? getDisplayName(target) : '已刪俠客';
+          const line = item.n.actorId && item.n.actorId === item.n.targetId
+            ? `<b class="text-white">${esc(actorName)}</b> 給自己蓋了幽默方印「${esc(item.n.text)}」`
+            : `<b class="text-white">${esc(actorName)}</b> 對 <b class="text-white">${esc(targetName)}</b> 蓋了幽默方印「${esc(item.n.text)}」`;
+          return `<div class="flex items-start justify-between gap-2 text-xs text-zinc-300 leading-relaxed"><span class="min-w-0"><span style="display:inline-block;border:1.5px dashed #fafafa;color:#fafafa;border-radius:3px;padding:0 4px;font-size:11px;font-weight:900;letter-spacing:1px;transform:rotate(-6deg)">${esc(item.n.text)}</span> ${line}</span>${ago}</div>`;
+        }
+        if (item.kind === 'bounty') {
+          const actor = getPlayerById(item.n.actorId), target = getPlayerById(item.n.targetId);
+          const actorName = actor ? getDisplayName(actor) : '有人';
+          const targetName = target ? getDisplayName(target) : '已刪俠客';
+          return `<div class="flex items-start justify-between gap-2 text-xs text-zinc-300 leading-relaxed"><span class="min-w-0"><span style="display:inline-block;border:1px solid rgba(248,113,113,.8);color:#f87171;border-radius:6px;padding:0 5px;font-size:11px;font-weight:900">賞</span> <b class="text-white">${esc(actorName)}</b> 發放私人懸賞令，懸賞 <b class="text-white">${esc(targetName)}</b> ${item.n.amount || PRIVATE_BOUNTY_PRICE} 靈石</span>${ago}</div>`;
+        }
+        const m = item.m;
+        const pA = getPlayerById(m.aId), pB = getPlayerById(m.bId);
+        const nameA = pA ? getDisplayName(pA) : '已刪', nameB = pB ? getDisplayName(pB) : '已刪';
+        const line = m.scoreA === m.scoreB
+          ? `<b class="text-white">${esc(nameA)}</b> ${m.scoreA} : ${m.scoreB} <b class="text-white">${esc(nameB)}</b>`
+          : `<b class="text-white">${esc(m.scoreA > m.scoreB ? nameA : nameB)}</b> ${Math.max(m.scoreA, m.scoreB)} : ${Math.min(m.scoreA, m.scoreB)} 擊敗 <b class="text-white">${esc(m.scoreA > m.scoreB ? nameB : nameA)}</b>`;
+        return `<button type="button" class="w-full text-left bg-transparent border-0 p-0 cursor-pointer flex items-start justify-between gap-2 text-xs text-zinc-300 leading-relaxed" onclick="openMatchDetail('${jsArg(m.id)}')"><span class="min-w-0">⚔ ${line}</span>${ago}</button>`;
+      }).join('');
+      const feedHtml = (pinnedHtml || newsRowsHtml)
+        ? `${pinnedHtml}${newsRowsHtml ? `<div class="${pinnedHtml ? 'border-t border-zinc-800 pt-2.5 ' : ''}space-y-2.5">${newsRowsHtml}</div>` : ''}`
+        : `<div class="card-inset text-center text-xs text-zinc-500 py-4">暫無最新消息</div>`;
 
       let factionInviteCardHtml = '';
       if (me && getPlayerFaction(me) === 'none') {
@@ -6645,7 +6709,7 @@
           </div>
           <div class="card space-y-2.5">
             <div class="flex items-center justify-between gap-2">
-              <h2 class="text-sm font-black text-white m-0"><i class="fa-solid fa-bolt mr-1.5 text-zinc-400"></i>${isEn ? 'Events & Matches' : '熱門活動 / 最新戰報'}</h2>
+              <h2 class="text-sm font-black text-white m-0"><i class="fa-solid fa-bolt mr-1.5 text-zinc-400"></i>${isEn ? 'Latest News' : '最新消息'}</h2>
               <button type="button" class="text-[11px] font-bold text-zinc-400 hover:text-white bg-transparent border-0 p-0 cursor-pointer" onclick="navigate('matches')">${isEn ? 'All Matches' : '全部戰報'} <i class="fa-solid fa-chevron-right text-[10px]"></i></button>
             </div>
             <div class="space-y-2">${feedHtml}</div>
@@ -10077,7 +10141,8 @@
         const b = ensurePlayerBuff(target.id);
         b.funnyStamp = { text: preset || FUNNY_PRESETS[0], expiresAt: now + 48 * 3600000, fromSectName: sect.name };
         sect.dailyFunnyCount = (sect.dailyFunnyCount || 0) + 1;
-        patches.push('playerBuffs');
+        pushNewsFeed('funny', currentPlayerId || '', target.id, { text: preset || FUNNY_PRESETS[0] });
+        patches.push('playerBuffs', 'newsFeed');
       } else if (itemId === 'cleanse') {
         if (!target) { showErr('目前無須洗白的成員'); return; }
         const b = ensurePlayerBuff(target.id); b.funnyStamp = null; b.funnyImmuneUntil = now + 48 * 3600000; patches.push('playerBuffs');
@@ -10085,7 +10150,8 @@
         if (!target) { showErr('請選擇非本派目標'); return; }
         if (getActivePrivateBountyForTarget(target.id)) { showErr('此目標目前已掛有進行中的私人懸賞令'); return; }
         appState.privateBounties.push({ id: uid('pb'), issuerId: currentPlayerId || '', issuerSectId: sect.id, targetId: target.id, amount: PRIVATE_BOUNTY_PRICE, createdAt: now, expiresAt: now + PRIVATE_BOUNTY_HOURS * 3600000, claimed: false, refunded: false });
-        patches.push('privateBounties');
+        pushNewsFeed('bounty', currentPlayerId || '', target.id, { amount: PRIVATE_BOUNTY_PRICE });
+        patches.push('privateBounties', 'newsFeed');
       }
 
       sect.silver = Math.max(0, (sect.silver || 0) - it.price);
@@ -11085,7 +11151,7 @@
         if (!Object.prototype.hasOwnProperty.call(parsedObj, 'factionLeaders') && prevFactionLeaders) appState.factionLeaders = prevFactionLeaders;
         if (!Object.prototype.hasOwnProperty.call(parsedObj, 'factionInvites') && prevFactionInvites?.length) appState.factionInvites = prevFactionInvites;
         if (!Object.prototype.hasOwnProperty.call(parsedObj, 'factionLogs') && prevFactionLogs?.length) appState.factionLogs = prevFactionLogs;
-        await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons','wantedBounty','wantedBounties','wantedHistory','leaderBountyLog','playerBuffs','sectWars','sectVaultLogs','privateBounties','badgeDefs','playerBadges','equippedBadges','factionLeaders','factionInvites','factionLogs','settings','season']);
+        await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons','wantedBounty','wantedBounties','wantedHistory','leaderBountyLog','playerBuffs','sectWars','sectVaultLogs','privateBounties','newsFeed','badgeDefs','playerBadges','equippedBadges','factionLeaders','factionInvites','factionLogs','settings','season']);
         toast('已成功匯入備份檔', 'success'); renderAll();
       } catch (_) { toast('匯入失敗：JSON 格式錯誤', 'error'); } finally { input.value = ''; }
     }
@@ -11111,7 +11177,7 @@
         if (!Object.prototype.hasOwnProperty.call(safeObj, 'factionLeaders') && prevFactionLeaders) appState.factionLeaders = prevFactionLeaders;
         if (!Object.prototype.hasOwnProperty.call(safeObj, 'factionInvites') && prevFactionInvites?.length) appState.factionInvites = prevFactionInvites;
         if (!Object.prototype.hasOwnProperty.call(safeObj, 'factionLogs') && prevFactionLogs?.length) appState.factionLogs = prevFactionLogs;
-        await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons','wantedBounty','wantedBounties','wantedHistory','leaderBountyLog','playerBuffs','sectWars','sectVaultLogs','privateBounties','badgeDefs','playerBadges','equippedBadges','factionLeaders','factionInvites','factionLogs','settings','season']);
+        await persistPatch(['players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons','wantedBounty','wantedBounties','wantedHistory','leaderBountyLog','playerBuffs','sectWars','sectVaultLogs','privateBounties','newsFeed','badgeDefs','playerBadges','equippedBadges','factionLeaders','factionInvites','factionLogs','settings','season']);
         toast('已還原自動快照', 'success'); renderAll();
       } catch (_) { toast('快照損毀，還原失敗', 'error'); }
     }
