@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270102-63">
+  <meta name="app-build" content="20270102-65">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <script>
     // manifest / 圖示只在正式網站 (http/https) 載入；本機 file:// 開啟時跳過，避免 CORS 錯誤
@@ -1370,6 +1370,11 @@
     <div class="modal-panel modal-md space-y-3.5" id="modal-sect-backpack-body"></div>
   </div>
 
+  <!-- 我的錢包明細 -->
+  <div id="modal-wallet" class="modal-backdrop hidden" onclick="if(event.target===this)closeModal('modal-wallet')">
+    <div class="modal-panel modal-md space-y-3.5" id="modal-wallet-body"></div>
+  </div>
+
   <!-- 4. 戰報詳情 -->
   <div id="modal-match" class="modal-backdrop hidden" onclick="if(event.target===this)closeModal('modal-match')">
     <div class="modal-panel modal-md space-y-4" id="modal-match-body"></div>
@@ -1714,7 +1719,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270102-63';
+    const APP_BUILD = '20270102-65';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -2039,6 +2044,7 @@
         playerBadges: {},
         equippedBadges: {},
         playerSpiritStones: {},
+        playerStoneLogs: {},
         playerDailyLoginClaimed: {},
         playerLoginStreaks: {},
         playerPresence: {},
@@ -2762,6 +2768,19 @@
 
       const privateBounties = Array.isArray(src.privateBounties) ? src.privateBounties.filter(pb => pb && pb.id && pb.targetId) : [];
 
+      const playerStoneLogs = {};
+      if (src.playerStoneLogs && typeof src.playerStoneLogs === 'object') {
+        Object.keys(src.playerStoneLogs).forEach(pid => {
+          const arr = Array.isArray(src.playerStoneLogs[pid]) ? src.playerStoneLogs[pid] : [];
+          const seen = new Set();
+          playerStoneLogs[String(pid)] = arr
+            .filter(e => e && e.id && !seen.has(String(e.id)) && seen.add(String(e.id)))
+            .map(e => ({ id: String(e.id), delta: Math.round(Number(e.delta) || 0), label: String(e.label || ''), at: toMillis(e.at) }))
+            .filter(e => e.delta !== 0)
+            .sort((a, b) => b.at - a.at).slice(0, 100);
+        });
+      }
+
       const newsFeed = Array.isArray(src.newsFeed) ? src.newsFeed
         .filter(n => n && n.id && (n.type === 'funny' || n.type === 'bounty'))
         .map(n => ({
@@ -3057,7 +3076,7 @@
         players, sects, matches, pendingReports, sectApplications, sectInvites, events, pastSeasons,
         wantedBounty, wantedBounties, wantedNextAutoAt, wantedHistory, leaderBountyLog, playerBuffs, sectWars, sectVaultLogs, privateBounties, newsFeed,
         badgeDefs, playerBadges, equippedBadges,
-        factionLeaders, factionInvites, factionLogs, snackBets, playerSpiritStones, playerDailyLoginClaimed, playerLoginStreaks, playerPresence, wealthGod, activityFund,
+        factionLeaders, factionInvites, factionLogs, snackBets, playerSpiritStones, playerStoneLogs, playerDailyLoginClaimed, playerLoginStreaks, playerPresence, wealthGod, activityFund,
         settings: mergedSettings, season, adminAuth, stateRev, lastWriteAt
       };
     }
@@ -3358,6 +3377,7 @@
     }
 
     async function persistPatch(fields) {
+      if (Array.isArray(fields) && fields.includes('playerSpiritStones') && !fields.includes('playerStoneLogs')) fields = [...fields, 'playerStoneLogs'];
       saveLocalState();
       recalcAll();
       if (appState.settings?.maintenanceEnabled && !isAdmin) {
@@ -3387,7 +3407,7 @@
           return { ...ev, bracketRounds: roundsObj };
         });
       }
-      if ((fields.includes('wantedHistory') && Array.isArray(patch.wantedHistory)) || (fields.includes('wantedBounties') && Array.isArray(patch.wantedBounties)) || (fields.includes('activityFund') && patch.activityFund) || (fields.includes('newsFeed') && Array.isArray(patch.newsFeed))) {
+      if ((fields.includes('wantedHistory') && Array.isArray(patch.wantedHistory)) || (fields.includes('wantedBounties') && Array.isArray(patch.wantedBounties)) || (fields.includes('activityFund') && patch.activityFund) || (fields.includes('newsFeed') && Array.isArray(patch.newsFeed)) || (fields.includes('playerStoneLogs') && patch.playerStoneLogs)) {
         try {
           const cloudSnap = await fbDocRef.get({ source: 'server' });
           const cloudData = cloudSnap.exists ? (cloudSnap.data() || {}) : {};
@@ -3436,6 +3456,19 @@
               .forEach(n => { if (n && n.id) newsById.set(String(n.id), n); });
             patch.newsFeed = [...newsById.values()].sort((a, b) => toMillis(b.at) - toMillis(a.at)).slice(0, NEWS_FEED_MAX);
             appState.newsFeed = patch.newsFeed;
+          }
+          if (fields.includes('playerStoneLogs') && patch.playerStoneLogs) {
+            // 錢包明細合併：每人以 id union，避免舊裝置整包覆蓋洗掉別人的明細
+            const cloudLogs = (cloudData.playerStoneLogs && typeof cloudData.playerStoneLogs === 'object') ? cloudData.playerStoneLogs : {};
+            const mergedLogs = {};
+            [...Object.keys(cloudLogs), ...Object.keys(patch.playerStoneLogs)].forEach(pid => {
+              const byId = new Map();
+              [...(Array.isArray(cloudLogs[pid]) ? cloudLogs[pid] : []), ...(Array.isArray(patch.playerStoneLogs[pid]) ? patch.playerStoneLogs[pid] : [])]
+                .forEach(e => { if (e && e.id) byId.set(String(e.id), e); });
+              mergedLogs[pid] = [...byId.values()].sort((a, b) => toMillis(b.at) - toMillis(a.at)).slice(0, 100);
+            });
+            patch.playerStoneLogs = mergedLogs;
+            appState.playerStoneLogs = mergedLogs;
           }
           if (fields.includes('activityFund') && patch.activityFund) {
             // 活動基金合併：ledger/orders 以 id union，避免舊裝置整包覆蓋洗掉帳目或訂單
@@ -3672,7 +3705,7 @@
         'players','sects','matches','pendingReports','sectApplications','sectInvites','events','pastSeasons',
         'wantedBounty','wantedBounties','wantedNextAutoAt','wantedHistory','leaderBountyLog','playerBuffs','sectWars','sectVaultLogs','privateBounties','newsFeed',
         'badgeDefs','playerBadges','equippedBadges',
-        'factionLeaders','factionInvites','factionLogs','snackBets','playerSpiritStones','playerDailyLoginClaimed','playerLoginStreaks','wealthGod','activityFund',
+        'factionLeaders','factionInvites','factionLogs','snackBets','playerSpiritStones','playerStoneLogs','playerDailyLoginClaimed','playerLoginStreaks','wealthGod','activityFund',
         'settings','season','adminAuth'
       ]);
       toast('已推送至雲端', 'success');
@@ -3873,6 +3906,46 @@
     }
     // 財神期間個人靈石無限：支出不扣底層餘額、不受餘額限制；卸任後自動恢復原餘額
     function formatPlayerStones(pid) { return isWealthGod(pid) ? '∞' : String(getPlayerSpiritStones(pid)); }
+    // 錢包明細：所有個人靈石增減在源頭記一筆（財神無限期間支出不扣底層餘額，不記支出）
+    function addStoneLog(pid, delta, label) {
+      const d = Math.round(Number(delta) || 0);
+      if (!pid || !d) return;
+      if (!appState.playerStoneLogs || typeof appState.playerStoneLogs !== 'object') appState.playerStoneLogs = {};
+      if (!Array.isArray(appState.playerStoneLogs[pid])) appState.playerStoneLogs[pid] = [];
+      appState.playerStoneLogs[pid].unshift({ id: uid('sl'), delta: d, label: String(label || '靈石異動'), at: Math.round(getNowMs()) });
+      appState.playerStoneLogs[pid] = appState.playerStoneLogs[pid].slice(0, 100);
+    }
+    function openWalletModal() {
+      const me = getPlayerById(currentPlayerId);
+      if (!me) { openAuthModal('login'); return; }
+      const logs = (Array.isArray(appState.playerStoneLogs?.[me.id]) ? appState.playerStoneLogs[me.id] : [])
+        .slice().sort((a, b) => toMillis(b.at) - toMillis(a.at));
+      const fmtAt = at => {
+        const d = new Date(toMillis(at));
+        const today = new Date(getNowMs());
+        const sameDay = d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth() && d.getDate() === today.getDate();
+        const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        return sameDay ? `今天 ${hm}` : `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
+      };
+      $('modal-wallet-body').innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-base font-black text-white m-0"><i class="fa-solid fa-wallet mr-1.5" style="color:#4ade80"></i>我的錢包</h3>
+          <button type="button" class="modal-close" onclick="closeModal('modal-wallet')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="flex items-center justify-between gap-2 rounded-xl px-3.5 py-3" style="border:1px solid rgba(74,222,128,.6);background:rgba(74,222,128,.05)">
+          <span class="text-xs text-zinc-400">個人靈石餘額</span>
+          <span class="font-black tabular-nums text-lg" style="color:#4ade80">${formatPlayerStones(me.id)} 靈石</span>
+        </div>
+        ${isWealthGod(me.id) ? '<p class="text-[11px] m-0" style="color:#fde68a">財神期間靈石無限（∞），支出不扣餘額。</p>' : ''}
+        <div class="space-y-2 max-h-[50vh] overflow-y-auto pr-1">
+          ${logs.length ? logs.map(e => `
+            <div class="flex items-center justify-between gap-3 text-[13px]">
+              <span class="min-w-0">${esc(e.label)} <span class="text-zinc-500 text-[11px]">${fmtAt(e.at)}</span></span>
+              <b class="tabular-nums shrink-0" style="color:${e.delta > 0 ? '#4ade80' : '#f87171'}">${e.delta > 0 ? '+' : ''}${e.delta}</b>
+            </div>`).join('') : '<p class="text-xs text-zinc-400 m-0 text-center py-4">還沒有明細紀錄。明細從現在開始記，之後每一筆靈石進出都會出現在這裡。</p>'}
+        </div>`;
+      $('modal-wallet').classList.remove('hidden');
+    }
     function canViewPlayerWallet(pid) {
       return !!(pid && (isAdmin || currentPlayerId === pid));
     }
@@ -3903,6 +3976,7 @@
         }
         const cur = getPlayerSpiritStones(pid);
         appState.playerSpiritStones[pid] = cur + DAILY_LOGIN_SPIRIT_STONES;
+        addStoneLog(pid, DAILY_LOGIN_SPIRIT_STONES, '每日登入獎勵');
         appState.playerDailyLoginClaimed[pid] = dk;
         if (!appState.playerLoginStreaks || typeof appState.playerLoginStreaks !== 'object') appState.playerLoginStreaks = {};
         const prevStreak = appState.playerLoginStreaks[pid] || { lastDate: '', streak: 0, best: 0 };
@@ -3946,7 +4020,7 @@
       const cur = getPlayerSpiritStones(pid);
       if (!isWealthGod(pid) && cur < amt) { toast(`個人靈石不足（目前僅餘 ${cur} 靈石）`, 'error'); return; }
       if (!appState.playerSpiritStones || typeof appState.playerSpiritStones !== 'object') appState.playerSpiritStones = {};
-      if (!isWealthGod(pid)) appState.playerSpiritStones[pid] = cur - amt;
+      if (!isWealthGod(pid)) { appState.playerSpiritStones[pid] = cur - amt; addStoneLog(pid, -amt, `貢獻門派靈石（${s.name}）`); }
       s.silver = (s.silver || 0) + amt;
       addVaultLog(s, amt, `成員貢獻靈石（${p.name}）`, p.name, 'contribute');
       await persistPatch(['playerSpiritStones', 'sects', 'sectVaultLogs']);
@@ -4165,11 +4239,11 @@
             ${action}
           </div>` };
       }).filter(Boolean);
-      const bpSection = (cat, label, color) => {
+      const bpSection = (cat, label, color, border) => {
         const list = rowObjs.filter(r => r.group === cat);
-        return list.length ? `<div class="text-xs font-black pt-1" style="color:${color}">${label}</div>` + list.map(r => r.html).join('') : '';
+        return list.length ? `<div class="text-xs font-black rounded-lg px-2.5 py-1.5 mt-1" style="color:${color};border:1px solid ${border};background:#111113">${label}</div>` + list.map(r => r.html).join('') : '';
       };
-      const rows = bpSection('ranked', '⚔ 戰鬥道具', '#f87171') + bpSection('fun', '🎭 娛樂道具', '#facc15');
+      const rows = bpSection('ranked', '戰鬥道具', '#f87171', 'rgba(248,113,113,.55)') + bpSection('fun', '娛樂道具', '#facc15', 'rgba(250,204,21,.55)');
       body.innerHTML = `
         <div class="flex items-center justify-between gap-2">
           <h3 class="text-base font-black text-white m-0 flex items-center gap-2">${backpackIconSvg(24)}我的背包</h3>
@@ -4177,7 +4251,7 @@
         </div>
         <div class="flex items-center justify-between gap-2 text-xs">
           <span class="text-zinc-400">買了先存背包，想用再啟用，不會自動用掉。</span>
-          <span class="pill-tag personal-stones-glow font-black tabular-nums shrink-0"><i class="fa-solid fa-wallet mr-1"></i>${formatPlayerStones(me.id)} 靈石</span>
+          <button type="button" class="pill-tag personal-stones-glow font-black tabular-nums shrink-0 cursor-pointer" title="查看靈石進出明細" onclick="closeModal('modal-backpack');openWalletModal()"><i class="fa-solid fa-wallet mr-1"></i>${formatPlayerStones(me.id)} 靈石</button>
         </div>
         ${rows || `<div class="card-inset text-center space-y-2.5 py-5">
           <div>${backpackIconSvg(44)}</div>
@@ -4786,6 +4860,7 @@
       if (amount <= 0) { toast('請輸入靈石數量', 'error'); return; }
       if (!appState.playerSpiritStones || typeof appState.playerSpiritStones !== 'object') appState.playerSpiritStones = {};
       appState.playerSpiritStones[pid] = getPlayerSpiritStones(pid) + amount;
+      addStoneLog(pid, amount, `收到財神紅包${note ? `・${note}` : ''}`);
       const wg = ensureWealthGodState();
       wg.gifts.push({ id: uid('wg'), toId: pid, toName: target.name, amount, note, byName: wealthGodActorName(), at: Math.round(getNowMs()) });
       wg.gifts = wg.gifts.slice(-100);
@@ -4850,6 +4925,7 @@
       rp.remaining = Math.max(0, (rp.remaining || rp.total) - amount);
       if (!appState.playerSpiritStones || typeof appState.playerSpiritStones !== 'object') appState.playerSpiritStones = {};
       appState.playerSpiritStones[currentPlayerId] = getPlayerSpiritStones(currentPlayerId) + amount;
+      addStoneLog(currentPlayerId, amount, '找到藏紅包');
       await persistPatch(['playerSpiritStones', 'wealthGod']);
       const left = rp.count - rp.claims.length;
       toast(left > 0 ? `找到藏紅包！+${amount} 個人靈石・${rp.blessing}（還剩 ${left} 份，紅包又躲起來了）` : `找到最後一份藏紅包！+${amount} 個人靈石・${rp.blessing}`, 'success');
@@ -4940,6 +5016,7 @@
       rain.claims.push({ pid: currentPlayerId, name: getPlayerById(currentPlayerId).name, coins, at: Math.round(getNowMs()) });
       if (!appState.playerSpiritStones || typeof appState.playerSpiritStones !== 'object') appState.playerSpiritStones = {};
       appState.playerSpiritStones[currentPlayerId] = getPlayerSpiritStones(currentPlayerId) + coins;
+      addStoneLog(currentPlayerId, coins, '仙女散花金幣');
       await persistPatch(['playerSpiritStones', 'wealthGod']);
       toast(`仙女散花結束：點到 ${coins} 顆金幣，+${coins} 個人靈石`, 'success');
       renderAll();
@@ -6366,7 +6443,9 @@
           appState.playerSpiritStones = {};
         }
         appState.playerSpiritStones[winner.id] = getPlayerSpiritStones(winner.id) + MATCH_WIN_SPIRIT_STONES;
+        addStoneLog(winner.id, MATCH_WIN_SPIRIT_STONES, `比賽勝利（vs ${getDisplayName(loser)}）`);
         appState.playerSpiritStones[loser.id] = getPlayerSpiritStones(loser.id) + MATCH_LOSS_SPIRIT_STONES;
+        addStoneLog(loser.id, MATCH_LOSS_SPIRIT_STONES, `比賽落敗（vs ${getDisplayName(winner)}）`);
         snap.spiritStonesA = aWon ? MATCH_WIN_SPIRIT_STONES : MATCH_LOSS_SPIRIT_STONES;
         snap.spiritStonesB = aWon ? MATCH_LOSS_SPIRIT_STONES : MATCH_WIN_SPIRIT_STONES;
         patches.push('playerSpiritStones');
@@ -6759,7 +6838,7 @@
                   ${vv ? `<span class="inline-flex items-center gap-1 text-[11px] text-zinc-400 tabular-nums">VV ID:${esc(vv)} <button type="button" class="text-zinc-400 hover:text-white bg-transparent border-0 p-0 cursor-pointer" title="複製 VV ID" onclick="copyText('${jsArg(vv)}')"><i class="fa-regular fa-copy text-[11px]"></i></button></span>` : ''}
                   ${buffPills}
                 </div>
-                <div class="flex items-center flex-wrap gap-2.5"><span class="text-[11px] text-zinc-500"><i class="fa-solid fa-fire mr-1 text-orange-400"></i>${isEn ? `Logged in ${appState.playerLoginStreaks?.[me.id]?.streak || 0} day(s) in a row` : `連續登入 ${appState.playerLoginStreaks?.[me.id]?.streak || 0} 天`}</span><span class="pill-tag personal-stones-glow py-0 text-[11px] font-black tabular-nums"><i class="fa-solid fa-wallet mr-1"></i>${formatPlayerStones(me.id)} 靈石</span></div>
+                <div class="flex items-center flex-wrap gap-2.5"><span class="text-[11px] text-zinc-500"><i class="fa-solid fa-fire mr-1 text-orange-400"></i>${isEn ? `Logged in ${appState.playerLoginStreaks?.[me.id]?.streak || 0} day(s) in a row` : `連續登入 ${appState.playerLoginStreaks?.[me.id]?.streak || 0} 天`}</span><button type="button" class="pill-tag personal-stones-glow py-0 text-[11px] font-black tabular-nums cursor-pointer" title="查看靈石進出明細" onclick="openWalletModal()"><i class="fa-solid fa-wallet mr-1"></i>${formatPlayerStones(me.id)} 靈石</button></div>
               </div>
               <div class="text-right shrink-0">
                 <div class="text-2xl sm:text-3xl font-black text-white tabular-nums leading-none">${st.rating}</div>
@@ -7472,6 +7551,7 @@
         Object.keys(pTotals).forEach(pid => {
           const payout = Math.round((pTotals[pid] / winSum) * totalPool);
           appState.playerSpiritStones[pid] = getPlayerSpiritStones(pid) + payout;
+          addStoneLog(pid, payout, `競猜派彩「${b.title}」`);
         });
         Object.keys(sTotals).forEach(sid => {
           const sect = getSectById(sid);
@@ -7485,6 +7565,7 @@
         (b.entries || []).forEach(e => {
           if (e.playerId) {
             appState.playerSpiritStones[e.playerId] = getPlayerSpiritStones(e.playerId) + e.amount;
+            addStoneLog(e.playerId, e.amount, `競猜無人押中退還「${b.title}」`);
           } else if (e.sectId) {
             const sect = getSectById(e.sectId);
             if (!sect) return;
@@ -7513,6 +7594,7 @@
       (b.entries || []).forEach(e => {
         if (e.playerId) {
           appState.playerSpiritStones[e.playerId] = getPlayerSpiritStones(e.playerId) + e.amount;
+          addStoneLog(e.playerId, e.amount, `競猜流局退還「${b.title}」`);
         } else if (e.sectId) {
           const sect = getSectById(e.sectId);
           if (!sect) return;
@@ -7699,6 +7781,7 @@
       order.status = 'done';
       if (!appState.playerSpiritStones || typeof appState.playerSpiritStones !== 'object') appState.playerSpiritStones = {};
       appState.playerSpiritStones[order.pid] = getPlayerSpiritStones(order.pid) + order.stones;
+      addStoneLog(order.pid, order.stones, '活動基金買靈石包');
       fund.ledger.push({
         id: uid('fl'), at: Math.round(getNowMs()), delta: netWan,
         label: `${order.name}買 ${order.stones} 靈石禮包（實收）`, name: order.name, kind: 'pack'
@@ -7901,16 +7984,16 @@
           </button>
           ${shopPersonalOpen ? `
           ${personalHeader}
-          <button type="button" class="w-full text-left rounded-xl px-3.5 py-2.5 cursor-pointer" style="background:#111113;border:1px solid #27272a" onclick="toggleShopSection('battle')">
+          <button type="button" class="w-full text-left rounded-xl px-3.5 py-2.5 cursor-pointer" style="background:#111113;border:1px solid rgba(248,113,113,.55)" onclick="toggleShopSection('battle')">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-xs sm:text-sm font-black" style="color:#f87171">⚔ 戰鬥道具</span>
+              <span class="text-xs sm:text-sm font-black" style="color:#f87171">戰鬥道具</span>
               <span class="text-xs text-zinc-400 shrink-0">${personalItems.filter(it => it.category === 'ranked').length} 件 ${shopBattleOpen ? '▾' : '▸'}</span>
             </div>
           </button>
           ${shopBattleOpen ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 items-stretch">${battleCards}</div>` : ''}
-          <button type="button" class="w-full text-left rounded-xl px-3.5 py-2.5 cursor-pointer" style="background:#111113;border:1px solid #27272a" onclick="toggleShopSection('fun')">
+          <button type="button" class="w-full text-left rounded-xl px-3.5 py-2.5 cursor-pointer" style="background:#111113;border:1px solid rgba(250,204,21,.55)" onclick="toggleShopSection('fun')">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-xs sm:text-sm font-black" style="color:#facc15">🎭 娛樂道具</span>
+              <span class="text-xs sm:text-sm font-black" style="color:#facc15">娛樂道具</span>
               <span class="text-xs text-zinc-400 shrink-0">${personalItems.filter(it => it.category === 'fun').length} 件 ${shopFunOpen ? '▾' : '▸'}</span>
             </div>
           </button>
@@ -7953,7 +8036,7 @@
       if (!isWealthGod() && cur < it.price) { toast('個人靈石不足', 'error'); return; }
       const buff = ensurePlayerBuff(currentPlayerId);
       buff[d.field] = getBackpackCount(buff, itemId) + 1;
-      if (!isWealthGod()) appState.playerSpiritStones[currentPlayerId] = cur - it.price;
+      if (!isWealthGod()) { appState.playerSpiritStones[currentPlayerId] = cur - it.price; addStoneLog(currentPlayerId, -it.price, `購買${it.name}`); }
       await persistPatch(['playerSpiritStones', 'playerBuffs']);
       toast(`已購買「${it.name}」，已存入背包（持有 ×${getBackpackCount(buff, itemId)}）`, 'success');
       renderAll();
@@ -8587,6 +8670,7 @@
           pending.rewardedReporters[reporter] = true;
           if (!appState.playerSpiritStones || typeof appState.playerSpiritStones !== 'object') appState.playerSpiritStones = {};
           appState.playerSpiritStones[reporter] = getPlayerSpiritStones(reporter) + REPORT_VERIFY_BONUS_STONES;
+          addStoneLog(reporter, REPORT_VERIFY_BONUS_STONES, '回報戰績獎勵');
           extraPatches.push('playerSpiritStones');
           stoneMsg = `（回報獎勵 +${REPORT_VERIFY_BONUS_STONES} 靈石）`;
         }
@@ -8779,6 +8863,7 @@
       if (currentPlayerId && getPlayerById(currentPlayerId) && !r.rewardedConfirmers?.[currentPlayerId]) {
         if (!appState.playerSpiritStones || typeof appState.playerSpiritStones !== 'object') appState.playerSpiritStones = {};
         appState.playerSpiritStones[currentPlayerId] = getPlayerSpiritStones(currentPlayerId) + REPORT_VERIFY_BONUS_STONES;
+        addStoneLog(currentPlayerId, REPORT_VERIFY_BONUS_STONES, '核對戰績獎勵');
         if (!extraPatches.includes('playerSpiritStones')) extraPatches.push('playerSpiritStones');
         confirmStoneMsg = `（核對獎勵 +${REPORT_VERIFY_BONUS_STONES} 靈石）`;
       }
@@ -9119,7 +9204,7 @@
       const cur = getPlayerSpiritStones(me.id);
       if (!isWealthGod(me.id) && cur < amt) { toast(`個人靈石不足（目前僅餘 ${cur} 靈石）`, 'error'); return; }
       if (!appState.playerSpiritStones || typeof appState.playerSpiritStones !== 'object') appState.playerSpiritStones = {};
-      if (!isWealthGod(me.id)) appState.playerSpiritStones[me.id] = cur - amt;
+      if (!isWealthGod(me.id)) { appState.playerSpiritStones[me.id] = cur - amt; addStoneLog(me.id, -amt, '競猜下注'); }
       b.entries.push({ id: uid('be'), playerId: me.id, sectId: '', optionId, amount: amt, actorName: me.name, at: getNowMs() });
       await persistPatch(['snackBets', 'playerSpiritStones']);
       toast(`已下注 ${amt} 靈石！`, 'success');
@@ -9370,7 +9455,7 @@
       const cur = getPlayerSpiritStones(me.id);
       if (!isWealthGod(me.id) && cur < amt) { toast(`個人靈石不足（目前僅餘 ${cur} 靈石）`, 'error'); return; }
       if (!appState.playerSpiritStones || typeof appState.playerSpiritStones !== 'object') appState.playerSpiritStones = {};
-      if (!isWealthGod(me.id)) appState.playerSpiritStones[me.id] = cur - amt;
+      if (!isWealthGod(me.id)) { appState.playerSpiritStones[me.id] = cur - amt; addStoneLog(me.id, -amt, '競猜下注'); }
       b.entries.push({ id: uid('be'), playerId: me.id, sectId: '', optionId, amount: amt, actorName: me.name, at: getNowMs() });
       await persistPatch(['snackBets', 'playerSpiritStones']);
       toast(`已下注 ${amt} 靈石！`, 'success');
@@ -10523,6 +10608,7 @@
       if (issuer) {
         if (!appState.playerSpiritStones || typeof appState.playerSpiritStones !== 'object') appState.playerSpiritStones = {};
         appState.playerSpiritStones[issuer.id] = getPlayerSpiritStones(issuer.id) + amount;
+        addStoneLog(issuer.id, amount, '私人懸賞令取消退還');
         patches.push('playerSpiritStones');
         toast(`已取消懸賞，退還 ${amount} 靈石給${getDisplayName(issuer)}`, 'success');
       } else {
@@ -11141,7 +11227,7 @@
           for (let i = 0; i < 3; i++) { recalcAll(); const diff = targetRating - (playerStatsMap[p.id]?.rating ?? targetRating); if (!diff) break; p.ratingOffset = Math.max(-2000, Math.min(2000, p.ratingOffset + diff)); }
           recalcAll();
         }
-        appState.playerSpiritStones[p.id] = stonesVal;
+        { const _oldStones = getPlayerSpiritStones(p.id); appState.playerSpiritStones[p.id] = stonesVal; addStoneLog(p.id, stonesVal - _oldStones, '掌櫃調整靈石'); }
         if (pw) p.passHash = await hashPw(pw);
         if (oldSect && oldSect !== sectId) { const os = getSectById(oldSect); if (os && os.leaderId === p.id) { os.leaderId = ''; os.leaderAssignedAt = 0; patches.push('sects'); } }
         if (sectId) { appState.sectApplications = appState.sectApplications.filter(a => a.playerId !== p.id); appState.sectInvites = appState.sectInvites.filter(i => i.playerId !== p.id); patches.push('sectApplications', 'sectInvites'); }
@@ -11150,6 +11236,7 @@
         const newId = uid('p');
         appState.players.push({ id: newId, name, vvId: vv, customId: vv, vvName, sectId, passHash: await hashPw(pw), hasXiexiuStamp: hasXiexiu, hasZhengpaiStamp: hasZhengpai, claimedSectSubsidy: false, startupGrantClaimed: false, lastSectLeftAt: 0, autoLoginUids: [], createdAt: getNowMs() });
         appState.playerSpiritStones[newId] = stonesVal;
+        addStoneLog(newId, stonesVal, '新俠客初始靈石');
       }
       await persistPatch(patches); closeModal('modal-admin-player'); toast('已儲存俠客資料', 'success'); renderAll();
     }
@@ -11166,6 +11253,7 @@
         appState.players.forEach(p => {
           const cur = getPlayerSpiritStones(p.id);
           appState.playerSpiritStones[p.id] = mode === 'set' ? Math.max(0, rawAmt) : Math.max(0, cur + rawAmt);
+          addStoneLog(p.id, appState.playerSpiritStones[p.id] - cur, '掌櫃統一調整靈石');
         });
         await persistPatch(['playerSpiritStones']);
         toast(`已為全體 ${appState.players.length} 位俠客${verb} 靈石！`, 'success');
@@ -11175,6 +11263,7 @@
         const cur = getPlayerSpiritStones(p.id);
         const next = mode === 'set' ? Math.max(0, rawAmt) : Math.max(0, cur + rawAmt);
         appState.playerSpiritStones[p.id] = next;
+        addStoneLog(p.id, next - cur, '掌櫃調整靈石');
         await persistPatch(['playerSpiritStones']);
         toast(`已將「${getDisplayName(p)}」的個人靈石更新為 ${next} 靈石！`, 'success');
       }
@@ -11524,7 +11613,7 @@
       openSectInviteModal, submitSectInvite, acceptSectInvite, rejectSectInvite, cancelSectInvite,
       kickSectMember, abdicateLeader, leaveMySect, disbandSect, purgeOrphanSectRecords, openSectDetailModal,
       toggleSnackBetLock, settleSnackBet, cancelSnackBet, deleteSnackBet, createEventSnackBet, placeEventSnackBet,
-      contributeSpiritStonesToSect, buyPersonalShopItem, openBackpackModal, toggleArmBackpackItem, useBackpackItem, openSectBackpackModal,
+      contributeSpiritStonesToSect, buyPersonalShopItem, openBackpackModal, openWalletModal, toggleArmBackpackItem, useBackpackItem, openSectBackpackModal,
       openShopBuyModal, confirmShopBuy, refundPrivateBounty, cancelPrivateBountyByAdmin,
       openWarCreateModal, submitCreateWar, respondWarRaise, openWarLineupModal, submitWarLineup,
       useFogInWar, useSpyInWar, revealSectWar, openWarSwapModal, confirmWarSwap, setWarGameWinner, settleSectWar, cancelSectWar,
