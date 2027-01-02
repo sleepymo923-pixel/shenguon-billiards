@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270102-62">
+  <meta name="app-build" content="20270102-63">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <script>
     // manifest / 圖示只在正式網站 (http/https) 載入；本機 file:// 開啟時跳過，避免 CORS 錯誤
@@ -1714,7 +1714,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270102-62';
+    const APP_BUILD = '20270102-63';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -4995,7 +4995,7 @@
       }).join('');
       host.innerHTML = `<div class="coin-rain-title">
           <div class="text-2xl sm:text-3xl font-black" style="color:#fde047;text-shadow:0 0 12px rgba(250,204,21,0.8)">仙女散花</div>
-          <div class="text-xs font-bold text-amber-100 mt-1">${esc(rain.byName)} 賜福・每點到一顆金幣領 1 靈石</div>
+          <div class="text-xs font-bold text-amber-100 mt-1">${esc(getDisplayName(appState.factionLeaders?.wealthGodId) || rain.byName)} 賜福・每點到一顆金幣領 1 靈石</div>
           <div id="coin-rain-counter" class="text-sm font-black text-white mt-1.5 tabular-nums">已點到 ${coinRainLocalCount} 顆・${coinRainLocalCount} 靈石</div>
         </div>${coins}`;
       document.body.appendChild(host);
@@ -5017,7 +5017,7 @@
       host = document.createElement('div');
       host.id = 'gift-popup-host';
       host.className = 'gift-popup-overlay';
-      host.innerHTML = `<div class="text-sm font-black" style="color:#fde68a;text-shadow:0 0 10px rgba(250,204,21,0.7)">${esc(gift.byName || '財神')} 發紅包給你</div>
+      host.innerHTML = `<div class="text-sm font-black" style="color:#fde68a;text-shadow:0 0 10px rgba(250,204,21,0.7)">${esc(getDisplayName(appState.factionLeaders?.wealthGodId) || gift.byName || '財神')} 發紅包給你</div>
         <button type="button" class="gift-popup-env" onclick="openGiftPopup(this,event)" aria-label="打開紅包">
           <svg viewBox="0 0 30 42" width="170" height="238"><rect x="1" y="1" width="28" height="40" rx="3" fill="rgba(127,29,29,0.55)" stroke="#f87171" stroke-width="1.2"/><path d="M1 3 L15 16 L29 3" fill="none" stroke="#f87171" stroke-width="1"/><path class="gift-flap" d="M1 3 L15 16 L29 3" fill="rgba(127,29,29,0.85)" stroke="#facc15" stroke-width="0.8" style="display:none"/><circle cx="15" cy="26" r="7" fill="rgba(250,204,21,0.15)" stroke="#facc15" stroke-width="1"/><text x="15" y="29.5" text-anchor="middle" font-size="8" font-weight="900" fill="#fde68a">福</text></svg>
         </button>
@@ -8008,7 +8008,7 @@
               return `
                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs py-1.5 border-t border-zinc-800/80">
                   <div class="min-w-0">
-                    <span class="font-bold text-white">${esc(target?.name || '已刪')}</span>
+                    <span class="font-bold text-white">${esc(getDisplayName(target) || '已刪')}</span>
                     <span class="text-zinc-400 ml-1">・委託：${esc(issuer?.name || '未知')}・賞金 <strong class="text-emerald-400 tabular-nums">${pb.amount} 靈石</strong></span>
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
@@ -8140,9 +8140,9 @@
                   <div class="rounded-lg px-2.5 py-2 bg-zinc-900 border border-zinc-800 flex flex-wrap items-center justify-between gap-2">
                     <div class="flex items-center gap-2 min-w-0">
                       <span class="pill-tag py-0 text-[10px] shrink-0">${slotName}</span>
-                      <span class="font-bold text-white truncate">${esc(pA?.name || '--')}</span>
+                      <span class="font-bold text-white truncate">${esc(getDisplayName(pA) || '--')}</span>
                       <span class="text-zinc-500">vs</span>
-                      <span class="font-bold text-white truncate">${esc(pB?.name || '--')}</span>
+                      <span class="font-bold text-white truncate">${esc(getDisplayName(pB) || '--')}</span>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
                       ${res.winner ? `<span class="pill-tag py-0 text-[10px] border-emerald-500/60 text-emerald-300">${res.winner === 'A' ? esc(sA?.name || '甲方') : esc(sB?.name || '乙方')} 勝</span>` : ''}
@@ -8616,12 +8616,12 @@
               return `
                 <div class="card-inset ${mismatch ? 'border-red-600/70' : 'border-zinc-700'} space-y-2.5">
                   <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="text-xs sm:text-sm font-black text-white">${esc(pA?.name || '已刪')} vs ${esc(pB?.name || '已刪')}</span>
+                    <span class="text-xs sm:text-sm font-black text-white">${esc(getDisplayName(pA) || '已刪')} vs ${esc(getDisplayName(pB) || '已刪')}</span>
                     <span class="pill-tag py-0 text-[10px] ${mismatch ? 'border-red-600/70 text-red-300' : 'border-zinc-500 text-zinc-300'}">${mismatch ? '比數不一致' : '等待互核'}</span>
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                    <div class="rounded-lg p-2 border ${repA ? 'border-emerald-500/50 bg-emerald-500/10' : 'border-red-600/50 bg-red-600/10'} flex items-center justify-between gap-2"><span class="font-bold text-white truncate">${esc(pA?.name || '已刪')}</span><span class="shrink-0 font-bold tabular-nums ${repA ? 'text-emerald-300' : 'text-red-300'}">${repA ? `已記錄 ${repA.scoreA}:${repA.scoreB}` : '未記錄'}</span></div>
-                    <div class="rounded-lg p-2 border ${repB ? 'border-emerald-500/50 bg-emerald-500/10' : 'border-red-600/50 bg-red-600/10'} flex items-center justify-between gap-2"><span class="font-bold text-white truncate">${esc(pB?.name || '已刪')}</span><span class="shrink-0 font-bold tabular-nums ${repB ? 'text-emerald-300' : 'text-red-300'}">${repB ? `已記錄 ${repB.scoreA}:${repB.scoreB}` : '未記錄'}</span></div>
+                    <div class="rounded-lg p-2 border ${repA ? 'border-emerald-500/50 bg-emerald-500/10' : 'border-red-600/50 bg-red-600/10'} flex items-center justify-between gap-2"><span class="font-bold text-white truncate">${esc(getDisplayName(pA) || '已刪')}</span><span class="shrink-0 font-bold tabular-nums ${repA ? 'text-emerald-300' : 'text-red-300'}">${repA ? `已記錄 ${repA.scoreA}:${repA.scoreB}` : '未記錄'}</span></div>
+                    <div class="rounded-lg p-2 border ${repB ? 'border-emerald-500/50 bg-emerald-500/10' : 'border-red-600/50 bg-red-600/10'} flex items-center justify-between gap-2"><span class="font-bold text-white truncate">${esc(getDisplayName(pB) || '已刪')}</span><span class="shrink-0 font-bold tabular-nums ${repB ? 'text-emerald-300' : 'text-red-300'}">${repB ? `已記錄 ${repB.scoreA}:${repB.scoreB}` : '未記錄'}</span></div>
                   </div>
                   <div class="flex flex-wrap justify-end gap-1.5">
                     ${canConfirm ? `<button type="button" class="btn btn-cta text-[11px] py-1 px-2.5" onclick="${isAdmin ? `openResolvePendingModal('${jsArg(r.id)}')` : `confirmPendingReport('${jsArg(r.id)}')`}">${isAdmin ? '掌櫃代核' : '確認比數'}</button>` : ''}
@@ -8660,9 +8660,9 @@
           <div class="card-inset space-y-2 hover:border-zinc-500 transition">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <button type="button" class="text-left bg-transparent border-0 p-0 cursor-pointer flex items-center flex-wrap gap-1.5 min-w-0" onclick="openMatchDetail('${jsArg(m.id)}')">
-                <span class="font-extrabold text-white text-xs sm:text-sm">${esc(pA?.name || '已刪')}</span>
+                <span class="font-extrabold text-white text-xs sm:text-sm">${esc(getDisplayName(pA) || '已刪')}</span>
                 <span class="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-xs font-black text-white tabular-nums">${m.scoreA + (m.firstWinUsedBy === m.aId ? 1 : 0)} : ${m.scoreB + (m.firstWinUsedBy === m.bId ? 1 : 0)}${m.firstWinUsedBy ? '（先勝）' : ''}</span>
-                <span class="font-extrabold text-white text-xs sm:text-sm">${esc(pB?.name || '已刪')}</span>
+                <span class="font-extrabold text-white text-xs sm:text-sm">${esc(getDisplayName(pB) || '已刪')}</span>
               </button>
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="pill-tag py-0 text-[10px] text-zinc-200">排位賽</span>
@@ -8671,7 +8671,7 @@
             </div>
             ${statusLine}
             ${allTags.length ? `<div class="flex flex-wrap gap-1.5">${allTags.map(t => `<span class="pill-tag border-emerald-500/50 text-emerald-300 bg-emerald-500/10 py-0 text-[10px]">${esc(t)}</span>`).join('')}</div>` : ''}
-            ${(m.spiritStonesA || m.spiritStonesB) ? `<div class="text-[11px] text-emerald-300/90 tabular-nums"><i class="fa-solid fa-coins mr-1 text-emerald-400"></i>個人靈石：${esc(pA?.name || '甲方')} <strong class="text-emerald-300">+${m.spiritStonesA || 0}</strong> / ${esc(pB?.name || '乙方')} <strong class="text-emerald-300">+${m.spiritStonesB || 0}</strong></div>` : ''}
+            ${(m.spiritStonesA || m.spiritStonesB) ? `<div class="text-[11px] text-emerald-300/90 tabular-nums"><i class="fa-solid fa-coins mr-1 text-emerald-400"></i>個人靈石：${esc(getDisplayName(pA) || '甲方')} <strong class="text-emerald-300">+${m.spiritStonesA || 0}</strong> / ${esc(getDisplayName(pB) || '乙方')} <strong class="text-emerald-300">+${m.spiritStonesB || 0}</strong></div>` : ''}
             <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
               <span class="tabular-nums"><span class="${calc.deltaA >= 0 ? 'text-emerald-400' : 'text-red-400'} font-bold">${calc.deltaA >= 0 ? '+' : ''}${calc.deltaA}</span> / <span class="${calc.deltaB >= 0 ? 'text-emerald-400' : 'text-red-400'} font-bold">${calc.deltaB >= 0 ? '+' : ''}${calc.deltaB}</span>・${new Date(getMatchTime(m)).toLocaleString()}</span>
               <div class="flex flex-wrap items-center gap-1.5">
@@ -8897,13 +8897,13 @@
           <div class="flex items-center justify-center gap-2 text-[11px]"><span class="pill-tag py-0">排位賽</span><span class="pill-tag py-0 ${rec.isDouble ? 'border-emerald-500/50 text-emerald-300' : 'border-red-600/60 text-red-300'}">${esc(rec.badgeText)}</span></div>
           <div class="grid grid-cols-3 items-center gap-2">
             <div class="min-w-0">
-              <div class="font-black text-white text-sm truncate">${esc(pA?.name || '已刪')}</div>
+              <div class="font-black text-white text-sm truncate">${esc(getDisplayName(pA) || '已刪')}</div>
               <div class="text-xs tabular-nums ${calc.deltaA >= 0 ? 'text-emerald-400' : 'text-red-400'} font-bold">${calc.deltaA >= 0 ? '+' : ''}${calc.deltaA}</div>
               <div class="text-[10px] text-zinc-500 tabular-nums">${calc.beforeA}→${calc.afterA}</div>
             </div>
             <div class="text-2xl font-black text-white tabular-nums">${m.scoreA + (m.firstWinUsedBy === m.aId ? 1 : 0)} : ${m.scoreB + (m.firstWinUsedBy === m.bId ? 1 : 0)}${m.firstWinUsedBy ? '<div class="text-[11px] text-red-300">含先勝令 1 局</div>' : ''}${m.rematchVoid ? '<div class="text-[11px] text-red-300">再戰令發動，本場不算，須重打</div>' : ''}</div>
             <div class="min-w-0">
-              <div class="font-black text-white text-sm truncate">${esc(pB?.name || '已刪')}</div>
+              <div class="font-black text-white text-sm truncate">${esc(getDisplayName(pB) || '已刪')}</div>
               <div class="text-xs tabular-nums ${calc.deltaB >= 0 ? 'text-emerald-400' : 'text-red-400'} font-bold">${calc.deltaB >= 0 ? '+' : ''}${calc.deltaB}</div>
               <div class="text-[10px] text-zinc-500 tabular-nums">${calc.beforeB}→${calc.afterB}</div>
             </div>
@@ -8912,9 +8912,9 @@
         </div>
         <div class="card-inset space-y-1.5 text-xs">
           <div class="font-extrabold text-white">積分拆解（Elo / 賞金 / 道具）</div>
-          <div class="flex justify-between gap-2"><span class="text-zinc-400">${esc(pA?.name || '甲方')}</span><span class="tabular-nums text-zinc-200">Elo ${calc.baseDeltaA >= 0 ? '+' : ''}${calc.baseDeltaA}${calc.bonusA ? ` ｜ 賞金 <strong class="text-emerald-400">+${calc.bonusA}</strong>` : ''}${calc.factionDeltaA ? ` ｜ 正邪 <strong class="${calc.factionDeltaA > 0 ? 'text-emerald-400' : 'text-red-400'}">${calc.factionDeltaA > 0 ? '+' : ''}${calc.factionDeltaA}</strong>` : ''}${m.doubleTokenUsedBy === m.aId ? ' (含×2)' : ''}${m.comebackUsedBy === m.aId ? ' (含逆襲+50%)' : ''}${m.shieldTokenUsedBy === m.aId ? ' (含止損)' : ''}</span></div>
-          <div class="flex justify-between gap-2"><span class="text-zinc-400">${esc(pB?.name || '乙方')}</span><span class="tabular-nums text-zinc-200">Elo ${calc.baseDeltaB >= 0 ? '+' : ''}${calc.baseDeltaB}${calc.bonusB ? ` ｜ 賞金 <strong class="text-emerald-400">+${calc.bonusB}</strong>` : ''}${calc.factionDeltaB ? ` ｜ 正邪 <strong class="${calc.factionDeltaB > 0 ? 'text-emerald-400' : 'text-red-400'}">${calc.factionDeltaB > 0 ? '+' : ''}${calc.factionDeltaB}</strong>` : ''}${m.doubleTokenUsedBy === m.bId ? ' (含×2)' : ''}${m.comebackUsedBy === m.bId ? ' (含逆襲+50%)' : ''}${m.shieldTokenUsedBy === m.bId ? ' (含止損)' : ''}</span></div>
-          ${(m.spiritStonesA || m.spiritStonesB) ? `<div class="flex justify-between gap-2 pt-1 border-t border-zinc-800/80 text-emerald-300"><span>本場獲得個人靈石</span><span class="tabular-nums font-bold">${esc(pA?.name || '甲方')} +${m.spiritStonesA || 0} ／ ${esc(pB?.name || '乙方')} +${m.spiritStonesB || 0}</span></div>` : ''}
+          <div class="flex justify-between gap-2"><span class="text-zinc-400">${esc(getDisplayName(pA) || '甲方')}</span><span class="tabular-nums text-zinc-200">Elo ${calc.baseDeltaA >= 0 ? '+' : ''}${calc.baseDeltaA}${calc.bonusA ? ` ｜ 賞金 <strong class="text-emerald-400">+${calc.bonusA}</strong>` : ''}${calc.factionDeltaA ? ` ｜ 正邪 <strong class="${calc.factionDeltaA > 0 ? 'text-emerald-400' : 'text-red-400'}">${calc.factionDeltaA > 0 ? '+' : ''}${calc.factionDeltaA}</strong>` : ''}${m.doubleTokenUsedBy === m.aId ? ' (含×2)' : ''}${m.comebackUsedBy === m.aId ? ' (含逆襲+50%)' : ''}${m.shieldTokenUsedBy === m.aId ? ' (含止損)' : ''}</span></div>
+          <div class="flex justify-between gap-2"><span class="text-zinc-400">${esc(getDisplayName(pB) || '乙方')}</span><span class="tabular-nums text-zinc-200">Elo ${calc.baseDeltaB >= 0 ? '+' : ''}${calc.baseDeltaB}${calc.bonusB ? ` ｜ 賞金 <strong class="text-emerald-400">+${calc.bonusB}</strong>` : ''}${calc.factionDeltaB ? ` ｜ 正邪 <strong class="${calc.factionDeltaB > 0 ? 'text-emerald-400' : 'text-red-400'}">${calc.factionDeltaB > 0 ? '+' : ''}${calc.factionDeltaB}</strong>` : ''}${m.doubleTokenUsedBy === m.bId ? ' (含×2)' : ''}${m.comebackUsedBy === m.bId ? ' (含逆襲+50%)' : ''}${m.shieldTokenUsedBy === m.bId ? ' (含止損)' : ''}</span></div>
+          ${(m.spiritStonesA || m.spiritStonesB) ? `<div class="flex justify-between gap-2 pt-1 border-t border-zinc-800/80 text-emerald-300"><span>本場獲得個人靈石</span><span class="tabular-nums font-bold">${esc(getDisplayName(pA) || '甲方')} +${m.spiritStonesA || 0} ／ ${esc(getDisplayName(pB) || '乙方')} +${m.spiritStonesB || 0}</span></div>` : ''}
           ${(tagsA.length || tagsB.length) ? `<div class="flex flex-wrap gap-1.5 pt-1">${[...tagsA, ...tagsB].map(t => `<span class="pill-tag border-emerald-500/50 text-emerald-300 py-0 text-[10px]">${esc(t)}</span>`).join('')}</div>` : ''}
           ${m.streakGuardUsedBy ? `<div class="text-[11px] text-zinc-300">護脈丹生效：保留 ${esc((getDisplayName(m.streakGuardUsedBy) || ''))} 的連勝展示（不改扣分）。</div>` : ''}
           ${m.privateBountyAmount ? `<div class="text-[11px] text-emerald-300">私人懸賞已發放：${m.privateBountyAmount} 靈石 → ${esc(getSectById(m.privateBountyPaidToSectId)?.name || '')}</div>` : ''}
@@ -9439,9 +9439,9 @@
                     <div class="flex items-center flex-wrap gap-1.5 min-w-0">
                       <span class="pill-tag py-0 text-[10px] shrink-0">組 ${idx + 1}</span>
                       ${t.name ? `<strong class="text-white">${esc(t.name)}：</strong>` : ''}
-                      <span class="inline-flex items-center gap-1">${p1 ? renderFactionPrefixHtml(p1) : ''}<span class="font-bold text-white">${esc(p1?.name || '空缺')}</span></span>
+                      <span class="inline-flex items-center gap-1">${p1 ? renderFactionPrefixHtml(p1) : ''}<span class="font-bold text-white">${esc(getDisplayName(p1) || '空缺')}</span></span>
                       <span class="text-zinc-500">&amp;</span>
-                      <span class="inline-flex items-center gap-1">${p2 ? renderFactionPrefixHtml(p2) : ''}<span class="font-bold text-white">${esc(p2?.name || '空缺')}</span></span>
+                      <span class="inline-flex items-center gap-1">${p2 ? renderFactionPrefixHtml(p2) : ''}<span class="font-bold text-white">${esc(getDisplayName(p2) || '空缺')}</span></span>
                     </div>
                     ${isAdmin ? `<div class="flex gap-1.5 shrink-0">
                       ${memberIds.length ? `<button type="button" class="btn btn-cta py-0.5 px-2 text-[10px]" onclick="openAdminBadgeGrantModal({badgeId:'${jsArg(grantBadgeFallback)}',eventId:'${jsArg(ev.id)}',eventTitle:'${esc(jsArg(ev.title))}',dateStr:'${jsArg(ev.date || getDateKey())}',note:'${esc(jsArg(t.name || `雙打搭檔組 ${idx + 1}`))}',preselectIds:[${memberIds.map(id => `'${jsArg(id)}'`).join(',')}],highlightIds:[${memberIds.map(id => `'${jsArg(id)}'`).join(',')}]})">頒發此組</button>` : ''}
@@ -9726,11 +9726,11 @@
             <div class="card-inset space-y-2.5">
               <div class="flex flex-wrap items-center justify-between gap-2"><span class="font-black text-white">${esc(s.name)}</span><div class="flex items-center gap-2"><span class="text-[11px] text-zinc-500 tabular-nums">${esc(s.startDate || '')} → ${esc(s.endDate || '')}</span>${isAdmin ? `<button type="button" class="btn btn-danger-outline py-0.5 px-2 text-[10px]" onclick="deletePastSeason('${jsArg(s.id)}')">刪除</button>` : ''}</div></div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1 border-t border-zinc-800/80">
-                <div class="rounded-lg bg-zinc-900/80 border border-emerald-500/35 px-2.5 py-1.5 flex items-center justify-between gap-2"><span class="text-emerald-300 font-bold">武林盟主</span><span class="text-white font-black truncate">${s.righteousLeader?.name ? esc(s.righteousLeader.name) : '<span class="text-zinc-500 font-normal">未指定</span>'}</span></div>
-                <div class="rounded-lg bg-zinc-900/80 border border-red-600/35 px-2.5 py-1.5 flex items-center justify-between gap-2"><span class="text-red-300 font-bold">邪修教主</span><span class="text-white font-black truncate">${s.evilLeader?.name ? esc(s.evilLeader.name) : '<span class="text-zinc-500 font-normal">未指定</span>'}</span></div>
+                <div class="rounded-lg bg-zinc-900/80 border border-emerald-500/35 px-2.5 py-1.5 flex items-center justify-between gap-2"><span class="text-emerald-300 font-bold">武林盟主</span><span class="text-white font-black truncate">${s.righteousLeader?.name ? esc(getDisplayName(s.righteousLeader.id) || s.righteousLeader.name) : '<span class="text-zinc-500 font-normal">未指定</span>'}</span></div>
+                <div class="rounded-lg bg-zinc-900/80 border border-red-600/35 px-2.5 py-1.5 flex items-center justify-between gap-2"><span class="text-red-300 font-bold">邪修教主</span><span class="text-white font-black truncate">${s.evilLeader?.name ? esc(getDisplayName(s.evilLeader.id) || s.evilLeader.name) : '<span class="text-zinc-500 font-normal">未指定</span>'}</span></div>
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                <div class="space-y-1"><div class="text-zinc-400 font-bold">個人三甲</div>${(s.topPlayers || []).map((p, i) => `<div class="flex justify-between"><span>#${i + 1} ${esc(getDisplayName(p))}</span><span class="font-bold text-white tabular-nums">${p.rating}</span></div>`).join('') || '<span class="text-zinc-600">--</span>'}</div>
+                <div class="space-y-1"><div class="text-zinc-400 font-bold">個人三甲</div>${(s.topPlayers || []).map((p, i) => `<div class="flex justify-between"><span>#${i + 1} ${esc(getDisplayName(p.id) || getDisplayName(p))}</span><span class="font-bold text-white tabular-nums">${p.rating}</span></div>`).join('') || '<span class="text-zinc-600">--</span>'}</div>
                 <div class="space-y-1"><div class="text-zinc-400 font-bold">門派三甲</div>${(s.topSects || []).map((st, i) => `<div class="flex justify-between"><span>#${i + 1} ${esc(st.name)}</span><span class="font-bold text-white tabular-nums">${st.avg}</span></div>`).join('') || '<span class="text-zinc-600">--</span>'}</div>
               </div>
             </div>`).join('') : `<div class="card-inset text-center text-xs text-zinc-500 py-8">第一季尚未結算封存，期待首位盟主誕生！</div>`}
@@ -10990,7 +10990,7 @@
             const isA = m.aId === p.id, opp = getPlayerById(isA ? m.bId : m.aId);
             const myS = isA ? m.scoreA : m.scoreB, oppS = isA ? m.scoreB : m.scoreA, won = myS > oppS;
             const d = isA ? (matchCalcMap[m.id]?.deltaA || 0) : (matchCalcMap[m.id]?.deltaB || 0);
-            return `<div class="card-inset py-2 flex items-center justify-between gap-2 text-xs cursor-pointer hover:border-zinc-500" onclick="closeModal('modal-profile');openMatchDetail('${jsArg(m.id)}')"><span class="truncate"><span class="font-black mr-1.5 ${won ? 'text-emerald-400' : 'text-red-400'}">${won ? 'W' : 'L'}</span>vs ${esc(opp?.name || '已刪')} <span class="tabular-nums text-zinc-300 ml-1">${myS}:${oppS}</span></span><span class="tabular-nums font-bold shrink-0 ${d >= 0 ? 'text-emerald-400' : 'text-red-400'}">${d >= 0 ? '+' : ''}${d}</span></div>`;
+            return `<div class="card-inset py-2 flex items-center justify-between gap-2 text-xs cursor-pointer hover:border-zinc-500" onclick="closeModal('modal-profile');openMatchDetail('${jsArg(m.id)}')"><span class="truncate"><span class="font-black mr-1.5 ${won ? 'text-emerald-400' : 'text-red-400'}">${won ? 'W' : 'L'}</span>vs ${esc(getDisplayName(opp) || '已刪')} <span class="tabular-nums text-zinc-300 ml-1">${myS}:${oppS}</span></span><span class="tabular-nums font-bold shrink-0 ${d >= 0 ? 'text-emerald-400' : 'text-red-400'}">${d >= 0 ? '+' : ''}${d}</span></div>`;
           }).join('') : `<p class="text-xs text-zinc-500 m-0">尚無對戰紀錄</p>`}
         </div>
         ${p.id !== currentPlayerId ? `<button type="button" class="btn btn-cta w-full" onclick="closeModal('modal-profile');challengePlayer('${jsArg(p.id)}')"><i class="fa-solid fa-crosshairs"></i>向他發起約戰</button>` : ''}`;
@@ -11411,7 +11411,7 @@
       appState.wantedBounties = [];
       appState.wantedNextAutoAt = 0;
       syncWantedLegacy();
-      const topPlayers = rankedPlayersCache.slice(0, 3).map(p => ({ name: p.name, rating: playerStatsMap[p.id].rating }));
+      const topPlayers = rankedPlayersCache.slice(0, 3).map(p => ({ id: p.id, name: p.name, rating: playerStatsMap[p.id].rating }));
       const topSects = sectStatsCache.filter(s => s.qualified).slice(0, 3).map(s => ({ name: s.sect.name, avg: s.avg }));
       const _rL = getPlayerById(appState.factionLeaders?.righteousLeaderId || '');
       const _eL = getPlayerById(appState.factionLeaders?.evilLeaderId || '');
