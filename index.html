@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270102-43">
+  <meta name="app-build" content="20270102-44">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <script>
     // manifest / 圖示只在正式網站 (http/https) 載入；本機 file:// 開啟時跳過，避免 CORS 錯誤
@@ -1378,7 +1378,7 @@
           <input id="ap-rating-now" type="text" readonly class="input-field tabular-nums text-zinc-400" value="--">
         </div>
         <div>
-          <label class="block text-xs font-bold text-amber-300 mb-1">積分調整（掌櫃可調）</label>
+          <label class="block text-xs font-bold text-amber-300 mb-1">積分（掌櫃直接設定）</label>
           <input id="ap-rating-offset" type="number" class="input-field tabular-nums" value="0">
         </div>
       </div>
@@ -1665,7 +1665,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270102-43';
+    const APP_BUILD = '20270102-44';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -10022,7 +10022,7 @@
       const p = pid ? getPlayerById(pid) : null;
       $('ap-id').value = p ? p.id : ''; $('ap-modal-title').textContent = p ? '編輯俠客' : '新增俠客';
       $('ap-name').value = p ? p.name : ''; $('ap-vv').value = p ? extractVvId(p) : ''; $('ap-vvname').value = p ? extractVvName(p) : ''; if ($('ap-stones')) $('ap-stones').value = String(p ? getPlayerSpiritStones(p.id) : 0);
-      if ($('ap-rating-offset')) $('ap-rating-offset').value = String(p ? (Number(p.ratingOffset) || 0) : 0);
+      if ($('ap-rating-offset')) $('ap-rating-offset').value = String(p ? (playerStatsMap[p.id]?.rating ?? 1000) : 1000);
       if ($('ap-rating-now')) $('ap-rating-now').value = p ? `${playerStatsMap[p.id]?.rating ?? '--'} 分（戰報計算）` : '新增俠客・底分開始';
       $('ap-pw').value = '';
       const fac = p ? (p.hasXiexiuStamp ? 'xiexiu' : (p.hasZhengpaiStamp ? 'zhengpai' : 'none')) : 'none';
@@ -10047,7 +10047,12 @@
         const p = getPlayerById(id); if (!p) return; const oldSect = p.sectId;
         p.name = name; p.vvId = vv; p.customId = vv; p.vvName = vvName; p.sectId = sectId;
         p.hasXiexiuStamp = hasXiexiu; p.hasZhengpaiStamp = hasZhengpai;
-        p.ratingOffset = Math.max(-2000, Math.min(2000, Math.round(Number($('ap-rating-offset')?.value) || 0)));
+        const targetRating = Math.round(Number($('ap-rating-offset')?.value) || 0);
+        if (targetRating > 0) {
+          p.ratingOffset = Math.max(-2000, Math.min(2000, (Number(p.ratingOffset) || 0) + targetRating - (playerStatsMap[p.id]?.rating ?? targetRating)));
+          for (let i = 0; i < 3; i++) { recalcAll(); const diff = targetRating - (playerStatsMap[p.id]?.rating ?? targetRating); if (!diff) break; p.ratingOffset = Math.max(-2000, Math.min(2000, p.ratingOffset + diff)); }
+          recalcAll();
+        }
         appState.playerSpiritStones[p.id] = stonesVal;
         if (pw) p.passHash = await hashPw(pw);
         if (oldSect && oldSect !== sectId) { const os = getSectById(oldSect); if (os && os.leaderId === p.id) { os.leaderId = ''; os.leaderAssignedAt = 0; patches.push('sects'); } }
