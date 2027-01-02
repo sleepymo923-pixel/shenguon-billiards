@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270102-66">
+  <meta name="app-build" content="20270102-67">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <script>
     // manifest / 圖示只在正式網站 (http/https) 載入；本機 file:// 開啟時跳過，避免 CORS 錯誤
@@ -906,37 +906,31 @@
       position: absolute;
       top: -4px;
       right: -4px;
-      min-width: 18px;
-      height: 18px;
-      padding: 0 5px;
+      width: 11px;
+      height: 11px;
       border-radius: 9999px;
-      background: #dc2626;
-      color: #ffffff;
-      font-size: 0.65rem;
-      font-weight: 900;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      border: 2px solid #09090b;
-      line-height: 1;
+      background: #ff2d2d;
+      box-shadow: 0 0 14px #ff2d2d, 0 0 28px rgba(255, 45, 45, 0.95), 0 0 44px rgba(255, 45, 45, 0.6);
+      font-size: 0;
+      color: transparent;
+      pointer-events: none;
     }
     .badge-fund {
-      background: #ef4444 !important;
-      box-shadow: 0 0 10px rgba(239, 68, 68, 0.85);
+      background: #ff2d2d !important;
+      box-shadow: 0 0 14px #ff2d2d, 0 0 28px rgba(255, 45, 45, 0.95), 0 0 44px rgba(255, 45, 45, 0.6);
     }
     .badge-inline {
-      min-width: 18px;
-      height: 18px;
-      padding: 0 5px;
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      margin-left: 6px;
+      vertical-align: middle;
       border-radius: 9999px;
-      background: #dc2626;
-      color: #ffffff;
-      font-size: 0.65rem;
-      font-weight: 900;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      line-height: 1;
+      background: #ff2d2d;
+      box-shadow: 0 0 14px #ff2d2d, 0 0 28px rgba(255, 45, 45, 0.95), 0 0 44px rgba(255, 45, 45, 0.6);
+      font-size: 0;
+      color: transparent;
+      pointer-events: none;
     }
 
     /* 表單輸入框 */
@@ -1223,8 +1217,8 @@
           </button>
           <button type="button" class="btn-icon" aria-label="開啟目錄" title="目錄" onclick="toggleDrawer()">
             <i class="fa-solid fa-bars text-base"></i>
-            <span id="drawer-trigger-badge" class="badge-dot hidden">0</span>
-            <span id="fund-trigger-badge" class="badge-dot badge-fund hidden" style="left:-4px;right:auto" title="待確認氪金訂單">0</span>
+            <span id="drawer-trigger-badge" class="badge-dot hidden"></span>
+            <span id="fund-trigger-badge" class="badge-dot badge-fund hidden" style="left:-4px;right:auto" title="待確認氪金訂單"></span>
           </button>
         </div>
       </div>
@@ -1719,7 +1713,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270102-66';
+    const APP_BUILD = '20270102-67';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -1929,10 +1923,10 @@
       { id: 'double', category: 'ranked', name: '加碼雙倍令', price: 55, limit: '派週限1 / 人週限1 / 人持1', desc: '下 1 場正式排位贏球時正常 Elo ×2（敗方不多扣、獨立於單場賞金上限）；輸球不消耗。', targetMode: 'own' },
       { id: 'shield', category: 'ranked', name: '止損符（護體丹）', price: 45, limit: '人持1 / 每人週效1', desc: '下 1 場正式排位落敗扣分減半（勝方照拿）；贏球不消耗。', targetMode: 'own' },
       { id: 'truce', category: 'ranked', name: '免戰令（避戰牌）', price: 40, limit: '48 小時 / 人月限2', desc: '期間免疫被「江湖通緝令」隨機抽中，並顯示「免戰」（不可用來拒絕個人排位約戰）。', targetMode: 'own' },
-      { id: 'crossTier', category: 'ranked', name: '越級挑戰令', price: 15, limit: '只能下打上 / 挑戰成立消耗', desc: '存入背包，在擂台啟用後可跨段位挑戰比自己高段位的玩家（只能下打上，高段位不能用它往下打）；約戰送出成立才消耗 1 張。', targetMode: 'own' },
-      { id: 'firstWin', category: 'ranked', name: '先勝令', price: 30, limit: '只能低分打高分 / 開打前啟用', desc: '存入背包開打前啟用：只有排位分比對手低時生效，開賽先贏 1 局（實際贏 2 局即算勝，戰報顯示含先勝比分）；分數不低於對手不觸發、不消耗。', targetMode: 'own' },
-      { id: 'comeback', category: 'ranked', name: '逆襲令', price: 20, limit: '贏高段位才消耗 / 開打前啟用', desc: '存入背包開打前啟用：打贏段位比自己高的對手，排位分收益 +50%；與雙倍令同時生效採相加（×2.5，不連乘爆分）。輸球或贏同段位/低段位不觸發、不消耗。', targetMode: 'own' },
-      { id: 'rematch', category: 'ranked', name: '再戰令', price: 15, limit: '落敗發動 / 重賽不可再用', desc: '存入背包開打前啟用：若該場落敗，本場不算（不扣分、不計勝負），自動建立同對手重賽約戰須重打定勝負；贏球不消耗，重賽場不可再觸發。', targetMode: 'own' },
+      { id: 'crossTier', category: 'ranked', name: '越級挑戰令', price: 15, limit: '只能下打上 / 挑戰成立消耗', desc: '存入背包，在擂台啟用後可跨段位挑戰比自己高段位的玩家（對手高一個段位以上才生效，只能下打上，高段位不能用它往下打）；約戰送出成立才消耗 1 張。', targetMode: 'own' },
+      { id: 'firstWin', category: 'ranked', name: '先勝令', price: 30, limit: '對手高一個段位以上才生效 / 開打前啟用', desc: '存入背包開打前啟用：對手高一個段位以上才生效，開賽先贏 1 局（實際贏 2 局即算勝，戰報顯示含先勝比分）；同段位或對手段位不比自己高不觸發、不消耗。', targetMode: 'own' },
+      { id: 'comeback', category: 'ranked', name: '逆襲令', price: 20, limit: '贏高段位才消耗 / 開打前啟用', desc: '存入背包開打前啟用：打贏高一個段位以上的對手，排位分收益 +50%（對手高一個段位以上才生效）；與雙倍令同時生效採相加（×2.5，不連乘爆分）。輸球或贏同段位/低段位不觸發、不消耗。', targetMode: 'own' },
+      { id: 'rematch', category: 'ranked', name: '再戰令', price: 15, limit: '對手高一個段位以上落敗才發動 / 重賽不可再用', desc: '存入背包開打前啟用：對手高一個段位以上才生效，若該場落敗，本場不算（不扣分、不計勝負），自動建立同對手重賽約戰須重打定勝負；同段位或對手段位不比自己高落敗不發動、不消耗，贏球不消耗，重賽場不可再觸發。', targetMode: 'own' },
       { id: 'privateBounty', category: 'ranked', name: '私人懸賞令（自費發獎）', price: 65, limit: '48 小時 / 託管退還', desc: `預付託管 65 靈石鎖定 1 名非本派目標；首位非目標同派對手在排位賽擊敗目標，其門派獲得 65 靈石（不增個人排位分）。`, targetMode: 'enemy' },
       { id: 'streakGuard', category: 'fun', name: '連勝護脈丹', price: 45, limit: '人持1 / 純榮譽展示', desc: '僅在連勝狀態下落敗時自動消耗，保留個人卡片的連勝展示不中斷（不改動任何 Elo 扣分）。', targetMode: 'own' },
       { id: 'title', category: 'fun', name: '專屬江湖稱號膠囊', price: 25, limit: '30 天 / 8 款預設', desc: '佩戴專屬黑白灰稱號膠囊（名號維持純白不染色）。', targetMode: 'own', presetType: 'title' },
@@ -6276,13 +6270,15 @@
     function computeMatchExtrasSnapshot(aId, bId, scoreA, scoreB, opts = {}) {
       const now = getNowMs();
       const cfg = appState.settings;
-      // 先勝令：只有排位分比對手低的一方生效（雙方不可能同時較低）
+      // 先勝令：對手高一個段位以上才生效（tier index 較大 = 段位較低，雙方不可能同時成立）
       const stA0 = playerStatsMap[aId], stB0 = playerStatsMap[bId];
       const buffA0 = appState.playerBuffs[aId], buffB0 = appState.playerBuffs[bId];
       let firstWinUsedBy = '';
       if (stA0 && stB0) {
-        if (buffA0 && buffA0.armedFirstWin && buffA0.firstWinTokens > 0 && stA0.rating < stB0.rating) firstWinUsedBy = aId;
-        else if (buffB0 && buffB0.armedFirstWin && buffB0.firstWinTokens > 0 && stB0.rating < stA0.rating) firstWinUsedBy = bId;
+        const idxA0 = getTierIndex(getTierForRating(stA0.rating).key);
+        const idxB0 = getTierIndex(getTierForRating(stB0.rating).key);
+        if (buffA0 && buffA0.armedFirstWin && buffA0.firstWinTokens > 0 && idxA0 - idxB0 >= 1) firstWinUsedBy = aId;
+        else if (buffB0 && buffB0.armedFirstWin && buffB0.firstWinTokens > 0 && idxB0 - idxA0 >= 1) firstWinUsedBy = bId;
       }
       const winnerId = matchWinnerId(aId, bId, scoreA, scoreB, firstWinUsedBy) || (scoreA > scoreB ? aId : bId);
       const aWon = winnerId === aId;
@@ -6303,9 +6299,10 @@
       };
       if (!winner || !loser || !wSt || !lSt) return snap;
 
-      // 再戰令：敗方已啟用且非重賽場 → 本場不算，其他道具/賞金一律不觸發不消耗
+      // 再戰令：敗方已啟用、非重賽場、且勝方高敗方一個段位以上 → 本場不算，其他道具/賞金一律不觸發不消耗
       const lBuff0 = appState.playerBuffs[loserId];
-      if (!opts.isRematch && lBuff0 && lBuff0.armedRematch && lBuff0.rematchTokens > 0) {
+      if (!opts.isRematch && lBuff0 && lBuff0.armedRematch && lBuff0.rematchTokens > 0
+        && getTierIndex(getTierForRating(lSt.rating).key) - getTierIndex(getTierForRating(wSt.rating).key) >= 1) {
         snap.rematchUsedBy = loserId;
         snap.rematchVoid = true;
         return snap;
@@ -6368,7 +6365,7 @@
 
       const wBuff = appState.playerBuffs[winnerId];
       if (wBuff && wBuff.armedDouble && wBuff.doubleTokens > 0) snap.doubleTokenUsedBy = winnerId;
-      // 逆襲令：勝方段位比敗方低（tier index 較大）才觸發
+      // 逆襲令：敗方高勝方一個段位以上（tier index 差 >= 1）才觸發
       if (wBuff && wBuff.armedComeback && wBuff.comebackTokens > 0
         && getTierIndex(getTierForRating(wSt.rating).key) > getTierIndex(getTierForRating(lSt.rating).key)) {
         snap.comebackUsedBy = winnerId;
@@ -6822,7 +6819,7 @@
       const renderRow = (it, extraCls = '') => `
         <button type="button" class="drawer-item ${extraCls} ${currentView === it.id ? 'active' : ''}" onclick="navigate('${it.id}')">
           <span class="flex items-center gap-3 min-w-0"><i class="fa-solid ${it.icon} w-4 text-center shrink-0"></i><span class="truncate">${esc(it.label)}</span></span>
-          <span class="flex items-center gap-2 shrink-0">${it.fundBadge > 0 ? `<span class="badge-inline badge-fund" title="待確認氪金訂單">${it.fundBadge}</span>` : ''}${it.badge > 0 ? `<span class="badge-inline">${it.badge}</span>` : ''}<i class="fa-solid fa-chevron-right text-[11px] opacity-60"></i></span>
+          <span class="flex items-center gap-2 shrink-0">${it.fundBadge > 0 ? `<span class="badge-inline badge-fund" title="待確認氪金訂單"></span>` : ''}${it.badge > 0 ? `<span class="badge-inline"></span>` : ''}<i class="fa-solid fa-chevron-right text-[11px] opacity-60"></i></span>
         </button>`;
       const adminBlock = isAdmin ? `<div class="border-t border-zinc-800/80 my-2 pt-2">${renderRow({ id: 'admin', icon: 'fa-user-shield', label: isEn ? 'Admin Console' : '客棧掌櫃', badge: unverifiedCnt, fundBadge: unseenBadgeCount('fundPending', getFundPendingIds()) }, 'admin-box')}</div>` : '';
       $('drawer-nav-list').innerHTML = items.map(it => renderRow(it)).join('') + adminBlock;
@@ -6844,10 +6841,10 @@
 
       const totalBadge = unseenBadgeCount('sect', getSectActionIds()) + unseenBadgeCount('pendingReports', getPendingReportsForUser().map(r => r.id)) + (hasNewEventsUpdate() ? 1 : 0) + unseenBadgeCount('factionMine', factionInviteIds(currentPlayerId)) + unseenBadgeCount('openBets', getOpenBetIds()) + unseenBadgeCount('activeWars', getActiveWarIds());
       const badgeEl = $('drawer-trigger-badge');
-      if (badgeEl) { badgeEl.textContent = String(totalBadge); badgeEl.classList.toggle('hidden', totalBadge <= 0); }
+      if (badgeEl) { badgeEl.classList.toggle('hidden', totalBadge <= 0); }
       const fundPendingCnt = unseenBadgeCount('fundPending', getFundPendingIds());
       const fundBadgeEl = $('fund-trigger-badge');
-      if (fundBadgeEl) { fundBadgeEl.textContent = String(fundPendingCnt); fundBadgeEl.classList.toggle('hidden', fundPendingCnt <= 0); }
+      if (fundBadgeEl) { fundBadgeEl.classList.toggle('hidden', fundPendingCnt <= 0); }
 
       const sn = appState.season;
       const sMs = Date.parse(sn.startDate || '') || 0;
@@ -8437,14 +8434,14 @@
       const tabs = `
         <div class="category-tabs">
           <button type="button" class="chip ${sectCategory === 'sect' ? 'active' : ''}" onclick="switchSectTab('${(sectTab === 'faction' || sectTab === 'wealth') ? 'all' : sectTab}')"><i class="fa-solid fa-flag text-[11px]"></i>門派</button>
-          ${canManageAnyFaction() ? `<button type="button" class="chip ${sectCategory === 'faction' ? 'active' : ''}" onclick="switchSectTab('faction')"><i class="fa-solid fa-yin-yang text-[11px]"></i>陣營${factionInviteBadge > 0 ? `<span class="badge-inline">${factionInviteBadge}</span>` : ''}</button>` : ''}
+          ${canManageAnyFaction() ? `<button type="button" class="chip ${sectCategory === 'faction' ? 'active' : ''}" onclick="switchSectTab('faction')"><i class="fa-solid fa-yin-yang text-[11px]"></i>陣營${factionInviteBadge > 0 ? `<span class="badge-inline"></span>` : ''}</button>` : ''}
           ${canUseWealthGod() ? `<button type="button" class="chip ${sectCategory === 'wealth' ? 'active' : ''}" onclick="switchSectTab('wealth')"><i class="fa-solid fa-coins text-[11px] text-yellow-300"></i>財神祭</button>` : ''}
         </div>
         ${sectCategory === 'sect' ? `<div class="category-tabs">
           ${(appState.settings.allowPlayerCreateSect || isAdmin) ? `<button type="button" class="chip ${sectTab === 'create' ? 'active' : ''}" onclick="switchSectTab('create')"><i class="fa-solid fa-plus text-[10px]"></i>創立門派</button>` : ''}
           <button type="button" class="chip ${sectTab === 'all' ? 'active' : ''}" onclick="switchSectTab('all')">所有門派 (${appState.sects.length})</button>
-          <button type="button" class="chip ${sectTab === 'mine' ? 'active' : ''}" onclick="switchSectTab('mine')">我的門派${unseenBadgeCount('sect', myInvites.map(i => 'inv_' + i.id)) ? `<span class="badge-inline">${unseenBadgeCount('sect', myInvites.map(i => 'inv_' + i.id))}</span>` : ''}</button>
-          ${canManageAny ? `<button type="button" class="chip ${sectTab === 'manage' ? 'active' : ''}" onclick="switchSectTab('manage')">掌門事務${manageBadge > 0 ? `<span class="badge-inline">${manageBadge}</span>` : ''}</button>` : ''}
+          <button type="button" class="chip ${sectTab === 'mine' ? 'active' : ''}" onclick="switchSectTab('mine')">我的門派${unseenBadgeCount('sect', myInvites.map(i => 'inv_' + i.id)) ? `<span class="badge-inline"></span>` : ''}</button>
+          ${canManageAny ? `<button type="button" class="chip ${sectTab === 'manage' ? 'active' : ''}" onclick="switchSectTab('manage')">掌門事務${manageBadge > 0 ? `<span class="badge-inline"></span>` : ''}</button>` : ''}
         </div>` : ''}`;
 
       let body = '';
@@ -8645,9 +8642,9 @@
       if ((appState.playerBuffs[aId]?.armedDouble && appState.playerBuffs[aId]?.doubleTokens > 0) || (appState.playerBuffs[bId]?.armedDouble && appState.playerBuffs[bId]?.doubleTokens > 0)) hints.push('場內有人啟用「加碼雙倍令」（勝方 Elo ×2）');
       if ((appState.playerBuffs[aId]?.armedShield && appState.playerBuffs[aId]?.shieldTokens > 0) || (appState.playerBuffs[bId]?.armedShield && appState.playerBuffs[bId]?.shieldTokens > 0)) hints.push('場內有人啟用「止損符」（敗方扣分減半）');
       if (crossTierChallengerId(aId, bId)) hints.push('越級挑戰令已啟用：約戰送出成立才消耗 1 張（只能下打上）');
-      if ((appState.playerBuffs[aId]?.armedFirstWin && appState.playerBuffs[aId]?.firstWinTokens > 0) || (appState.playerBuffs[bId]?.armedFirstWin && appState.playerBuffs[bId]?.firstWinTokens > 0)) hints.push('場內有人啟用「先勝令」（分數較低一方先贏 1 局）');
+      if ((appState.playerBuffs[aId]?.armedFirstWin && appState.playerBuffs[aId]?.firstWinTokens > 0) || (appState.playerBuffs[bId]?.armedFirstWin && appState.playerBuffs[bId]?.firstWinTokens > 0)) hints.push('場內有人啟用「先勝令」（對手高一個段位以上才先贏 1 局）');
       if ((appState.playerBuffs[aId]?.armedComeback && appState.playerBuffs[aId]?.comebackTokens > 0) || (appState.playerBuffs[bId]?.armedComeback && appState.playerBuffs[bId]?.comebackTokens > 0)) hints.push('場內有人啟用「逆襲令」（贏高段位排位分 +50%）');
-      if ((appState.playerBuffs[aId]?.armedRematch && appState.playerBuffs[aId]?.rematchTokens > 0) || (appState.playerBuffs[bId]?.armedRematch && appState.playerBuffs[bId]?.rematchTokens > 0)) hints.push('場內有人啟用「再戰令」（落敗本場不算，須重打）');
+      if ((appState.playerBuffs[aId]?.armedRematch && appState.playerBuffs[aId]?.rematchTokens > 0) || (appState.playerBuffs[bId]?.armedRematch && appState.playerBuffs[bId]?.rematchTokens > 0)) hints.push('場內有人啟用「再戰令」（對手高一個段位以上落敗本場不算，須重打）');
       const _fA = getPlayerFaction(aId), _fB = getPlayerFaction(bId);
       if ((_fA === 'zhengpai' && _fB === 'xiexiu') || (_fA === 'xiexiu' && _fB === 'zhengpai')) {
         hints.push(`觸發「正邪對決」（勝方額外 +${FACTION_CLASH_BONUS}／敗方額外 -${FACTION_CLASH_BONUS}，獨立於賞金上限）`);
@@ -9188,7 +9185,7 @@
       const catTabs = `
         <div class="category-tabs">
           <button type="button" class="chip ${eventsCategory === 'events' ? 'active' : ''}" onclick="setEventsCategory('events')"><i class="fa-solid fa-star text-[11px]"></i>活動賽事 (${appState.events.length})</button>
-          <button type="button" class="chip ${eventsCategory === 'wars' ? 'active' : ''}" onclick="setEventsCategory('wars')"><i class="fa-solid fa-chess-knight text-[11px]"></i>暗牌對賭${activeWars ? `<span class="badge-inline">${activeWars}</span>` : ''}</button>
+          <button type="button" class="chip ${eventsCategory === 'wars' ? 'active' : ''}" onclick="setEventsCategory('wars')"><i class="fa-solid fa-chess-knight text-[11px]"></i>暗牌對賭${activeWars ? `<span class="badge-inline"></span>` : ''}</button>
         </div>`;
       if (eventsCategory === 'wars') {
         return `${catTabs}<section class="card space-y-3.5">${renderWarsTabHtml()}</section>`;
@@ -9879,7 +9876,7 @@
               <li><strong class="text-zinc-100">門派擴建令（版本 C1）</strong>：純靈石＋滿編制，僅在目前弟子滿編時可購買下一格，最多擴編 <strong class="text-zinc-100">+${SECT_MAX_EXTRA_SLOTS} 格</strong>（全派 ${MAX_DISCIPLES + SECT_MAX_EXTRA_SLOTS + 1} 人），價格依序為 <strong class="text-zinc-100">${SECT_EXPAND_PRICES.join(' / ')} 靈石</strong>；換季保留、門派解散歸零且不退還靈石。</li>
               <li><strong class="text-zinc-100">暗牌 3v3 對賭</strong>：只賭靈石庫，完全不影響個人排位分。雙方介面覆蓋鎖定 3 棒順序，翻牌後揭曉；若兩派均分差超過 <strong class="text-zinc-100">${WAR_HANDICAP_GAP} 分</strong>，弱派 3 場 BO5 開局均先讓 1 局（1:0 起打）。</li>
               <li><strong class="text-zinc-100">個人背包</strong>：個人用品買了先存進背包，不會自動用掉；雙倍令／止損符／護脈丹／越級挑戰令／先勝令／逆襲令／再戰令在背包按「啟用」才在下一場比賽生效（可取消啟用），免戰令／私人懸賞令／稱號膠囊／幽默方印／洗白符在背包按「使用」才生效（幽默方印使用時選對象與趣味詞，貼上 48 小時；用洗白符洗掉後 48 小時內免疫，不能再被蓋印）。用掉才扣 1，沒用就一直存著。門派公物（探子令／迷霧陣符／易位令／加注戰書）買了進門派背包，弟子可看庫存，僅掌門／掌櫃能在暗牌對賭使用；門派擴建令即時生效不進背包。</li>
-              <li><strong class="text-zinc-100">靈石商店（16 項商品）</strong>：含 <strong class="text-zinc-100">加碼雙倍令</strong>（派週限1／人週限1／人持1）、<strong class="text-zinc-100">免戰令</strong>、<strong class="text-zinc-100">止損符</strong>（人持1）、<strong class="text-zinc-100">探子令</strong>、<strong class="text-zinc-100">迷霧陣符</strong>（反偵察）、<strong class="text-zinc-100">易位令</strong>（臨陣換棒）、<strong class="text-zinc-100">加注戰書</strong>（上限升至 800 靈石）、<strong class="text-zinc-100">私人懸賞令</strong>（自費 ${PRIVATE_BOUNTY_PRICE} 靈石懸賞靈石，每張 48 小時，不增排位分）、<strong class="text-zinc-100">越級挑戰令</strong>（15 靈石，跨段位只能下打上，挑戰成立才消耗）、<strong class="text-zinc-100">先勝令</strong>（30 靈石，只有分數比對手低時先贏 1 局）、<strong class="text-zinc-100">逆襲令</strong>（20 靈石，贏高段位排位分 +50%，與雙倍令相加 ×2.5）、<strong class="text-zinc-100">再戰令</strong>（15 靈石，落敗本場不算自動重賽）、<strong class="text-zinc-100">連勝護脈丹</strong>（純榮譽保連勝展示）、<strong class="text-zinc-100">稱號膠囊</strong>、<strong class="text-zinc-100">幽默方印</strong>（派日限1）與 <strong class="text-zinc-100">洗白符</strong>。</li>
+              <li><strong class="text-zinc-100">靈石商店（16 項商品）</strong>：含 <strong class="text-zinc-100">加碼雙倍令</strong>（派週限1／人週限1／人持1）、<strong class="text-zinc-100">免戰令</strong>、<strong class="text-zinc-100">止損符</strong>（人持1）、<strong class="text-zinc-100">探子令</strong>、<strong class="text-zinc-100">迷霧陣符</strong>（反偵察）、<strong class="text-zinc-100">易位令</strong>（臨陣換棒）、<strong class="text-zinc-100">加注戰書</strong>（上限升至 800 靈石）、<strong class="text-zinc-100">私人懸賞令</strong>（自費 ${PRIVATE_BOUNTY_PRICE} 靈石懸賞靈石，每張 48 小時，不增排位分）、<strong class="text-zinc-100">越級挑戰令</strong>（15 靈石，跨段位只能下打上，挑戰成立才消耗）、<strong class="text-zinc-100">先勝令</strong>（30 靈石，對手高一個段位以上才先贏 1 局）、<strong class="text-zinc-100">逆襲令</strong>（20 靈石，贏高一個段位以上的對手排位分 +50%，與雙倍令相加 ×2.5）、<strong class="text-zinc-100">再戰令</strong>（15 靈石，對手高一個段位以上落敗本場不算自動重賽）；越級挑戰令／先勝令／逆襲令／再戰令都是對手高一個段位以上才生效，同段位不觸發、不消耗、<strong class="text-zinc-100">連勝護脈丹</strong>（純榮譽保連勝展示）、<strong class="text-zinc-100">稱號膠囊</strong>、<strong class="text-zinc-100">幽默方印</strong>（派日限1）與 <strong class="text-zinc-100">洗白符</strong>。</li>
             </ul>
           </details>
           <details class="card-inset space-y-1.5"><summary class="text-sm sm:text-base font-black text-white cursor-pointer">七、陣營前置印、永久榮譽勳章 &amp; 雙打賽</summary>
@@ -10265,7 +10262,7 @@
           <button type="button" class="chip ${adminSubTab === 'matches' ? 'active' : ''}" onclick="switchAdminSubTab('matches')">戰報${unverifiedCnt ? ` (未核 ${unverifiedCnt})` : ` (${visible.length})`}</button>
           <button type="button" class="chip ${adminSubTab === 'events' ? 'active' : ''}" onclick="switchAdminSubTab('events')">活動 (${appState.events.length})</button>
           <button type="button" class="chip ${adminSubTab === 'badges' ? 'active' : ''}" onclick="switchAdminSubTab('badges')">勳章 (${getAllBadgeDefs(false).length})</button>
-          <button type="button" class="chip ${adminSubTab === 'fund' ? 'active' : ''}" onclick="switchAdminSubTab('fund')">活動基金${unseenBadgeCount('fundPending', getFundPendingIds()) > 0 ? ` <span class="badge-inline badge-fund" title="待確認氪金訂單">${unseenBadgeCount('fundPending', getFundPendingIds())}</span>` : ''}</button>
+          <button type="button" class="chip ${adminSubTab === 'fund' ? 'active' : ''}" onclick="switchAdminSubTab('fund')">活動基金${unseenBadgeCount('fundPending', getFundPendingIds()) > 0 ? `<span class="badge-inline badge-fund" title="待確認氪金訂單"></span>` : ''}</button>
           <button type="button" class="chip ${adminSubTab === 'settings' ? 'active' : ''}" onclick="switchAdminSubTab('settings')">計分與賽季</button>
           <button type="button" class="chip ${adminSubTab === 'security' ? 'active' : ''}" onclick="switchAdminSubTab('security')">安全・備份・圖示</button>
         </div>
