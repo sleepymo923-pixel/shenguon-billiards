@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270102-42">
+  <meta name="app-build" content="20270102-43">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <script>
     // manifest / 圖示只在正式網站 (http/https) 載入；本機 file:// 開啟時跳過，避免 CORS 錯誤
@@ -1665,7 +1665,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270102-42';
+    const APP_BUILD = '20270102-43';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -3228,19 +3228,46 @@
           return { ...ev, bracketRounds: roundsObj };
         });
       }
-      if (fields.includes('wantedHistory') && Array.isArray(patch.wantedHistory)) {
+      if ((fields.includes('wantedHistory') && Array.isArray(patch.wantedHistory)) || (fields.includes('wantedBounties') && Array.isArray(patch.wantedBounties))) {
         try {
           const cloudSnap = await fbDocRef.get({ source: 'server' });
-          const cloudHist = cloudSnap.exists ? (cloudSnap.data()?.wantedHistory || []) : [];
-          const byId = new Map();
-          [...cloudHist, ...patch.wantedHistory].forEach(h => {
-            if (!h || !h.id) return;
-            const prev = byId.get(h.id);
-            if (!prev || (toMillis(h.endedAt) >= toMillis(prev.endedAt))) byId.set(h.id, h);
-          });
-          patch.wantedHistory = [...byId.values()].sort((a,b)=>(toMillis(b.endedAt)||toMillis(b.startAt))-(toMillis(a.endedAt)||toMillis(a.startAt))).slice(0, WANTED_HISTORY_MAX);
-          appState.wantedHistory = patch.wantedHistory;
-        } catch (_) { /* 合併失敗就用本機紀錄寫入 */ }
+          const cloudData = cloudSnap.exists ? (cloudSnap.data() || {}) : {};
+          if (fields.includes('wantedHistory') && Array.isArray(patch.wantedHistory)) {
+            const cloudHist = Array.isArray(cloudData.wantedHistory) ? cloudData.wantedHistory : [];
+            const byId = new Map();
+            [...cloudHist, ...patch.wantedHistory].forEach(h => {
+              if (!h || !h.id) return;
+              const prev = byId.get(h.id);
+              if (!prev || (toMillis(h.endedAt) >= toMillis(prev.endedAt))) byId.set(h.id, h);
+            });
+            patch.wantedHistory = [...byId.values()].sort((a,b)=>(toMillis(b.endedAt)||toMillis(b.startAt))-(toMillis(a.endedAt)||toMillis(a.startAt))).slice(0, WANTED_HISTORY_MAX);
+            appState.wantedHistory = patch.wantedHistory;
+          }
+          if (fields.includes('wantedBounties') && Array.isArray(patch.wantedBounties)) {
+            // 通緝名單合併：避免某台裝置用舊名單整包覆蓋，把進行中的通緝洗掉
+            const nowMs = getNowMs();
+            const endedIds = new Set((appState.wantedHistory || [])
+              .filter(h => h && h.id && h.endedReason !== '進行中' && toMillis(h.endedAt) > 0)
+              .map(h => String(h.id)));
+            const mergedById = new Map();
+            (Array.isArray(cloudData.wantedBounties) ? cloudData.wantedBounties : []).forEach(w => {
+              if (!w || !w.id || !w.active || !w.targetId) return;
+              if (endedIds.has(String(w.id))) return;
+              if (w.endAt && nowMs >= toMillis(w.endAt)) return;
+              mergedById.set(String(w.id), w);
+            });
+            patch.wantedBounties.forEach(w => {
+              if (!w || !w.id) return;
+              if (w.active) mergedById.set(String(w.id), w);
+              else mergedById.delete(String(w.id));
+            });
+            patch.wantedBounties = [...mergedById.values()]
+              .sort((a, b) => toMillis(b.startAt) - toMillis(a.startAt)).slice(0, 3);
+            appState.wantedBounties = patch.wantedBounties;
+            syncWantedLegacy();
+            if (Object.prototype.hasOwnProperty.call(patch, 'wantedBounty')) patch.wantedBounty = appState.wantedBounty;
+          }
+        } catch (_) { /* 合併失敗就用本機資料寫入 */ }
       }
       if (fbDb && (fields.includes('matches') || fields.includes('pendingReports'))) {
         try {
@@ -3856,7 +3883,38 @@
           archiveWantedBounty(w, reason);
         });
         if (expired.length) appState.wantedBounties = ensureWantedList().filter(w => !expired.some(x => x.id === w.id));
-        let changed = expired.length > 0;
+        // 自動修復：紀錄還在「進行中」但名單上不見的通緝（被舊資料覆蓋），依紀錄補回
+        let healed = 0;
+        {
+          const hrs = Math.max(1, Number(appState.settings.wantedDurationHours) || 48);
+          const listIds = new Set(ensureWantedList().map(w => String(w.id)));
+          const activeTargets = new Set(getActiveWantedList().map(w => w.targetId));
+          const candidates = (appState.wantedHistory || [])
+            .filter(h => h && h.id && h.endedReason === '進行中' && !toMillis(h.endedAt)
+              && !listIds.has(String(h.id)) && h.targetId && getPlayerById(h.targetId)
+              && !activeTargets.has(h.targetId)
+              && toMillis(h.startAt) > 0 && now - toMillis(h.startAt) < hrs * 3600000
+              && (Number(h.completedMatches) || 0) < (Number(h.maxMatches) || 3))
+            .sort((a, b) => toMillis(b.startAt) - toMillis(a.startAt));
+          candidates.forEach(h => {
+            if (getActiveWantedList().length >= 3) return;
+            ensureWantedList().push({
+              id: String(h.id), active: true, targetId: h.targetId, source: '自動修復',
+              startAt: toMillis(h.startAt),
+              endAt: toMillis(h.endAt) > toMillis(h.startAt) ? toMillis(h.endAt) : toMillis(h.startAt) + hrs * 3600000,
+              maxMatches: Math.max(1, Number(h.maxMatches) || 3),
+              killBonus: Number(h.killBonus ?? appState.settings.wantedKillBonus) || 10,
+              defendBonus: Number(h.defendBonus ?? appState.settings.wantedDefendBonus) || 8,
+              exemptTier: !!appState.settings.wantedExemptTier,
+              claimedByIds: Array.isArray(h.claimedByIds) ? [...h.claimedByIds] : [],
+              completedMatches: Math.max(0, Number(h.completedMatches) || 0),
+              endedReason: '', endedAt: 0
+            });
+            activeTargets.add(h.targetId);
+            healed++;
+          });
+        }
+        let changed = expired.length > 0 || healed > 0;
         let addedName = '';
         if (getActiveWantedList().length > 0) {
           if (toMillis(appState.wantedNextAutoAt)) { appState.wantedNextAutoAt = 0; changed = true; }
