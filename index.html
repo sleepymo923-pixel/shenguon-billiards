@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270102-37">
+  <meta name="app-build" content="20270102-38">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <script>
     // manifest / 圖示只在正式網站 (http/https) 載入；本機 file:// 開啟時跳過，避免 CORS 錯誤
@@ -1648,7 +1648,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270102-37';
+    const APP_BUILD = '20270102-38';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -3188,6 +3188,20 @@
           return { ...ev, bracketRounds: roundsObj };
         });
       }
+      if (fields.includes('wantedHistory') && Array.isArray(patch.wantedHistory)) {
+        try {
+          const cloudSnap = await fbDocRef.get({ source: 'server' });
+          const cloudHist = cloudSnap.exists ? (cloudSnap.data()?.wantedHistory || []) : [];
+          const byId = new Map();
+          [...cloudHist, ...patch.wantedHistory].forEach(h => {
+            if (!h || !h.id) return;
+            const prev = byId.get(h.id);
+            if (!prev || (toMillis(h.endedAt) >= toMillis(prev.endedAt))) byId.set(h.id, h);
+          });
+          patch.wantedHistory = [...byId.values()].sort((a,b)=>(toMillis(b.endedAt)||toMillis(b.startAt))-(toMillis(a.endedAt)||toMillis(a.startAt))).slice(0, WANTED_HISTORY_MAX);
+          appState.wantedHistory = patch.wantedHistory;
+        } catch (_) { /* 合併失敗就用本機紀錄寫入 */ }
+      }
       if (fbDb && (fields.includes('matches') || fields.includes('pendingReports'))) {
         try {
           const prevRaw = localStorage.getItem(KEY_BACKUP);
@@ -3811,7 +3825,9 @@
         } else if (now >= toMillis(appState.wantedNextAutoAt)) {
           const r = pickRandomWantedTarget();
           if (r && r.pick && !getActiveWantedList().some(w => w.targetId === r.pick.id)) {
-            ensureWantedList().push(buildWantedEntry(r.pick.id, '自動接替'));
+            const autoW = buildWantedEntry(r.pick.id, '自動接替');
+            ensureWantedList().push(autoW);
+            archiveWantedBounty(autoW, '進行中');
             appState.wantedNextAutoAt = 0;
             addedName = r.pick.name;
           } else {
@@ -3855,7 +3871,7 @@
         targetName: getPlayerById(w.targetId)?.name || w.targetName || '已刪俠客',
         startAt: toMillis(w.startAt),
         endAt: toMillis(w.endAt),
-        endedAt: getNowMs(),
+        endedAt: w.active ? 0 : getNowMs(),
         completedMatches: clampInt(w.completedMatches, 0, 99, 0),
         maxMatches: clampInt(w.maxMatches, 1, 99, 3),
         killBonus: w.killBonus ?? appState.settings.wantedKillBonus,
@@ -9065,7 +9081,9 @@
           appState.wantedBounties = ensureWantedList().filter(x => x.id !== old.id);
         }
       }
-      ensureWantedList().push(buildWantedEntry(targetId, srcLabel));
+      const newW = buildWantedEntry(targetId, srcLabel);
+      ensureWantedList().push(newW);
+      archiveWantedBounty(newW, '進行中');
       appState.wantedNextAutoAt = 0;
       syncWantedLegacy();
       await persistPatch(['wantedBounty', 'wantedBounties', 'wantedNextAutoAt', 'wantedHistory']);
