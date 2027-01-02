@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270102-46">
+  <meta name="app-build" content="20270102-47">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <script>
     // manifest / 圖示只在正式網站 (http/https) 載入；本機 file:// 開啟時跳過，避免 CORS 錯誤
@@ -1665,7 +1665,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270102-46';
+    const APP_BUILD = '20270102-47';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -6923,11 +6923,12 @@
 
     /* ===== 本賽季活動基金（靈石禮包 + 贊助 + 公開帳目，金額單位：萬 VV 幣） ===== */
     const FUND_GOAL_WAN = 10000; // 1 億
-    const FUND_MONTHLY_STONE_CAP = 500;
+    const FUND_MONTHLY_WAN_CAP = 1000; // 每人每月購買總額上限 1,000 萬 VV 幣
     const FUND_PACKS = [
-      { id: 'pack50', stones: 50, priceWan: 50, bonus: '' },
+      { id: 'pack10', stones: 10, priceWan: 10, bonus: '' },
+      { id: 'pack30', stones: 30, priceWan: 30, bonus: '' },
       { id: 'pack120', stones: 120, priceWan: 100, bonus: '送 20%' },
-      { id: 'pack350', stones: 350, priceWan: 300, bonus: '送 17%' }
+      { id: 'pack1300', stones: 1300, priceWan: 1000, bonus: '送 30%' }
     ];
     function ensureActivityFund() {
       if (!appState.activityFund || typeof appState.activityFund !== 'object') appState.activityFund = { balance: 0, ledger: [], orders: [] };
@@ -6954,11 +6955,11 @@
       return `<span style="color:#fafafa;font-weight:900">${text}</span>`;
     }
     function fundMonthKey(ms = getNowMs()) { return getDateKey(ms).slice(0, 7); }
-    function fundMonthlyBoughtStones(pid) {
+    function fundMonthlyBoughtWan(pid) {
       const mk = fundMonthKey();
       return ensureActivityFund().orders
         .filter(o => o.pid === pid && o.status === 'done' && o.monthKey === mk)
-        .reduce((sum, o) => sum + (Number(o.stones) || 0), 0);
+        .reduce((sum, o) => sum + (Number(o.priceWan) || 0), 0);
     }
     function toggleShopSection(which) {
       if (which === 'fund') shopFundOpen = !shopFundOpen;
@@ -6975,7 +6976,7 @@
       const pct = Math.max(0, Math.min(100, Math.round(balance / FUND_GOAL_WAN * 100)));
       const reached = balance >= FUND_GOAL_WAN;
       const myPending = currentPlayerId ? fund.orders.filter(o => o.pid === currentPlayerId && o.status === 'pending') : [];
-      const boughtThisMonth = currentPlayerId ? fundMonthlyBoughtStones(currentPlayerId) : 0;
+      const boughtThisMonth = currentPlayerId ? fundMonthlyBoughtWan(currentPlayerId) : 0;
       const sponsorTotals = new Map();
       fund.ledger.filter(e => e.kind === 'sponsor' && e.delta > 0).forEach(e => {
         const nm = e.name || e.label || '匿名俠客';
@@ -7004,13 +7005,13 @@
         <div id="fund-packs" class="space-y-2">
           <div class="flex flex-wrap items-baseline justify-between gap-2">
             <h3 class="text-xs sm:text-sm font-black text-white m-0"><i class="fa-solid fa-gem mr-1.5 text-emerald-400"></i>靈石禮包（VV 幣購買）</h3>
-            <span class="text-[11px] text-zinc-500">每人每月最多買 ${FUND_MONTHLY_STONE_CAP} 靈石${currentPlayerId ? `・本月已買 ${boughtThisMonth} 靈石` : ''}</span>
+            <span class="text-[11px] text-zinc-500">每人每月購買上限 ${formatFundWanText(FUND_MONTHLY_WAN_CAP)} VV 幣${currentPlayerId ? `・本月已買 ${formatFundWanText(boughtThisMonth)}` : ''}</span>
           </div>
-          <div class="grid grid-cols-3 gap-2.5">
+          <div class="grid grid-cols-2 gap-2.5">
             ${FUND_PACKS.map(pack => `
-            <div class="card-inset relative text-center space-y-1.5 ${pack.id === 'pack120' ? '' : ''}" ${pack.id === 'pack120' ? 'style="border-color:rgba(250,204,21,.55)"' : ''}>
+            <div class="card-inset relative text-center space-y-1.5" ${pack.bonus ? 'style="border-color:rgba(250,204,21,.55)"' : ''}>
               ${pack.bonus ? `<span class="absolute -top-2 right-2 text-[10px] font-black rounded-full px-2 py-0.5" style="background:#facc15;color:#09090b">${pack.bonus}</span>` : ''}
-              <div class="text-lg sm:text-xl font-black tabular-nums" style="color:#4ade80;text-shadow:0 0 12px rgba(74,222,128,.6)">${pack.stones} 靈石</div>
+              <div class="text-lg sm:text-xl font-black tabular-nums" style="color:#4ade80;text-shadow:0 0 12px rgba(74,222,128,.6)">${pack.stones.toLocaleString('en-US')} 靈石</div>
               <div class="text-xs text-zinc-400">${formatFundAmount(pack.priceWan)} VV 幣</div>
               <button type="button" class="btn btn-cta text-[11px] py-1 px-3 w-full" onclick="buyFundPack('${pack.id}')">購買</button>
             </div>`).join('')}
@@ -7047,10 +7048,10 @@
       if (fund.orders.some(o => o.pid === currentPlayerId && o.packId === packId && o.status === 'pending')) {
         toast('你已有這款禮包的訂單等待掌櫃確認，請稍候', 'info'); return;
       }
-      const bought = fundMonthlyBoughtStones(currentPlayerId);
-      const pendingStones = fund.orders.filter(o => o.pid === currentPlayerId && o.status === 'pending').reduce((s2, o) => s2 + (Number(o.stones) || 0), 0);
-      if (bought + pendingStones + pack.stones > FUND_MONTHLY_STONE_CAP) {
-        toast(`每人每月最多買 ${FUND_MONTHLY_STONE_CAP} 靈石，你本月已買 ${bought} 靈石${pendingStones ? `、待確認 ${pendingStones} 靈石` : ''}`, 'error'); return;
+      const bought = fundMonthlyBoughtWan(currentPlayerId);
+      const pendingWan = fund.orders.filter(o => o.pid === currentPlayerId && o.status === 'pending').reduce((s2, o) => s2 + (Number(o.priceWan) || 0), 0);
+      if (bought + pendingWan + pack.priceWan > FUND_MONTHLY_WAN_CAP) {
+        toast(`每人每月購買上限 ${formatFundWanText(FUND_MONTHLY_WAN_CAP)} VV 幣，你本月已買 ${formatFundWanText(bought)}${pendingWan ? `、待確認 ${formatFundWanText(pendingWan)}` : ''}，這款禮包買了會超限`, 'error'); return;
       }
       const ok = await askConfirm(`購買 ${pack.stones} 靈石禮包（${pack.priceWan} 萬 VV 幣）：請先在 VV 把 ${pack.priceWan} 萬幣轉給掌櫃，再按「我已轉帳」送出訂單。掌櫃確認收款後，${pack.stones} 靈石會進你的錢包。`, '買靈石禮包', '我已轉帳', false);
       if (!ok) return;
@@ -9008,7 +9009,7 @@
           <details class="card-inset space-y-1.5"><summary class="text-sm sm:text-base font-black text-white cursor-pointer">九、活動基金與靈石禮包</summary>
             <ul class="m-0 pl-5 space-y-1.5 text-xs text-zinc-400 leading-relaxed list-disc">
               <li><strong class="text-zinc-100">本賽季活動基金</strong>：比賽與賽季獎金由基金支出，不再由掌櫃自掏腰包。基金沒有上限、一直累積，辦活動發獎金就扣回去；所有進出帳目公開，在靈石商店頁面人人可見。</li>
-              <li><strong class="text-zinc-100">靈石禮包</strong>：50 靈石／50 萬 VV 幣、120 靈石／100 萬 VV 幣、350 靈石／300 萬 VV 幣。在 VV 把幣轉給掌櫃並送出訂單，掌櫃確認收款後靈石進錢包。每人每月最多買 500 靈石，保護遊戲平衡。</li>
+              <li><strong class="text-zinc-100">靈石禮包</strong>：10 靈石／10 萬 VV 幣、30 靈石／30 萬 VV 幣、120 靈石／100 萬 VV 幣（送 20%）、1,300 靈石／1,000 萬 VV 幣（送 30%）。在 VV 把幣轉給掌櫃並送出訂單，掌櫃確認收款後靈石進錢包。每人每月購買總額上限 1,000 萬 VV 幣，保護遊戲平衡。</li>
               <li><strong class="text-zinc-100">贊助基金</strong>：不需要靈石也可以直接贊助，VV 朋友也可以贊助，不限玩家、金額不限，登記後上贊助俠客榜。</li>
               <li><strong class="text-zinc-100">實收八成</strong>：轉幣時平台扣 20%，禮包與贊助都以實收八成入帳基金，帳目寫明實收金額。</li>
               <li><strong class="text-zinc-100">鎮魔塔</strong>：基金累積達到 1 億 VV 幣就開啟鎮魔塔，獎金 1 億由基金支出。</li>
