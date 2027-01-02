@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270102-50">
+  <meta name="app-build" content="20270102-51">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <script>
     // manifest / 圖示只在正式網站 (http/https) 載入；本機 file:// 開啟時跳過，避免 CORS 錯誤
@@ -1326,6 +1326,16 @@
     <div class="modal-panel modal-md space-y-4" id="modal-profile-body"></div>
   </div>
 
+  <!-- 個人背包 -->
+  <div id="modal-backpack" class="modal-backdrop hidden" onclick="if(event.target===this)closeModal('modal-backpack')">
+    <div class="modal-panel modal-md space-y-3.5" id="modal-backpack-body"></div>
+  </div>
+
+  <!-- 門派背包 -->
+  <div id="modal-sect-backpack" class="modal-backdrop hidden" onclick="if(event.target===this)closeModal('modal-sect-backpack')">
+    <div class="modal-panel modal-md space-y-3.5" id="modal-sect-backpack-body"></div>
+  </div>
+
   <!-- 4. 戰報詳情 -->
   <div id="modal-match" class="modal-backdrop hidden" onclick="if(event.target===this)closeModal('modal-match')">
     <div class="modal-panel modal-md space-y-4" id="modal-match-body"></div>
@@ -1670,7 +1680,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270102-50';
+    const APP_BUILD = '20270102-51';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -2619,6 +2629,14 @@
             shieldTokens: Math.max(0, clampInt(b.shieldTokens ?? b.shieldCharges, 0, 10, 0)),
             lastShieldWeek: String(b.lastShieldWeek || ''),
             streakGuardTokens: Math.max(0, clampInt(b.streakGuardTokens ?? b.streakGuardCharges, 0, 10, 0)),
+            truceTokens: Math.max(0, clampInt(b.truceTokens, 0, 99, 0)),
+            privateBountyTokens: Math.max(0, clampInt(b.privateBountyTokens, 0, 99, 0)),
+            titleTokens: Math.max(0, clampInt(b.titleTokens, 0, 99, 0)),
+            funnyTokens: Math.max(0, clampInt(b.funnyTokens, 0, 99, 0)),
+            cleanseTokens: Math.max(0, clampInt(b.cleanseTokens, 0, 99, 0)),
+            armedDouble: !!b.armedDouble,
+            armedShield: !!b.armedShield,
+            armedStreakGuard: !!b.armedStreakGuard,
             truceUntil: toMillis(b.truceUntil),
             truceMonthKey: String(b.truceMonthKey || ''),
             truceMonthCount: Math.max(0, clampInt(b.truceMonthCount, 0, 20, 0)),
@@ -3824,6 +3842,14 @@
           shieldTokens: 0,
           lastShieldWeek: '',
           streakGuardTokens: 0,
+          truceTokens: 0,
+          privateBountyTokens: 0,
+          titleTokens: 0,
+          funnyTokens: 0,
+          cleanseTokens: 0,
+          armedDouble: false,
+          armedShield: false,
+          armedStreakGuard: false,
           truceUntil: 0,
           truceMonthKey: '',
           truceMonthCount: 0,
@@ -3847,6 +3873,223 @@
     function hasActiveTruce(pid) {
       const b = appState.playerBuffs[pid];
       return !!(b && toMillis(b.truceUntil) > getNowMs());
+    }
+
+    /* ===== 個人背包：道具買了先存背包，自由選擇啟用/使用時機 ===== */
+    const BACKPACK_DEFS = [
+      { id: 'double', field: 'doubleTokens', armedField: 'armedDouble', kind: 'arm' },
+      { id: 'shield', field: 'shieldTokens', armedField: 'armedShield', kind: 'arm' },
+      { id: 'truce', field: 'truceTokens', kind: 'use' },
+      { id: 'privateBounty', field: 'privateBountyTokens', kind: 'use' },
+      { id: 'streakGuard', field: 'streakGuardTokens', armedField: 'armedStreakGuard', kind: 'arm' },
+      { id: 'title', field: 'titleTokens', kind: 'use' },
+      { id: 'funnyStamp', field: 'funnyTokens', kind: 'use' },
+      { id: 'cleanse', field: 'cleanseTokens', kind: 'use' }
+    ];
+    function getBackpackDef(itemId) { return BACKPACK_DEFS.find(d => d.id === itemId) || null; }
+    function getBackpackCount(buff, itemId) {
+      const d = getBackpackDef(itemId);
+      if (!d || !buff) return 0;
+      return Math.max(0, Number(buff[d.field]) || 0);
+    }
+    function backpackIconSvg(size = 20, color = '#4ade80') {
+      const glow = color === '#60a5fa' ? 'rgba(96,165,250,.65)' : 'rgba(74,222,128,.65)';
+      const fill = color === '#60a5fa' ? 'rgba(96,165,250,.08)' : 'rgba(74,222,128,.08)';
+      return `<svg width="${size}" height="${size}" viewBox="0 0 44 44" fill="none" aria-hidden="true" style="display:inline-block;vertical-align:-4px;filter:drop-shadow(0 0 5px ${glow})"><rect x="10" y="12" width="24" height="28" rx="7" stroke="${color}" stroke-width="2.4" fill="${fill}"/><path d="M16 12 Q16 5 22 5 Q28 5 28 12" stroke="${color}" stroke-width="2.4"/><path d="M10 22 L34 22" stroke="${color}" stroke-width="2.4"/><rect x="18" y="27" width="8" height="7" rx="2" stroke="${color}" stroke-width="2.4" fill="none"/></svg>`;
+    }
+    /* ===== 門派背包：門派公物買了進門派背包，弟子可看、掌門/掌櫃在暗牌對賭使用 ===== */
+    const SECT_BACKPACK_DEFS = [
+      { id: 'spy', field: 'scoutTokens' },
+      { id: 'fog', field: 'fogTokens' },
+      { id: 'swap', field: 'swapTokens' },
+      { id: 'raise', field: 'highStakesTokens' }
+    ];
+    function openSectBackpackModal(sectId) {
+      const me = getPlayerById(currentPlayerId);
+      const sect = getSectById(sectId) || (me?.sectId ? getSectById(me.sectId) : null);
+      if (!sect) { toast('尚未拜入門派，沒有門派背包', 'error'); return; }
+      const isMember = !!me && me.sectId === sect.id;
+      if (!isMember && !isAdmin) { toast('只有本派弟子與掌櫃可看門派背包', 'error'); return; }
+      const canUse = canManageSect(sect.id);
+      const col = safeSectColor(sect.color);
+      const rows = SECT_BACKPACK_DEFS.map(d => {
+        const it = SHOP_ITEMS.find(x => x.id === d.id);
+        const count = Math.max(0, Number(sect[d.field]) || 0);
+        return `
+          <div class="card-inset flex items-center justify-between gap-2.5 ${count > 0 ? '' : 'opacity-50'}">
+            <div class="flex items-center gap-2.5 min-w-0">
+              ${renderShopItemBadge(d.id)}
+              <div class="min-w-0">
+                <div class="text-xs sm:text-sm font-black text-white">${esc(it?.name || d.id)} <span class="tabular-nums" style="color:#60a5fa">×${count}</span></div>
+                <div class="text-[11px] text-zinc-400 mt-0.5">${esc(it?.desc || '')}</div>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+      $('modal-sect-backpack-body').innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-base font-black text-white m-0 flex items-center gap-2">${backpackIconSvg(24, '#60a5fa')}門派背包</h3>
+          <button type="button" class="modal-close" onclick="closeModal('modal-sect-backpack')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="flex items-center flex-wrap gap-2 text-xs">
+          <span class="sect-seal text-xs px-2 py-0.5" style="color:${col};background:${hexRgba(col, 0.14)};border-color:${hexRgba(col, 0.7)}">${esc(sect.name)}</span>
+          <span class="pill-tag sect-stones-glow font-black tabular-nums">${sect.silver || 0} 靈石</span>
+          <span class="text-zinc-400">門派公物買了存這裡，僅掌門／掌櫃能在暗牌對賭使用，弟子可看庫存。</span>
+        </div>
+        ${rows}
+        ${canUse ? `<button type="button" class="btn btn-cta w-full text-xs py-2" onclick="closeModal('modal-sect-backpack');setEventsCategory('wars');navigate('events')">前往暗牌對賭使用</button>` : `<p class="text-[11px] text-zinc-500 m-0 text-center">使用道具請找本派掌門或掌櫃。</p>`}`;
+      $('modal-sect-backpack').classList.remove('hidden');
+    }
+    function openBackpackModal() {
+      if (!currentPlayerId) { openAuthModal('login'); return; }
+      renderBackpackModal();
+      $('modal-backpack').classList.remove('hidden');
+    }
+    function renderBackpackModal() {
+      const body = $('modal-backpack-body');
+      if (!body) return;
+      const me = getPlayerById(currentPlayerId);
+      if (!me) { body.innerHTML = ''; return; }
+      const buff = ensurePlayerBuff(me.id);
+      const now = getNowMs();
+      const rows = BACKPACK_DEFS.map(d => {
+        const it = SHOP_ITEMS.find(x => x.id === d.id);
+        if (!it) return '';
+        const count = getBackpackCount(buff, d.id);
+        const armed = d.armedField ? !!buff[d.armedField] : false;
+        const truceActive = d.id === 'truce' && hasActiveTruce(me.id);
+        if (count <= 0 && !armed && !truceActive) return '';
+        let status = '未啟用，存在背包裡';
+        let action = '';
+        if (d.kind === 'arm') {
+          if (d.id === 'double') status = armed ? '已啟用：下一場贏了積分雙倍（輸球不消耗）' : status;
+          if (d.id === 'shield') status = armed ? '已啟用：下一場落敗扣分減半（贏球不消耗）' : status;
+          if (d.id === 'streakGuard') status = armed ? '已啟用：連勝中落敗時保連勝展示' : status;
+          action = armed
+            ? `<button type="button" class="btn btn-cta text-[11px] py-1.5 px-3 shrink-0" onclick="toggleArmBackpackItem('${d.id}')">取消啟用</button>`
+            : `<button type="button" class="btn btn-secondary text-[11px] py-1.5 px-3 shrink-0" style="color:#4ade80;border-color:rgba(74,222,128,.65)" onclick="toggleArmBackpackItem('${d.id}')">啟用</button>`;
+        } else {
+          let extra = '';
+          if (d.id === 'truce') status = truceActive ? `免戰生效中（剩 ${formatWantedRemaining(buff.truceUntil)}），再使用可延長 48 小時` : '使用後 48 小時免被通緝抽中';
+          if (d.id === 'privateBounty') {
+            status = '使用時選懸賞目標（24 小時）';
+            const cands = appState.players.filter(x => x.id !== me.id && (!me.sectId || x.sectId !== me.sectId));
+            extra = cands.length
+              ? `<select id="bp-private-target" class="input-field text-xs py-1 px-2 mt-1.5">${cands.map(x => `<option value="${esc(x.id)}">${esc(getDisplayName(x))}</option>`).join('')}</select>`
+              : `<div class="text-[11px] text-zinc-500 mt-1.5">目前沒有可懸賞的非本派目標</div>`;
+          }
+          if (d.id === 'title') {
+            const cur = getActiveTitleText(me.id);
+            status = cur ? `佩戴中「${cur}」，使用可更換稱號（30 天）` : '使用時選稱號（30 天）';
+            extra = `<select id="bp-title-preset" class="input-field text-xs py-1 px-2 mt-1.5">${TITLE_PRESETS.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select>`;
+          }
+          if (d.id === 'funnyStamp') {
+            status = '點「使用」前先選對象與趣味詞，貼上後 48 小時（對方身上已有方印不可疊加）';
+            const targets = appState.players.filter(x => !getActiveFunnyText(x.id));
+            extra = targets.length ? `<div class="flex flex-wrap gap-1.5 mt-1.5">
+              <select id="bp-funny-target" class="input-field text-xs py-1 px-2" style="width:auto;max-width:150px">${targets.map(x => `<option value="${esc(x.id)}" ${x.id === me.id ? 'selected' : ''}>${esc(getDisplayName(x))}${x.id === me.id ? '（自己）' : ''}</option>`).join('')}</select>
+              <select id="bp-funny-preset" class="input-field text-xs py-1 px-2" style="width:auto">${FUNNY_PRESETS.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select>
+            </div>` : `<div class="text-[11px] text-zinc-500 mt-1.5">目前所有人身上都有幽默方印，沒有可貼的對象</div>`;
+          }
+          if (d.id === 'cleanse') status = getActiveFunnyText(me.id) ? '使用後立刻卸除身上的幽默方印' : '目前身上沒有幽默方印';
+          action = `<button type="button" class="btn btn-secondary text-[11px] py-1.5 px-3 shrink-0" style="color:#4ade80;border-color:rgba(74,222,128,.65)" onclick="useBackpackItem('${d.id}')" ${count > 0 ? '' : 'disabled'}>使用</button>`;
+          return `
+            <div class="card-inset ${armed || truceActive ? 'border-emerald-500/60' : ''} flex items-start justify-between gap-2.5">
+              <div class="flex items-start gap-2.5 min-w-0">
+                ${renderShopItemBadge(d.id)}
+                <div class="min-w-0">
+                  <div class="text-xs sm:text-sm font-black text-white">${esc(it.name)} <span class="tabular-nums" style="color:#4ade80">×${count}</span></div>
+                  <div class="text-[11px] text-zinc-400 mt-0.5">${esc(status)}</div>
+                  ${extra}
+                </div>
+              </div>
+              ${action}
+            </div>`;
+        }
+        return `
+          <div class="card-inset ${armed ? 'border-emerald-500/60' : ''} flex items-center justify-between gap-2.5" ${armed ? 'style="background:rgba(74,222,128,.05)"' : ''}>
+            <div class="flex items-center gap-2.5 min-w-0">
+              ${renderShopItemBadge(d.id)}
+              <div class="min-w-0">
+                <div class="text-xs sm:text-sm font-black text-white">${esc(it.name)} <span class="tabular-nums" style="color:#4ade80">×${count}</span></div>
+                <div class="text-[11px] text-zinc-400 mt-0.5">${esc(status)}</div>
+              </div>
+            </div>
+            ${action}
+          </div>`;
+      }).filter(Boolean).join('');
+      body.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-base font-black text-white m-0 flex items-center gap-2">${backpackIconSvg(24)}我的背包</h3>
+          <button type="button" class="modal-close" onclick="closeModal('modal-backpack')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <span class="text-zinc-400">買了先存背包，想用再啟用，不會自動用掉。</span>
+          <span class="pill-tag personal-stones-glow font-black tabular-nums shrink-0"><i class="fa-solid fa-wallet mr-1"></i>${formatPlayerStones(me.id)} 靈石</span>
+        </div>
+        ${rows || `<div class="card-inset text-center space-y-2.5 py-5">
+          <div>${backpackIconSvg(44)}</div>
+          <p class="text-xs text-zinc-400 m-0">背包是空的，去靈石商店買道具</p>
+          <button type="button" class="btn btn-cta text-xs py-1.5 px-4" onclick="closeModal('modal-backpack');navigate('shop')">去靈石商店</button>
+        </div>`}`;
+    }
+    async function toggleArmBackpackItem(itemId) {
+      if (!currentPlayerId) { openAuthModal('login'); return; }
+      const d = getBackpackDef(itemId);
+      if (!d || !d.armedField) return;
+      const buff = ensurePlayerBuff(currentPlayerId);
+      const it = SHOP_ITEMS.find(x => x.id === itemId);
+      if (!buff[d.armedField] && getBackpackCount(buff, itemId) <= 0) { toast(`背包裡沒有「${it?.name || itemId}」`, 'error'); return; }
+      buff[d.armedField] = !buff[d.armedField];
+      await persistPatch(['playerBuffs']);
+      toast(buff[d.armedField] ? `已啟用「${it?.name || itemId}」，下一場比賽生效` : `已取消啟用「${it?.name || itemId}」，道具留在背包`, 'success');
+      renderAll();
+      renderBackpackModal();
+    }
+    async function useBackpackItem(itemId) {
+      if (!currentPlayerId) { openAuthModal('login'); return; }
+      const d = getBackpackDef(itemId);
+      if (!d || d.kind !== 'use') return;
+      const me = getPlayerById(currentPlayerId);
+      const buff = ensurePlayerBuff(currentPlayerId);
+      const it = SHOP_ITEMS.find(x => x.id === itemId);
+      if (getBackpackCount(buff, itemId) <= 0) { toast(`背包裡沒有「${it?.name || itemId}」`, 'error'); return; }
+      const now = getNowMs();
+      const patches = ['playerBuffs'];
+      if (itemId === 'truce') {
+        buff.truceUntil = Math.max(toMillis(buff.truceUntil), now) + 48 * 3600000;
+      } else if (itemId === 'privateBounty') {
+        const sel = document.getElementById('bp-private-target');
+        const targetId = sel ? sel.value : '';
+        const target = getPlayerById(targetId);
+        if (!target || target.id === me.id || (me.sectId && target.sectId === me.sectId)) { toast('請選擇可懸賞的非本派目標', 'error'); return; }
+        if (getActivePrivateBountyForTarget(target.id)) { toast('此目標目前已掛有進行中的私人懸賞令', 'error'); return; }
+        appState.privateBounties.push({
+          id: uid('pb'), targetId: target.id, issuerSectId: me.sectId || '',
+          amount: PRIVATE_BOUNTY_PRICE, createdAt: now,
+          expiresAt: now + PRIVATE_BOUNTY_HOURS * 3600000, claimed: false, refunded: false
+        });
+        patches.push('privateBounties');
+      } else if (itemId === 'title') {
+        const sel = document.getElementById('bp-title-preset');
+        buff.title = { text: (sel && sel.value) || TITLE_PRESETS[0], expiresAt: now + 30 * 86400000 };
+      } else if (itemId === 'funnyStamp') {
+        const tSel = document.getElementById('bp-funny-target');
+        const target = getPlayerById(tSel ? tSel.value : me.id);
+        if (!target) { toast('請先選擇要貼幽默方印的對象', 'error'); return; }
+        if (getActiveFunnyText(target.id)) { toast('對方身上已有幽默方印，不可疊加', 'error'); return; }
+        const sel = document.getElementById('bp-funny-preset');
+        const tBuff = ensurePlayerBuff(target.id);
+        tBuff.funnyStamp = { text: (sel && sel.value) || FUNNY_PRESETS[0], expiresAt: now + 48 * 3600000, fromSectName: target.id === me.id ? '自貼' : (getSectById(me.sectId)?.name || getDisplayName(me)) };
+      } else if (itemId === 'cleanse') {
+        if (!getActiveFunnyText(me.id)) { toast('目前身上沒有幽默方印，不用洗白', 'error'); return; }
+        buff.funnyStamp = null;
+      } else return;
+      buff[d.field] = Math.max(0, getBackpackCount(buff, itemId) - 1);
+      await persistPatch(patches);
+      toast(`已使用「${it?.name || itemId}」`, 'success');
+      renderAll();
+      renderBackpackModal();
     }
     function getActivePrivateBountyForTarget(pid) {
       const now = getNowMs();
@@ -5713,15 +5956,15 @@
       else { snap.bonusB = finalBonus; snap.bonusTagsB = winTags; }
 
       const wBuff = appState.playerBuffs[winnerId];
-      if (wBuff && wBuff.doubleTokens > 0) snap.doubleTokenUsedBy = winnerId;
+      if (wBuff && wBuff.armedDouble && wBuff.doubleTokens > 0) snap.doubleTokenUsedBy = winnerId;
 
       const lBuff = appState.playerBuffs[loserId];
       const wk = getWeekKey(now);
-      if (lBuff && lBuff.shieldTokens > 0 && lBuff.lastShieldWeek !== wk) {
+      if (lBuff && lBuff.armedShield && lBuff.shieldTokens > 0 && lBuff.lastShieldWeek !== wk) {
         snap.shieldTokenUsedBy = loserId;
         snap.shieldWeekKey = wk;
       }
-      if (lBuff && lBuff.streakGuardTokens > 0 && lSt.streak > 0) snap.streakGuardUsedBy = loserId;
+      if (lBuff && lBuff.armedStreakGuard && lBuff.streakGuardTokens > 0 && lSt.streak > 0) snap.streakGuardUsedBy = loserId;
 
       const pb = getActivePrivateBountyForTarget(loserId);
       if (pb && winner.sectId && winner.sectId !== loser.sectId) {
@@ -5779,17 +6022,20 @@
       if (snap.doubleTokenUsedBy) {
         const b = ensurePlayerBuff(snap.doubleTokenUsedBy);
         b.doubleTokens = Math.max(0, (b.doubleTokens || 0) - 1);
+        b.armedDouble = false;
         patches.push('playerBuffs');
       }
       if (snap.shieldTokenUsedBy) {
         const b = ensurePlayerBuff(snap.shieldTokenUsedBy);
         b.shieldTokens = Math.max(0, (b.shieldTokens || 0) - 1);
+        b.armedShield = false;
         b.lastShieldWeek = snap.shieldWeekKey || getWeekKey(now);
         patches.push('playerBuffs');
       }
       if (snap.streakGuardUsedBy) {
         const b = ensurePlayerBuff(snap.streakGuardUsedBy);
         b.streakGuardTokens = Math.max(0, (b.streakGuardTokens || 0) - 1);
+        b.armedStreakGuard = false;
         patches.push('playerBuffs');
       }
 
@@ -6191,9 +6437,9 @@
         const wr = total > 0 ? Math.round((st.wins / total) * 100) : 0;
         const myBuff = appState.playerBuffs[me.id] || {};
         const buffPills = [
-          myBuff.doubleTokens > 0 ? `<span class="pill-tag border-emerald-500/60 text-emerald-300 py-0 text-[10px]">雙倍令 ×${myBuff.doubleTokens}</span>` : '',
-          myBuff.shieldTokens > 0 ? `<span class="pill-tag border-zinc-400 text-zinc-200 py-0 text-[10px]">止損符 ×${myBuff.shieldTokens}</span>` : '',
-          myBuff.streakGuardTokens > 0 ? `<span class="pill-tag border-zinc-400 text-zinc-200 py-0 text-[10px]">護脈丹 ×${myBuff.streakGuardTokens}</span>` : ''
+          myBuff.armedDouble && myBuff.doubleTokens > 0 ? `<span class="pill-tag border-emerald-500/60 text-emerald-300 py-0 text-[10px]">雙倍令已啟用</span>` : '',
+          myBuff.armedShield && myBuff.shieldTokens > 0 ? `<span class="pill-tag border-emerald-500/60 text-emerald-300 py-0 text-[10px]">止損符已啟用</span>` : '',
+          myBuff.armedStreakGuard && myBuff.streakGuardTokens > 0 ? `<span class="pill-tag border-emerald-500/60 text-emerald-300 py-0 text-[10px]">護脈丹已啟用</span>` : ''
         ].filter(Boolean).join('');
 
         let progressLabel = isEn ? 'Peak Tier Reached' : '已達武林最高境界';
@@ -6235,6 +6481,7 @@
               <div class="flex flex-wrap items-center gap-2">
                 <button type="button" class="btn btn-primary text-xs py-1.5 px-3" onclick="navigate('arena')"><i class="fa-solid fa-crosshairs"></i>${isEn ? 'Arena' : '擂台約戰'}</button>
                 <button type="button" class="btn btn-secondary text-xs py-1.5 px-3" onclick="openProfileModal('${jsArg(me.id)}')">${isEn ? 'Stats' : '詳細戰績'}</button>
+                <button type="button" class="btn btn-secondary text-xs py-1.5 px-3" style="color:#4ade80;border-color:rgba(74,222,128,.65)" onclick="openBackpackModal()">${backpackIconSvg(16)} ${isEn ? 'Backpack' : '我的背包'}</button>
               </div>
             </div>
           </section>`;
@@ -6787,7 +7034,7 @@
       let stockBadge = '';
       if (buyerSect && it.category === 'war') {
         const qty = it.id === 'spy' ? (buyerSect.scoutTokens || 0) : it.id === 'fog' ? (buyerSect.fogTokens || 0) : it.id === 'swap' ? (buyerSect.swapTokens || 0) : (buyerSect.highStakesTokens || 0);
-        stockBadge = `<span class="pill-tag py-0 text-[10px] text-zinc-300 tabular-nums">庫存 ${qty}</span>`;
+        stockBadge = `<span class="pill-tag py-0 text-[10px] tabular-nums" style="color:#60a5fa;border-color:rgba(96,165,250,.6)">門派背包 ×${qty}</span>`;
       }
       return `
         <div class="card-inset flex flex-col justify-between gap-2.5 h-full">
@@ -7265,6 +7512,7 @@
             <span class="pill-tag personal-stones-glow font-black tabular-nums">${formatPlayerStones(me.id)} 靈石</span>
             ${myBuff ? `<span class="text-[11px] text-zinc-400 tabular-nums">雙倍令 ${myBuff.doubleTokens || 0}・止損符 ${myBuff.shieldTokens || 0}・免戰 ${hasActiveTruce(me.id) ? '生效中' : '無'}</span>` : ''}
           </div>
+          <button type="button" class="btn btn-secondary text-[11px] py-1 px-3 shrink-0" style="color:#4ade80;border-color:rgba(74,222,128,.65)" onclick="openBackpackModal()">${backpackIconSvg(15)} 我的背包</button>
         </div>` : `<div class="card-inset text-xs text-zinc-400">登入俠客帳號後即可使用個人靈石購買「個人用品」。</div>`;
 
       const personalCards = personalItems.map(it => {
@@ -7285,7 +7533,7 @@
               <p class="text-[11px] text-zinc-400 m-0 leading-relaxed">${esc(it.desc)}</p>
             </div>
             <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-zinc-800/80">
-              <span class="text-[10px] text-zinc-500">${me ? ((isWealthGod(me.id) || myStones >= it.price) ? '個人靈石足夠' : `差 ${it.price - myStones} 靈石`) : '需登入'}</span>
+              <span class="text-[10px] text-zinc-500">${me ? `背包持有 ×${getBackpackCount(myBuff, it.id)}・${(isWealthGod(me.id) || myStones >= it.price) ? '個人靈石足夠' : `差 ${it.price - myStones} 靈石`}` : '需登入'}</span>
               <button type="button" class="btn btn-cta text-[11px] py-1 px-3 shrink-0" onclick="buyPersonalShopItem('${it.id}')" ${canBuyPersonal ? '' : 'disabled'}>個人購買</button>
             </div>
           </div>`;
@@ -7317,7 +7565,10 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 items-stretch">${personalCards}</div>
           </div>
           <div class="space-y-2.5 pt-2 border-t border-zinc-800">
-            <h3 class="text-xs sm:text-sm font-black text-white m-0"><i class="fa-solid fa-chess-knight mr-1.5 text-zinc-400"></i>門派公物（扣門派靈石庫）</h3>
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-xs sm:text-sm font-black text-white m-0"><i class="fa-solid fa-chess-knight mr-1.5 text-zinc-400"></i>門派公物（扣門派靈石庫）</h3>
+              ${buyerSect ? `<button type="button" class="btn btn-secondary text-[11px] py-1 px-3 shrink-0" style="color:#60a5fa;border-color:rgba(96,165,250,.65)" onclick="openSectBackpackModal('${jsArg(buyerSect.id)}')">${backpackIconSvg(15, '#60a5fa')} 門派背包</button>` : ''}
+            </div>
             ${buyerSect ? `
               <div class="card-inset flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div class="flex items-center flex-wrap gap-2">
@@ -7336,35 +7587,15 @@
     async function buyPersonalShopItem(itemId) {
       if (!currentPlayerId) { openAuthModal('login'); return; }
       const it = SHOP_ITEMS.find(x => x.id === itemId);
-      if (!it) return;
+      const d = getBackpackDef(itemId);
+      if (!it || !d) return;
       const cur = getPlayerSpiritStones(currentPlayerId);
       if (!isWealthGod() && cur < it.price) { toast('個人靈石不足', 'error'); return; }
       const buff = ensurePlayerBuff(currentPlayerId);
-      const now = getNowMs();
-      if (itemId === 'double') buff.doubleTokens = (buff.doubleTokens || 0) + 1;
-      else if (itemId === 'shield') buff.shieldTokens = (buff.shieldTokens || 0) + 1;
-      else if (itemId === 'truce') buff.truceUntil = Math.max(toMillis(buff.truceUntil), now) + 48 * 3600000;
-      else if (itemId === 'streakGuard') buff.streakGuardTokens = (buff.streakGuardTokens || 0) + 1;
-      else if (itemId === 'title') buff.title = { text: TITLE_PRESETS[0], expiresAt: now + 30 * 86400000 };
-      else if (itemId === 'funnyStamp') buff.funnyStamp = { text: FUNNY_PRESETS[0], expiresAt: now + 48 * 3600000, fromSectName: '自貼' };
-      else if (itemId === 'cleanse') buff.funnyStamp = null;
-      else if (itemId === 'privateBounty') {
-        const p = getPlayerById(currentPlayerId);
-        const candidates = appState.players.filter(x => x.id !== currentPlayerId && (!p?.sectId || x.sectId !== p.sectId));
-        if (!candidates.length) { toast('目前沒有可懸賞的非本派目標', 'error'); return; }
-        appState.privateBounties.push({
-          id: uid('pb'),
-          targetId: candidates[0].id,
-          issuerSectId: p?.sectId || '',
-          amount: it.price,
-          claimed: false,
-          refunded: false,
-          expiresAt: now + PRIVATE_BOUNTY_HOURS * 3600000
-        });
-      }
+      buff[d.field] = getBackpackCount(buff, itemId) + 1;
       if (!isWealthGod()) appState.playerSpiritStones[currentPlayerId] = cur - it.price;
-      await persistPatch(['playerSpiritStones', 'playerBuffs', 'privateBounties']);
-      toast(`已購買個人用品「${it.name}」`, 'success');
+      await persistPatch(['playerSpiritStones', 'playerBuffs']);
+      toast(`已購買「${it.name}」，已存入背包（持有 ×${getBackpackCount(buff, itemId)}）`, 'success');
       renderAll();
     }
 
@@ -7391,6 +7622,7 @@
             <span>迷霧 ${buyerSect.fogTokens || 0}</span>
             <span>易位 ${buyerSect.swapTokens || 0}</span>
             <span>戰書 ${buyerSect.highStakesTokens || 0}</span>
+            <button type="button" class="btn btn-secondary text-[11px] py-0.5 px-2.5" style="color:#60a5fa;border-color:rgba(96,165,250,.65)" onclick="openSectBackpackModal('${jsArg(buyerSect.id)}')">${backpackIconSvg(14, '#60a5fa')} 門派背包</button>
           </div>
         </div>` : `<div class="card-inset text-xs text-zinc-400">靈石商店僅由 <strong class="text-white">門派掌門人</strong> 或 <strong class="text-white">客棧掌櫃</strong> 統一採購派發；目前可自由瀏覽商品與公開金庫流水帳。</div>`;
 
@@ -7686,6 +7918,7 @@
                   ${isLeader ? `<span class="pill-tag border-zinc-400 text-white text-[10px]">本派掌門</span>` : ''}
                 </div>
                 <div class="flex gap-1.5">
+                  <button type="button" class="btn btn-secondary text-xs py-1 px-2.5" style="color:#60a5fa;border-color:rgba(96,165,250,.65)" onclick="openSectBackpackModal('${jsArg(mySect.id)}')">${backpackIconSvg(15, '#60a5fa')} 門派背包</button>
                   ${isLeader ? `<button type="button" class="btn btn-secondary text-xs py-1 px-2.5" onclick="openManageSect('${jsArg(mySect.id)}')">掌門事務</button>` : `<button type="button" class="btn btn-danger-outline text-xs py-1 px-2.5" onclick="leaveMySect()">退出門派</button>`}
                 </div>
               </div>
@@ -7820,8 +8053,8 @@
         }
       }
       if (getActivePrivateBountyForTarget(aId) || getActivePrivateBountyForTarget(bId)) hints.push(`對手掛有「私人懸賞令」（擊敗方門派獲 ${PRIVATE_BOUNTY_PRICE} 靈石）`);
-      if (appState.playerBuffs[aId]?.doubleTokens > 0 || appState.playerBuffs[bId]?.doubleTokens > 0) hints.push('場內持有「加碼雙倍令」（勝方 Elo ×2）');
-      if (appState.playerBuffs[aId]?.shieldTokens > 0 || appState.playerBuffs[bId]?.shieldTokens > 0) hints.push('場內持有「止損符」（敗方扣分減半）');
+      if ((appState.playerBuffs[aId]?.armedDouble && appState.playerBuffs[aId]?.doubleTokens > 0) || (appState.playerBuffs[bId]?.armedDouble && appState.playerBuffs[bId]?.doubleTokens > 0)) hints.push('場內有人啟用「加碼雙倍令」（勝方 Elo ×2）');
+      if ((appState.playerBuffs[aId]?.armedShield && appState.playerBuffs[aId]?.shieldTokens > 0) || (appState.playerBuffs[bId]?.armedShield && appState.playerBuffs[bId]?.shieldTokens > 0)) hints.push('場內有人啟用「止損符」（敗方扣分減半）');
       const _fA = getPlayerFaction(aId), _fB = getPlayerFaction(bId);
       if ((_fA === 'zhengpai' && _fB === 'xiexiu') || (_fA === 'xiexiu' && _fB === 'zhengpai')) {
         hints.push(`觸發「正邪對決」（勝方額外 +${FACTION_CLASH_BONUS}／敗方額外 -${FACTION_CLASH_BONUS}，獨立於賞金上限）`);
@@ -9030,6 +9263,7 @@
               <li><strong class="text-zinc-100">獨立靈石庫與防刷規則</strong>：新創門派起始 <strong class="text-zinc-100">0 靈石</strong>，須為散修身分且離派／解散冷卻 <strong class="text-zinc-100">${SECT_CREATE_COOLDOWN_DAYS} 天</strong>；滿 3 位皆未領過補助金之成員可領一次 <strong class="text-zinc-100">${SECT_SUBSIDY_AMOUNT} 靈石</strong> 啟動金。滿 3 人正式門派才開放靈石商店；跨派排位勝場每場 <strong class="text-emerald-400">+${SECT_DAILY_WIN_SILVER} 靈石</strong>（每派每日上限 ${SECT_DAILY_CAP_SILVER} 靈石，不隨擴編放寬）。</li>
               <li><strong class="text-zinc-100">門派擴建令（版本 C1）</strong>：純靈石＋滿編制，僅在目前弟子滿編時可購買下一格，最多擴編 <strong class="text-zinc-100">+${SECT_MAX_EXTRA_SLOTS} 格</strong>（全派 ${MAX_DISCIPLES + SECT_MAX_EXTRA_SLOTS + 1} 人），價格依序為 <strong class="text-zinc-100">${SECT_EXPAND_PRICES.join(' / ')} 靈石</strong>；換季保留、門派解散歸零且不退還靈石。</li>
               <li><strong class="text-zinc-100">暗牌 3v3 對賭</strong>：只賭靈石庫，完全不影響個人排位分。雙方介面覆蓋鎖定 3 棒順序，翻牌後揭曉；若兩派均分差超過 <strong class="text-zinc-100">${WAR_HANDICAP_GAP} 分</strong>，弱派 3 場 BO5 開局均先讓 1 局（1:0 起打）。</li>
+              <li><strong class="text-zinc-100">個人背包</strong>：個人用品買了先存進背包，不會自動用掉；雙倍令／止損符／護脈丹在背包按「啟用」才在下一場比賽生效（可取消啟用），免戰令／私人懸賞令／稱號膠囊／幽默方印／洗白符在背包按「使用」才生效（幽默方印使用時選對象與趣味詞，貼上 48 小時）。用掉才扣 1，沒用就一直存著。門派公物（探子令／迷霧陣符／易位令／加注戰書）買了進門派背包，弟子可看庫存，僅掌門／掌櫃能在暗牌對賭使用；門派擴建令即時生效不進背包。</li>
               <li><strong class="text-zinc-100">靈石商店（12 項商品）</strong>：含 <strong class="text-zinc-100">加碼雙倍令</strong>（派週限1／人週限1／人持1）、<strong class="text-zinc-100">免戰令</strong>、<strong class="text-zinc-100">止損符</strong>（人持1）、<strong class="text-zinc-100">探子令</strong>、<strong class="text-zinc-100">迷霧陣符</strong>（反偵察）、<strong class="text-zinc-100">易位令</strong>（臨陣換棒）、<strong class="text-zinc-100">加注戰書</strong>（上限升至 800 靈石）、<strong class="text-zinc-100">私人懸賞令</strong>（自費 ${PRIVATE_BOUNTY_PRICE} 靈石懸賞靈石，不增排位分）、<strong class="text-zinc-100">連勝護脈丹</strong>（純榮譽保連勝展示）、<strong class="text-zinc-100">稱號膠囊</strong>、<strong class="text-zinc-100">幽默方印</strong>（派日限1）與 <strong class="text-zinc-100">洗白符</strong>。</li>
             </ul>
           </details>
@@ -10831,7 +11065,7 @@
       openSectInviteModal, submitSectInvite, acceptSectInvite, rejectSectInvite, cancelSectInvite,
       kickSectMember, abdicateLeader, leaveMySect, disbandSect, purgeOrphanSectRecords, openSectDetailModal,
       toggleSnackBetLock, settleSnackBet, cancelSnackBet, deleteSnackBet, createEventSnackBet, placeEventSnackBet,
-      contributeSpiritStonesToSect, buyPersonalShopItem,
+      contributeSpiritStonesToSect, buyPersonalShopItem, openBackpackModal, toggleArmBackpackItem, useBackpackItem, openSectBackpackModal,
       openShopBuyModal, confirmShopBuy, refundPrivateBounty,
       openWarCreateModal, submitCreateWar, respondWarRaise, openWarLineupModal, submitWarLineup,
       useFogInWar, useSpyInWar, revealSectWar, openWarSwapModal, confirmWarSwap, setWarGameWinner, settleSectWar, cancelSectWar,
