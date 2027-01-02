@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270102-49">
+  <meta name="app-build" content="20270102-50">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <script>
     // manifest / 圖示只在正式網站 (http/https) 載入；本機 file:// 開啟時跳過，避免 CORS 錯誤
@@ -1670,7 +1670,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270102-49';
+    const APP_BUILD = '20270102-50';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -3272,19 +3272,22 @@
           if (fields.includes('wantedBounties') && Array.isArray(patch.wantedBounties)) {
             // 通緝名單合併：避免某台裝置用舊名單整包覆蓋，把進行中的通緝洗掉
             const nowMs = getNowMs();
-            const endedIds = new Set((appState.wantedHistory || [])
+            const endedIds = new Set([...(appState.wantedHistory || []), ...(Array.isArray(cloudData.wantedHistory) ? cloudData.wantedHistory : [])]
               .filter(h => h && h.id && h.endedReason !== '進行中' && toMillis(h.endedAt) > 0)
               .map(h => String(h.id)));
+            const cloudMatches = Array.isArray(cloudData.matches) ? cloudData.matches : [];
+            const hasKill = id => !!(getWantedKillMatch(id) || getWantedKillMatch(id, cloudMatches));
             const mergedById = new Map();
             (Array.isArray(cloudData.wantedBounties) ? cloudData.wantedBounties : []).forEach(w => {
               if (!w || !w.id || !w.active || !w.targetId) return;
               if (endedIds.has(String(w.id))) return;
+              if (hasKill(w.id)) return;
               if (w.endAt && nowMs >= toMillis(w.endAt)) return;
               mergedById.set(String(w.id), w);
             });
             patch.wantedBounties.forEach(w => {
               if (!w || !w.id) return;
-              if (w.active) mergedById.set(String(w.id), w);
+              if (w.active && !hasKill(w.id)) mergedById.set(String(w.id), w);
               else mergedById.delete(String(w.id));
             });
             patch.wantedBounties = [...mergedById.values()]
@@ -3876,7 +3879,8 @@
       if (!appState.settings.wantedEnabled) return [];
       return ensureWantedList().filter(w => w && w.active && getPlayerById(w.targetId)
         && !(w.endAt && getNowMs() >= toMillis(w.endAt))
-        && (w.completedMatches || 0) < (w.maxMatches || 3));
+        && (w.completedMatches || 0) < (w.maxMatches || 3)
+        && !getWantedKillMatch(w.id));
     }
     function getActiveWanted() {
       return getActiveWantedList()[0] || null;
@@ -3924,6 +3928,14 @@
       wantedAutoBusy = true;
       try {
         const now = getNowMs();
+        // 以戰報為準：已有斬首戰報的通緝立即結束（防舊裝置整欄寫回把已斬首通緝復活）
+        const killed = ensureWantedList().filter(w => w && w.active && getWantedKillMatch(w.id));
+        killed.forEach(w => {
+          w.completedMatches = Math.max(w.completedMatches || 0, countWantedRelatedMatches(w.id), 1);
+          w.active = false; w.endedReason = '已遭斬首'; w.endedAt = now;
+          archiveWantedBounty(w, '已遭斬首');
+        });
+        if (killed.length) appState.wantedBounties = ensureWantedList().filter(w => !killed.some(x => x.id === w.id));
         const expired = ensureWantedList().filter(w => w && w.active && getPlayerById(w.targetId)
           && ((w.endAt && now >= toMillis(w.endAt)) || (w.completedMatches || 0) >= (w.maxMatches || 3)));
         expired.forEach(w => {
@@ -3943,7 +3955,8 @@
               && !listIds.has(String(h.id)) && h.targetId && getPlayerById(h.targetId)
               && !activeTargets.has(h.targetId)
               && toMillis(h.startAt) > 0 && now - toMillis(h.startAt) < hrs * 3600000
-              && (Number(h.completedMatches) || 0) < (Number(h.maxMatches) || 3))
+              && (Number(h.completedMatches) || 0) < (Number(h.maxMatches) || 3)
+              && !getWantedKillMatch(h.id))
             .sort((a, b) => toMillis(b.startAt) - toMillis(a.startAt));
           candidates.forEach(h => {
             if (getActiveWantedList().length >= 3) return;
@@ -3963,7 +3976,7 @@
             healed++;
           });
         }
-        let changed = expired.length > 0 || healed > 0;
+        let changed = killed.length > 0 || expired.length > 0 || healed > 0;
         let addedName = '';
         if (getActiveWantedList().length > 0) {
           if (toMillis(appState.wantedNextAutoAt)) { appState.wantedNextAutoAt = 0; changed = true; }
@@ -4008,6 +4021,24 @@
     function isWantedKillOutcome(out) {
       const s = String(out || '').toLowerCase();
       return s === 'killed' || s === 'decapitated';
+    }
+
+    // 以戰報為準：找這張通緝的斬首戰報（wantedId 精確對應 + kill outcome；守擂不算）
+    function getWantedKillMatch(bountyId, matchesList) {
+      if (!bountyId) return null;
+      const id = String(bountyId);
+      const list = Array.isArray(matchesList) ? matchesList : (appState.matches || []);
+      for (const m of list) {
+        if (!m) continue;
+        if (Array.isArray(m.wantedEntries) && m.wantedEntries.some(e => e && String(e.wantedId) === id && isWantedKillOutcome(e.wantedOutcome))) return m;
+        if (m.wantedId && String(m.wantedId) === id && isWantedKillOutcome(m.wantedOutcome)) return m;
+      }
+      return null;
+    }
+    function countWantedRelatedMatches(bountyId) {
+      if (!bountyId) return 0;
+      const id = String(bountyId);
+      return (appState.matches || []).filter(m => m && ((Array.isArray(m.wantedEntries) && m.wantedEntries.some(e => e && String(e.wantedId) === id)) || (m.wantedId && String(m.wantedId) === id))).length;
     }
 
     function archiveWantedBounty(w, reason = '已結束') {
