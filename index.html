@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270102-59">
+  <meta name="app-build" content="20270102-62">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <script>
     // manifest / 圖示只在正式網站 (http/https) 載入；本機 file:// 開啟時跳過，避免 CORS 錯誤
@@ -1714,7 +1714,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270102-59';
+    const APP_BUILD = '20270102-62';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -1924,10 +1924,14 @@
       { id: 'double', category: 'ranked', name: '加碼雙倍令', price: 55, limit: '派週限1 / 人週限1 / 人持1', desc: '下 1 場正式排位贏球時正常 Elo ×2（敗方不多扣、獨立於單場賞金上限）；輸球不消耗。', targetMode: 'own' },
       { id: 'shield', category: 'ranked', name: '止損符（護體丹）', price: 45, limit: '人持1 / 每人週效1', desc: '下 1 場正式排位落敗扣分減半（勝方照拿）；贏球不消耗。', targetMode: 'own' },
       { id: 'truce', category: 'ranked', name: '免戰令（避戰牌）', price: 40, limit: '48 小時 / 人月限2', desc: '期間免疫被「江湖通緝令」隨機抽中，並顯示「免戰」（不可用來拒絕個人排位約戰）。', targetMode: 'own' },
+      { id: 'crossTier', category: 'ranked', name: '越級挑戰令', price: 15, limit: '只能下打上 / 挑戰成立消耗', desc: '存入背包，在擂台啟用後可跨段位挑戰比自己高段位的玩家（只能下打上，高段位不能用它往下打）；約戰送出成立才消耗 1 張。', targetMode: 'own' },
+      { id: 'firstWin', category: 'ranked', name: '先勝令', price: 30, limit: '只能低分打高分 / 開打前啟用', desc: '存入背包開打前啟用：只有排位分比對手低時生效，開賽先贏 1 局（實際贏 2 局即算勝，戰報顯示含先勝比分）；分數不低於對手不觸發、不消耗。', targetMode: 'own' },
+      { id: 'comeback', category: 'ranked', name: '逆襲令', price: 20, limit: '贏高段位才消耗 / 開打前啟用', desc: '存入背包開打前啟用：打贏段位比自己高的對手，排位分收益 +50%；與雙倍令同時生效採相加（×2.5，不連乘爆分）。輸球或贏同段位/低段位不觸發、不消耗。', targetMode: 'own' },
+      { id: 'rematch', category: 'ranked', name: '再戰令', price: 15, limit: '落敗發動 / 重賽不可再用', desc: '存入背包開打前啟用：若該場落敗，本場不算（不扣分、不計勝負），自動建立同對手重賽約戰須重打定勝負；贏球不消耗，重賽場不可再觸發。', targetMode: 'own' },
       { id: 'privateBounty', category: 'ranked', name: '私人懸賞令（自費發獎）', price: 65, limit: '48 小時 / 託管退還', desc: `預付託管 65 靈石鎖定 1 名非本派目標；首位非目標同派對手在排位賽擊敗目標，其門派獲得 65 靈石（不增個人排位分）。`, targetMode: 'enemy' },
       { id: 'streakGuard', category: 'fun', name: '連勝護脈丹', price: 45, limit: '人持1 / 純榮譽展示', desc: '僅在連勝狀態下落敗時自動消耗，保留個人卡片的連勝展示不中斷（不改動任何 Elo 扣分）。', targetMode: 'own' },
       { id: 'title', category: 'fun', name: '專屬江湖稱號膠囊', price: 25, limit: '30 天 / 8 款預設', desc: '佩戴專屬黑白灰稱號膠囊（名號維持純白不染色）。', targetMode: 'own', presetType: 'title' },
-      { id: 'funnyStamp', category: 'fun', name: '幽默方印', price: 20, limit: '派日限1 / 48 小時', desc: '可貼給本派或敵派尚未貼印的玩家（19 款預設趣味詞＋自訂 2 字，不可疊加，洗白免疫中貼不上）。', targetMode: 'any_unflagged', presetType: 'funny' },
+      { id: 'funnyStamp', category: 'fun', name: '幽默方印', price: 20, limit: '派日限1 / 48 小時', desc: '可貼給本派或敵派尚未貼印的玩家（27 款預設趣味詞＋自訂 2 字，不可疊加，洗白免疫中貼不上）。', targetMode: 'any_unflagged', presetType: 'funny' },
       { id: 'cleanse', category: 'fun', name: '洗白符（清淨丹）', price: 10, limit: '即時生效', desc: '立刻卸除本派成員身上掛著的幽默方印，恢復空白；洗掉後 48 小時內免疫，不能再被蓋印。', targetMode: 'own_funny' }
     ];
 
@@ -1940,6 +1944,10 @@
       swap: { cls: 'shop-emblem-token border-emerald-500/80 bg-emerald-500/15 text-emerald-300', html: '<i class="fa-solid fa-right-left text-[11px]"></i>' },
       raise: { cls: 'shop-emblem-seal border-red-500/80 bg-red-950/60 text-red-300', html: '戰' },
       privateBounty: { cls: 'shop-emblem-seal border-red-500/80 bg-red-950/60 text-red-300', html: '賞' },
+      crossTier: { cls: 'shop-emblem-seal border-red-500/80 bg-red-950/60 text-red-300', html: '越' },
+      firstWin: { cls: 'shop-emblem-seal border-red-500/80 bg-red-950/60 text-red-300', html: '先' },
+      comeback: { cls: 'shop-emblem-seal border-red-500/80 bg-red-950/60 text-red-300', html: '逆' },
+      rematch: { cls: 'shop-emblem-seal border-red-500/80 bg-red-950/60 text-red-300', html: '再' },
       streakGuard: { cls: 'shop-emblem-pill border-zinc-200/80 bg-zinc-800 text-zinc-100', html: '丹' },
       title: { cls: 'shop-emblem-token border-zinc-300/80 bg-zinc-800/80 text-zinc-100', html: '<i class="fa-solid fa-award text-[12px]"></i>' },
       funnyStamp: { cls: 'shop-emblem-fun border-zinc-400 bg-zinc-900 text-zinc-200', html: '趣' },
@@ -2065,6 +2073,10 @@
     let shopSelectedSectId = '';
     let shopFundOpen = false;
     let shopItemsOpen = false;
+    let shopPersonalOpen = false;
+    let shopSectOpen = false;
+    let shopBattleOpen = false;
+    let shopFunOpen = false;
     let adminManagedSectId = '';
     let manageSectSyncedForId = '';
     let manageSectPreviewColor = '#d4d4d8';
@@ -2574,6 +2586,11 @@
           doubleTokenUsedBy: String(m.doubleTokenUsedBy || m.doubleBuffUsedBy || ''),
           shieldTokenUsedBy: String(m.shieldTokenUsedBy || m.shieldBuffUsedBy || ''),
           streakGuardUsedBy: String(m.streakGuardUsedBy || ''),
+          firstWinUsedBy: String(m.firstWinUsedBy || ''),
+          comebackUsedBy: String(m.comebackUsedBy || ''),
+          rematchUsedBy: String(m.rematchUsedBy || ''),
+          rematchVoid: !!m.rematchVoid,
+          isRematch: !!m.isRematch,
           createdAt: toMillis(m.createdAt) || ts || Date.now(),
           confirmedAt: toMillis(m.confirmedAt) || ts || Date.now()
         };
@@ -2667,12 +2684,20 @@
             streakGuardTokens: Math.max(0, clampInt(b.streakGuardTokens ?? b.streakGuardCharges, 0, 10, 0)),
             truceTokens: Math.max(0, clampInt(b.truceTokens, 0, 99, 0)),
             privateBountyTokens: Math.max(0, clampInt(b.privateBountyTokens, 0, 99, 0)),
+            crossTierTokens: Math.max(0, clampInt(b.crossTierTokens, 0, 99, 0)),
+            firstWinTokens: Math.max(0, clampInt(b.firstWinTokens, 0, 99, 0)),
+            comebackTokens: Math.max(0, clampInt(b.comebackTokens, 0, 99, 0)),
+            rematchTokens: Math.max(0, clampInt(b.rematchTokens, 0, 99, 0)),
             titleTokens: Math.max(0, clampInt(b.titleTokens, 0, 99, 0)),
             funnyTokens: Math.max(0, clampInt(b.funnyTokens, 0, 99, 0)),
             cleanseTokens: Math.max(0, clampInt(b.cleanseTokens, 0, 99, 0)),
             armedDouble: !!b.armedDouble,
             armedShield: !!b.armedShield,
             armedStreakGuard: !!b.armedStreakGuard,
+            armedCrossTier: !!b.armedCrossTier,
+            armedFirstWin: !!b.armedFirstWin,
+            armedComeback: !!b.armedComeback,
+            armedRematch: !!b.armedRematch,
             truceUntil: toMillis(b.truceUntil),
             truceMonthKey: String(b.truceMonthKey || ''),
             truceMonthCount: Math.max(0, clampInt(b.truceMonthCount, 0, 20, 0)),
@@ -3942,12 +3967,20 @@
           streakGuardTokens: 0,
           truceTokens: 0,
           privateBountyTokens: 0,
+          crossTierTokens: 0,
+          firstWinTokens: 0,
+          comebackTokens: 0,
+          rematchTokens: 0,
           titleTokens: 0,
           funnyTokens: 0,
           cleanseTokens: 0,
           armedDouble: false,
           armedShield: false,
           armedStreakGuard: false,
+          armedCrossTier: false,
+          armedFirstWin: false,
+          armedComeback: false,
+          armedRematch: false,
           truceUntil: 0,
           truceMonthKey: '',
           truceMonthCount: 0,
@@ -3985,6 +4018,10 @@
       { id: 'double', field: 'doubleTokens', armedField: 'armedDouble', kind: 'arm' },
       { id: 'shield', field: 'shieldTokens', armedField: 'armedShield', kind: 'arm' },
       { id: 'truce', field: 'truceTokens', kind: 'use' },
+      { id: 'crossTier', field: 'crossTierTokens', armedField: 'armedCrossTier', kind: 'arm' },
+      { id: 'firstWin', field: 'firstWinTokens', armedField: 'armedFirstWin', kind: 'arm' },
+      { id: 'comeback', field: 'comebackTokens', armedField: 'armedComeback', kind: 'arm' },
+      { id: 'rematch', field: 'rematchTokens', armedField: 'armedRematch', kind: 'arm' },
       { id: 'privateBounty', field: 'privateBountyTokens', kind: 'use' },
       { id: 'streakGuard', field: 'streakGuardTokens', armedField: 'armedStreakGuard', kind: 'arm' },
       { id: 'title', field: 'titleTokens', kind: 'use' },
@@ -4057,7 +4094,7 @@
       if (!me) { body.innerHTML = ''; return; }
       const buff = ensurePlayerBuff(me.id);
       const now = getNowMs();
-      const rows = BACKPACK_DEFS.map(d => {
+      const rowObjs = BACKPACK_DEFS.map(d => {
         const it = SHOP_ITEMS.find(x => x.id === d.id);
         if (!it) return '';
         const count = getBackpackCount(buff, d.id);
@@ -4070,6 +4107,10 @@
           if (d.id === 'double') status = armed ? '已啟用：下一場贏了積分雙倍（輸球不消耗）' : status;
           if (d.id === 'shield') status = armed ? '已啟用：下一場落敗扣分減半（贏球不消耗）' : status;
           if (d.id === 'streakGuard') status = armed ? '已啟用：連勝中落敗時保連勝展示' : status;
+          if (d.id === 'crossTier') status = armed ? '已啟用：擂台可跨段位挑戰高段位玩家（只能下打上，約戰成立才消耗）' : '啟用後擂台可跨段位挑戰高段位玩家（只能下打上）';
+          if (d.id === 'firstWin') status = armed ? '已啟用：下一場分數比對手低時先贏 1 局（不低於對手不觸發、不消耗）' : '啟用後下一場分數比對手低時先贏 1 局';
+          if (d.id === 'comeback') status = armed ? '已啟用：下一場打贏高段位排位分 +50%（輸球不消耗）' : '啟用後下一場打贏高段位排位分 +50%';
+          if (d.id === 'rematch') status = armed ? '已啟用：下一場落敗本場不算，自動重賽（贏球不消耗）' : '啟用後下一場落敗本場不算，自動重賽';
           action = armed
             ? `<button type="button" class="btn btn-cta text-[11px] py-1.5 px-3 shrink-0" onclick="toggleArmBackpackItem('${d.id}')">取消啟用</button>`
             : `<button type="button" class="btn btn-secondary text-[11px] py-1.5 px-3 shrink-0" style="color:#4ade80;border-color:rgba(74,222,128,.65)" onclick="toggleArmBackpackItem('${d.id}')">啟用</button>`;
@@ -4099,7 +4140,7 @@
           }
           if (d.id === 'cleanse') status = getActiveFunnyText(me.id) ? '使用後立刻卸除身上的幽默方印，並獲得 48 小時免疫（期間不能再被蓋印）' : (getFunnyImmuneRemainingHours(me.id) ? `洗白免疫中，剩 ${getFunnyImmuneRemainingHours(me.id)} 小時不能被蓋印` : '目前身上沒有幽默方印');
           action = `<button type="button" class="btn btn-secondary text-[11px] py-1.5 px-3 shrink-0" style="color:#4ade80;border-color:rgba(74,222,128,.65)" onclick="useBackpackItem('${d.id}')" ${count > 0 ? '' : 'disabled'}>使用</button>`;
-          return `
+          return { group: it.category, html: `
             <div class="card-inset ${armed || truceActive ? 'border-emerald-500/60' : ''} flex items-start justify-between gap-2.5">
               <div class="flex items-start gap-2.5 min-w-0">
                 ${renderShopItemBadge(d.id)}
@@ -4110,9 +4151,9 @@
                 </div>
               </div>
               ${action}
-            </div>`;
+            </div>` };
         }
-        return `
+        return { group: it.category, html: `
           <div class="card-inset ${armed ? 'border-emerald-500/60' : ''} flex items-center justify-between gap-2.5" ${armed ? 'style="background:rgba(74,222,128,.05)"' : ''}>
             <div class="flex items-center gap-2.5 min-w-0">
               ${renderShopItemBadge(d.id)}
@@ -4122,8 +4163,13 @@
               </div>
             </div>
             ${action}
-          </div>`;
-      }).filter(Boolean).join('');
+          </div>` };
+      }).filter(Boolean);
+      const bpSection = (cat, label, color) => {
+        const list = rowObjs.filter(r => r.group === cat);
+        return list.length ? `<div class="text-xs font-black pt-1" style="color:${color}">${label}</div>` + list.map(r => r.html).join('') : '';
+      };
+      const rows = bpSection('ranked', '⚔ 戰鬥道具', '#f87171') + bpSection('fun', '🎭 娛樂道具', '#facc15');
       body.innerHTML = `
         <div class="flex items-center justify-between gap-2">
           <h3 class="text-base font-black text-white m-0 flex items-center gap-2">${backpackIconSvg(24)}我的背包</h3>
@@ -4148,7 +4194,7 @@
       if (!buff[d.armedField] && getBackpackCount(buff, itemId) <= 0) { toast(`背包裡沒有「${it?.name || itemId}」`, 'error'); return; }
       buff[d.armedField] = !buff[d.armedField];
       await persistPatch(['playerBuffs']);
-      toast(buff[d.armedField] ? `已啟用「${it?.name || itemId}」，下一場比賽生效` : `已取消啟用「${it?.name || itemId}」，道具留在背包`, 'success');
+      toast(buff[d.armedField] ? (itemId === 'crossTier' ? '已啟用「越級挑戰令」，去擂台選高段位對手（只能下打上）' : `已啟用「${it?.name || itemId}」，下一場比賽生效`) : `已取消啟用「${it?.name || itemId}」，道具留在背包`, 'success');
       renderAll();
       renderBackpackModal();
     }
@@ -5882,6 +5928,20 @@
       }
     }
 
+    // 先勝令：有效比分 = 實際局數 + 先勝 1 局；有效比分平手時先勝者勝（實際贏 2 局即達 3）
+    function matchEffectiveScores(aId, bId, scoreA, scoreB, firstWinUsedBy) {
+      return {
+        effA: scoreA + (firstWinUsedBy === aId ? 1 : 0),
+        effB: scoreB + (firstWinUsedBy === bId ? 1 : 0)
+      };
+    }
+    function matchWinnerId(aId, bId, scoreA, scoreB, firstWinUsedBy) {
+      const { effA, effB } = matchEffectiveScores(aId, bId, scoreA, scoreB, firstWinUsedBy);
+      if (effA > effB) return aId;
+      if (effB > effA) return bId;
+      return firstWinUsedBy || '';
+    }
+
     /* ===== 8. 積分重算引擎（鎖定賞金快照＋雙倍令／止損符／連勝護脈丹） ===== */
     function recalcAll() {
       const cfg = appState.settings;
@@ -5897,6 +5957,11 @@
       const sortedMatches = [...appState.matches].sort((a, b) => getMatchTime(a) - getMatchTime(b));
       sortedMatches.forEach(m => {
         if (m.isFriendly) return;
+        if (m.rematchVoid) {
+          const vA = playerStatsMap[m.aId], vB = playerStatsMap[m.bId];
+          matchCalcMap[m.id] = { beforeA: vA ? vA.rating : baseRating, beforeB: vB ? vB.rating : baseRating, afterA: vA ? vA.rating : baseRating, afterB: vB ? vB.rating : baseRating, baseDeltaA: 0, baseDeltaB: 0, rawEloA: 0, rawEloB: 0, bonusA: 0, bonusB: 0, factionDeltaA: 0, factionDeltaB: 0, deltaA: 0, deltaB: 0 };
+          return;
+        }
         const stA = playerStatsMap[m.aId];
         const stB = playerStatsMap[m.bId];
         if (!stA || !stB) {
@@ -5911,20 +5976,22 @@
         }
         const beforeA = stA.rating;
         const beforeB = stB.rating;
-        const aWon = m.scoreA > m.scoreB;
-        const bWon = m.scoreB > m.scoreA;
+        const { effA: effScoreA, effB: effScoreB } = matchEffectiveScores(m.aId, m.bId, m.scoreA, m.scoreB, m.firstWinUsedBy || '');
+        const winnerId0 = matchWinnerId(m.aId, m.bId, m.scoreA, m.scoreB, m.firstWinUsedBy || '');
+        const aWon = winnerId0 === m.aId;
+        const bWon = winnerId0 === m.bId;
         let baseDeltaA = 0, baseDeltaB = 0;
 
         if (aWon || bWon) {
           if (cfg.mode === 'fixed') {
-            const isSweep = Math.abs(m.scoreA - m.scoreB) >= 3;
+            const isSweep = Math.abs(effScoreA - effScoreB) >= 3;
             const winPts = (Number(cfg.fixedWin) || 30) + (isSweep ? (Number(cfg.fixedSweepBonus) || 0) : 0);
             const losePts = Number(cfg.fixedLoss) || -20;
             baseDeltaA = aWon ? winPts : losePts;
             baseDeltaB = bWon ? winPts : losePts;
           } else {
             const expA = 1 / (1 + Math.pow(10, (beforeB - beforeA) / 400));
-            const diff = Math.abs(m.scoreA - m.scoreB);
+            const diff = Math.abs(effScoreA - effScoreB);
             const margin = cfg.eloMarginBonus ? (diff >= 3 ? 1.2 : diff === 2 ? 1.1 : 1.0) : 1.0;
             baseDeltaA = Math.round(eloK * margin * ((aWon ? 1 : 0) - expA));
             baseDeltaB = -baseDeltaA;
@@ -5937,8 +6004,10 @@
 
         let effA = baseDeltaA;
         let effB = baseDeltaB;
-        if (dblBy === m.aId && aWon) effA = baseDeltaA * 2;
-        if (dblBy === m.bId && bWon) effB = baseDeltaB * 2;
+        // 雙倍令 ×2 與逆襲令 +50% 相加疊加（同時生效 ×2.5，不連乘）
+        const cbBy = m.comebackUsedBy || '';
+        if (aWon) effA = Math.round(baseDeltaA * (1 + (dblBy === m.aId ? 1 : 0) + (cbBy === m.aId ? 0.5 : 0)));
+        if (bWon) effB = Math.round(baseDeltaB * (1 + (dblBy === m.bId ? 1 : 0) + (cbBy === m.bId ? 0.5 : 0)));
         if (shdBy === m.aId && bWon) effA = -Math.round(Math.abs(baseDeltaA) / 2);
         if (shdBy === m.bId && aWon) effB = -Math.round(Math.abs(baseDeltaB) / 2);
 
@@ -5982,12 +6051,14 @@
         const avg = top3.length > 0 ? Math.round(top3.reduce((sum, p) => sum + playerStatsMap[p.id].rating, 0) / top3.length) : 0;
         let extWins = 0, extLosses = 0;
         getVisibleMatches().forEach(m => {
+          if (m.rematchVoid) return;
           const pA = getPlayerById(m.aId), pB = getPlayerById(m.bId);
           if (!pA || !pB) return;
           const aIn = pA.sectId === s.id, bIn = pB.sectId === s.id;
           if (aIn === bIn) return;
-          if (aIn) { if (m.scoreA > m.scoreB) extWins++; else if (m.scoreB > m.scoreA) extLosses++; }
-          else { if (m.scoreB > m.scoreA) extWins++; else if (m.scoreA > m.scoreB) extLosses++; }
+          const wId = matchWinnerId(m.aId, m.bId, m.scoreA, m.scoreB, m.firstWinUsedBy || '');
+          if (aIn) { if (wId === m.aId) extWins++; else if (wId === m.bId) extLosses++; }
+          else { if (wId === m.bId) extWins++; else if (wId === m.aId) extLosses++; }
         });
         return {
           sect: s, members, top3, qualified, avg, extWins, extLosses,
@@ -6002,6 +6073,28 @@
       });
     }
 
+    function isCrossTierArmed(pid) {
+      const b = appState.playerBuffs[pid];
+      return !!(b && b.armedCrossTier && (b.crossTierTokens || 0) > 0);
+    }
+    // 越級挑戰：低段位玩家啟用挑戰令後，可跨段位挑戰高段位（只能下打上）
+    function crossTierChallengerId(aId, bId) {
+      const stA = playerStatsMap[aId], stB = playerStatsMap[bId];
+      if (!stA || !stB) return '';
+      const idxA = getTierIndex(getTierForRating(stA.rating).key);
+      const idxB = getTierIndex(getTierForRating(stB.rating).key);
+      if (idxA > idxB && isCrossTierArmed(aId)) return aId;
+      if (idxB > idxA && isCrossTierArmed(bId)) return bId;
+      return '';
+    }
+    function consumeCrossTierToken(pid) {
+      if (!pid) return false;
+      const b = ensurePlayerBuff(pid);
+      if ((b.crossTierTokens || 0) <= 0) return false;
+      b.crossTierTokens = Math.max(0, (b.crossTierTokens || 0) - 1);
+      b.armedCrossTier = false;
+      return true;
+    }
     function checkMatchRestriction(aId, bId) {
       const cfg = appState.settings;
       if (cfg.restrictionMode === 'none') return { allowed: true, reason: '' };
@@ -6013,22 +6106,39 @@
       if (cfg.top3Exempt && stA.rank > 0 && stB.rank > 0 && stA.rank <= 3 && stB.rank <= 3) {
         return { allowed: true, reason: '前三甲豁免' };
       }
+      let blockedReason = '';
       if (cfg.restrictionMode === 'tier') {
         const idxA = getTierIndex(getTierForRating(stA.rating).key);
         const idxB = getTierIndex(getTierForRating(stB.rating).key);
-        if (Math.abs(idxA - idxB) > 1) return { allowed: false, reason: '境界相差超過 1 階，禁止開打排位賽' };
+        if (Math.abs(idxA - idxB) > 1) blockedReason = '境界相差超過 1 階，禁止開打排位賽';
       } else if (cfg.restrictionMode === 'gap') {
         const maxGap = Number(cfg.maxRatingGap) || 250;
-        if (Math.abs(stA.rating - stB.rating) > maxGap) return { allowed: false, reason: `分差超過 ${maxGap} 分，禁止開打排位賽` };
+        if (Math.abs(stA.rating - stB.rating) > maxGap) blockedReason = `分差超過 ${maxGap} 分，禁止開打排位賽`;
+      }
+      if (blockedReason) {
+        if (crossTierChallengerId(aId, bId)) return { allowed: true, reason: '越級挑戰令生效：低段位跨段位挑戰高段位（只能下打上）' };
+        const pend = (appState.pendingReports || []).find(r => r.crossTierBy && ((r.aId === aId && r.bId === bId) || (r.aId === bId && r.bId === aId)));
+        if (pend) return { allowed: true, reason: '越級挑戰已成立，等待互核' };
+        const remPend = (appState.pendingReports || []).find(r => r.isRematch && ((r.aId === aId && r.bId === bId) || (r.aId === bId && r.bId === aId)));
+        if (remPend) return { allowed: true, reason: '再戰令重賽，須重打定勝負' };
+        return { allowed: false, reason: blockedReason };
       }
       return { allowed: true, reason: '' };
     }
 
-    function computeMatchExtrasSnapshot(aId, bId, scoreA, scoreB) {
+    function computeMatchExtrasSnapshot(aId, bId, scoreA, scoreB, opts = {}) {
       const now = getNowMs();
       const cfg = appState.settings;
-      const aWon = scoreA > scoreB;
-      const winnerId = aWon ? aId : bId;
+      // 先勝令：只有排位分比對手低的一方生效（雙方不可能同時較低）
+      const stA0 = playerStatsMap[aId], stB0 = playerStatsMap[bId];
+      const buffA0 = appState.playerBuffs[aId], buffB0 = appState.playerBuffs[bId];
+      let firstWinUsedBy = '';
+      if (stA0 && stB0) {
+        if (buffA0 && buffA0.armedFirstWin && buffA0.firstWinTokens > 0 && stA0.rating < stB0.rating) firstWinUsedBy = aId;
+        else if (buffB0 && buffB0.armedFirstWin && buffB0.firstWinTokens > 0 && stB0.rating < stA0.rating) firstWinUsedBy = bId;
+      }
+      const winnerId = matchWinnerId(aId, bId, scoreA, scoreB, firstWinUsedBy) || (scoreA > scoreB ? aId : bId);
+      const aWon = winnerId === aId;
       const loserId = aWon ? bId : aId;
       const winner = getPlayerById(winnerId);
       const loser = getPlayerById(loserId);
@@ -6040,10 +6150,20 @@
         isWantedMatch: false, wantedId: '', wantedTargetId: '', wantedClaimedBy: '', wantedOutcome: '', wantedEntries: [],
         leaderBountyLeaderId: '', leaderBountyWinnerId: '', leaderBountySectId: '',
         doubleTokenUsedBy: '', shieldTokenUsedBy: '', shieldWeekKey: '', streakGuardUsedBy: '',
+        firstWinUsedBy: '', comebackUsedBy: '', rematchUsedBy: '', rematchVoid: false, isRematch: !!opts.isRematch,
         privateBountyId: '', privateBountyPaidToSectId: '', privateBountyAmount: 0,
         isFactionClash: false, factionDeltaA: 0, factionDeltaB: 0
       };
       if (!winner || !loser || !wSt || !lSt) return snap;
+
+      // 再戰令：敗方已啟用且非重賽場 → 本場不算，其他道具/賞金一律不觸發不消耗
+      const lBuff0 = appState.playerBuffs[loserId];
+      if (!opts.isRematch && lBuff0 && lBuff0.armedRematch && lBuff0.rematchTokens > 0) {
+        snap.rematchUsedBy = loserId;
+        snap.rematchVoid = true;
+        return snap;
+      }
+      snap.firstWinUsedBy = firstWinUsedBy;
 
       const fA = getPlayerFaction(getPlayerById(aId));
       const fB = getPlayerFaction(getPlayerById(bId));
@@ -6101,6 +6221,11 @@
 
       const wBuff = appState.playerBuffs[winnerId];
       if (wBuff && wBuff.armedDouble && wBuff.doubleTokens > 0) snap.doubleTokenUsedBy = winnerId;
+      // 逆襲令：勝方段位比敗方低（tier index 較大）才觸發
+      if (wBuff && wBuff.armedComeback && wBuff.comebackTokens > 0
+        && getTierIndex(getTierForRating(wSt.rating).key) > getTierIndex(getTierForRating(lSt.rating).key)) {
+        snap.comebackUsedBy = winnerId;
+      }
 
       const lBuff = appState.playerBuffs[loserId];
       const wk = getWeekKey(now);
@@ -6122,9 +6247,20 @@
 
     function applyMatchPostEffects(snap, aId, bId, scoreA, scoreB) {
       const now = getNowMs();
-      const aWon = scoreA > scoreB;
-      const winnerId = aWon ? aId : bId;
+      const winnerId = matchWinnerId(aId, bId, scoreA, scoreB, snap.firstWinUsedBy || '') || (scoreA > scoreB ? aId : bId);
+      const aWon = winnerId === aId;
       const loserId = aWon ? bId : aId;
+      // 再戰令發動：扣 1 張、建立重賽約戰，本場其餘結算全跳過
+      if (snap.rematchVoid && snap.rematchUsedBy) {
+        const rb = ensurePlayerBuff(snap.rematchUsedBy);
+        rb.rematchTokens = Math.max(0, (rb.rematchTokens || 0) - 1);
+        rb.armedRematch = false;
+        if (!appState.pendingReports.some(r => r.isRematch && ((r.aId === aId && r.bId === bId) || (r.aId === bId && r.bId === aId)))) {
+          appState.pendingReports.push({ id: uid('pr'), aId, bId, isFriendly: false, isRematch: true, note: '再戰令重賽，須重打定勝負', reports: {}, createdAt: now, crossTierBy: '' });
+        }
+        setTimeout(() => toast('再戰令發動，本場不算，已建立重賽約戰，須重打定勝負', 'info'), 600);
+        return ['playerBuffs', 'pendingReports'];
+      }
       const winner = getPlayerById(winnerId);
       const loser = getPlayerById(loserId);
       const patches = [];
@@ -6163,6 +6299,18 @@
         patches.push('leaderBountyLog');
       }
 
+      if (snap.firstWinUsedBy) {
+        const b = ensurePlayerBuff(snap.firstWinUsedBy);
+        b.firstWinTokens = Math.max(0, (b.firstWinTokens || 0) - 1);
+        b.armedFirstWin = false;
+        patches.push('playerBuffs');
+      }
+      if (snap.comebackUsedBy) {
+        const b = ensurePlayerBuff(snap.comebackUsedBy);
+        b.comebackTokens = Math.max(0, (b.comebackTokens || 0) - 1);
+        b.armedComeback = false;
+        patches.push('playerBuffs');
+      }
       if (snap.doubleTokenUsedBy) {
         const b = ensurePlayerBuff(snap.doubleTokenUsedBy);
         b.doubleTokens = Math.max(0, (b.doubleTokens || 0) - 1);
@@ -6213,7 +6361,7 @@
         }
       }
       // 正式排位賽個人靈石獎勵（勝方 +5、敗方 +2）
-      if (winner && loser && (aWon || scoreB > scoreA)) {
+      if (winner && loser && winnerId) {
         if (!appState.playerSpiritStones || typeof appState.playerSpiritStones !== 'object') {
           appState.playerSpiritStones = {};
         }
@@ -6746,9 +6894,13 @@
         const m = item.m;
         const pA = getPlayerById(m.aId), pB = getPlayerById(m.bId);
         const nameA = pA ? getDisplayName(pA) : '已刪', nameB = pB ? getDisplayName(pB) : '已刪';
-        const line = m.scoreA === m.scoreB
-          ? `<b class="text-white">${esc(nameA)}</b> ${m.scoreA} : ${m.scoreB} <b class="text-white">${esc(nameB)}</b>`
-          : `<b class="text-white">${esc(m.scoreA > m.scoreB ? nameA : nameB)}</b> ${Math.max(m.scoreA, m.scoreB)} : ${Math.min(m.scoreA, m.scoreB)} 擊敗 <b class="text-white">${esc(m.scoreA > m.scoreB ? nameB : nameA)}</b>`;
+        const effS = matchEffectiveScores(m.aId, m.bId, m.scoreA, m.scoreB, m.firstWinUsedBy || '');
+        const wIdN = matchWinnerId(m.aId, m.bId, m.scoreA, m.scoreB, m.firstWinUsedBy || '');
+        const line = m.rematchVoid
+          ? `<b class="text-white">${esc(nameA)}</b> ${m.scoreA} : ${m.scoreB} <b class="text-white">${esc(nameB)}</b>（再戰令發動，本場不算）`
+          : (!wIdN
+            ? `<b class="text-white">${esc(nameA)}</b> ${effS.effA} : ${effS.effB} <b class="text-white">${esc(nameB)}</b>`
+            : `<b class="text-white">${esc(wIdN === m.aId ? nameA : nameB)}</b> ${Math.max(effS.effA, effS.effB)} : ${Math.min(effS.effA, effS.effB)} 擊敗 <b class="text-white">${esc(wIdN === m.aId ? nameB : nameA)}</b>${m.firstWinUsedBy ? '（先勝令）' : ''}`);
         return `<button type="button" class="w-full text-left bg-transparent border-0 p-0 cursor-pointer flex items-start justify-between gap-2 text-xs text-zinc-300 leading-relaxed" onclick="openMatchDetail('${jsArg(m.id)}')"><span class="min-w-0">⚔ ${line}</span>${ago}</button>`;
       }).join('');
       const feedHtml = (pinnedHtml || newsRowsHtml)
@@ -7430,6 +7582,10 @@
     }
     function toggleShopSection(which) {
       if (which === 'fund') shopFundOpen = !shopFundOpen;
+      else if (which === 'personal') shopPersonalOpen = !shopPersonalOpen;
+      else if (which === 'sect') shopSectOpen = !shopSectOpen;
+      else if (which === 'battle') shopBattleOpen = !shopBattleOpen;
+      else if (which === 'fun') shopFunOpen = !shopFunOpen;
       else shopItemsOpen = !shopItemsOpen;
       renderAll(true);
     }
@@ -7691,7 +7847,7 @@
           <button type="button" class="btn btn-secondary text-[11px] py-1 px-3 shrink-0" style="color:#4ade80;border-color:rgba(74,222,128,.65)" onclick="openBackpackModal()">${backpackIconSvg(15)} 我的背包</button>
         </div>` : `<div class="card-inset text-xs text-zinc-400">登入俠客帳號後即可使用個人靈石購買「個人用品」。</div>`;
 
-      const personalCards = personalItems.map(it => {
+      const personalCardHtml = it => {
         const canBuyPersonal = !!me && (isWealthGod(me.id) || myStones >= it.price);
         return `
           <div class="card-inset flex flex-col justify-between gap-2.5 h-full">
@@ -7713,7 +7869,9 @@
               <button type="button" class="btn btn-cta text-[11px] py-1 px-3 shrink-0" onclick="buyPersonalShopItem('${it.id}')" ${canBuyPersonal ? '' : 'disabled'}>個人購買</button>
             </div>
           </div>`;
-      }).join('');
+      };
+      const battleCards = personalItems.filter(it => it.category === 'ranked').map(personalCardHtml).join('');
+      const funCards = personalItems.filter(it => it.category === 'fun').map(personalCardHtml).join('');
 
       const fundBalance = ensureActivityFund().balance;
       return `
@@ -7734,13 +7892,38 @@
             <div class="text-xs text-zinc-400 mt-1.5">個人用品・門派公物${me ? `・我的靈石錢包 <span class="font-black tabular-nums" style="color:#4ade80">${formatPlayerStones(me.id)} 靈石</span>` : '・登入後即可購買'}</div>
           </button>
           ${shopItemsOpen ? `
-          <p class="text-[11px] text-zinc-400 m-0">分為「個人用品」（扣個人靈石）與「門派公物」（扣門派靈石庫，限掌門／掌櫃）。</p>
+          <p class="text-[11px] text-zinc-400 m-0">分為「個人道具」（扣個人靈石）與「門派道具」（扣門派靈石庫，限掌門／掌櫃），點小格子展開。</p>
+          <button type="button" class="w-full text-left rounded-xl px-4 py-3 cursor-pointer" style="background:rgba(74,222,128,.05);border:1px solid rgba(74,222,128,.55)" onclick="toggleShopSection('personal')">
+            <div class="flex items-center justify-between gap-2">
+              <b class="text-sm text-white"><i class="fa-solid fa-user-tag mr-1.5 text-emerald-400"></i>個人道具 <span class="text-[11px] text-zinc-400 font-bold">（扣個人靈石）</span></b>
+              <span class="text-xs text-zinc-400 shrink-0">${personalItems.length} 件 ${shopPersonalOpen ? '▾' : '▸'}</span>
+            </div>
+          </button>
+          ${shopPersonalOpen ? `
           ${personalHeader}
+          <button type="button" class="w-full text-left rounded-xl px-3.5 py-2.5 cursor-pointer" style="background:#111113;border:1px solid #27272a" onclick="toggleShopSection('battle')">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs sm:text-sm font-black" style="color:#f87171">⚔ 戰鬥道具</span>
+              <span class="text-xs text-zinc-400 shrink-0">${personalItems.filter(it => it.category === 'ranked').length} 件 ${shopBattleOpen ? '▾' : '▸'}</span>
+            </div>
+          </button>
+          ${shopBattleOpen ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 items-stretch">${battleCards}</div>` : ''}
+          <button type="button" class="w-full text-left rounded-xl px-3.5 py-2.5 cursor-pointer" style="background:#111113;border:1px solid #27272a" onclick="toggleShopSection('fun')">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs sm:text-sm font-black" style="color:#facc15">🎭 娛樂道具</span>
+              <span class="text-xs text-zinc-400 shrink-0">${personalItems.filter(it => it.category === 'fun').length} 件 ${shopFunOpen ? '▾' : '▸'}</span>
+            </div>
+          </button>
+          ${shopFunOpen ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 items-stretch">${funCards}</div>` : ''}
+          ` : ''}
+          <button type="button" class="w-full text-left rounded-xl px-4 py-3 cursor-pointer" style="background:rgba(96,165,250,.05);border:1px solid rgba(96,165,250,.55)" onclick="toggleShopSection('sect')">
+            <div class="flex items-center justify-between gap-2">
+              <b class="text-sm text-white"><i class="fa-solid fa-chess-knight mr-1.5" style="color:#60a5fa"></i>門派道具 <span class="text-[11px] text-zinc-400 font-bold">（扣門派靈石庫）</span></b>
+              <span class="text-xs text-zinc-400 shrink-0">${sectItems.length + 1} 件 ${shopSectOpen ? '▾' : '▸'}</span>
+            </div>
+          </button>
+          ${shopSectOpen ? `
           <div class="space-y-2.5">
-            <h3 class="text-xs sm:text-sm font-black text-white m-0"><i class="fa-solid fa-user-tag mr-1.5 text-emerald-400"></i>個人用品（扣個人靈石）</h3>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 items-stretch">${personalCards}</div>
-          </div>
-          <div class="space-y-2.5 pt-2 border-t border-zinc-800">
             <div class="flex items-center justify-between gap-2">
               <h3 class="text-xs sm:text-sm font-black text-white m-0"><i class="fa-solid fa-chess-knight mr-1.5 text-zinc-400"></i>門派公物（扣門派靈石庫）</h3>
               ${buyerSect ? `<button type="button" class="btn btn-secondary text-[11px] py-1 px-3 shrink-0" style="color:#60a5fa;border-color:rgba(96,165,250,.65)" onclick="openSectBackpackModal('${jsArg(buyerSect.id)}')">${backpackIconSvg(15, '#60a5fa')} 門派背包</button>` : ''}
@@ -7756,6 +7939,7 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 items-stretch">${sectItems.map(it => renderShopItemCardHtml(it, buyerSect, canManageAny)).join('')}</div>
             ${renderShopExpandCardHtml(buyerSect, canManageAny)}
           </div>
+          ` : ''}
           ` : ''}
         </section>`;
     }
@@ -8231,6 +8415,10 @@
       if (getActivePrivateBountyForTarget(aId) || getActivePrivateBountyForTarget(bId)) hints.push(`對手掛有「私人懸賞令」（擊敗方門派獲 ${PRIVATE_BOUNTY_PRICE} 靈石）`);
       if ((appState.playerBuffs[aId]?.armedDouble && appState.playerBuffs[aId]?.doubleTokens > 0) || (appState.playerBuffs[bId]?.armedDouble && appState.playerBuffs[bId]?.doubleTokens > 0)) hints.push('場內有人啟用「加碼雙倍令」（勝方 Elo ×2）');
       if ((appState.playerBuffs[aId]?.armedShield && appState.playerBuffs[aId]?.shieldTokens > 0) || (appState.playerBuffs[bId]?.armedShield && appState.playerBuffs[bId]?.shieldTokens > 0)) hints.push('場內有人啟用「止損符」（敗方扣分減半）');
+      if (crossTierChallengerId(aId, bId)) hints.push('越級挑戰令已啟用：約戰送出成立才消耗 1 張（只能下打上）');
+      if ((appState.playerBuffs[aId]?.armedFirstWin && appState.playerBuffs[aId]?.firstWinTokens > 0) || (appState.playerBuffs[bId]?.armedFirstWin && appState.playerBuffs[bId]?.firstWinTokens > 0)) hints.push('場內有人啟用「先勝令」（分數較低一方先贏 1 局）');
+      if ((appState.playerBuffs[aId]?.armedComeback && appState.playerBuffs[aId]?.comebackTokens > 0) || (appState.playerBuffs[bId]?.armedComeback && appState.playerBuffs[bId]?.comebackTokens > 0)) hints.push('場內有人啟用「逆襲令」（贏高段位排位分 +50%）');
+      if ((appState.playerBuffs[aId]?.armedRematch && appState.playerBuffs[aId]?.rematchTokens > 0) || (appState.playerBuffs[bId]?.armedRematch && appState.playerBuffs[bId]?.rematchTokens > 0)) hints.push('場內有人啟用「再戰令」（落敗本場不算，須重打）');
       const _fA = getPlayerFaction(aId), _fB = getPlayerFaction(bId);
       if ((_fA === 'zhengpai' && _fB === 'xiexiu') || (_fA === 'xiexiu' && _fB === 'zhengpai')) {
         hints.push(`觸發「正邪對決」（勝方額外 +${FACTION_CLASH_BONUS}／敗方額外 -${FACTION_CLASH_BONUS}，獨立於賞金上限）`);
@@ -8260,6 +8448,12 @@
         if (arenaPreB && (arenaPreB === currentPlayerId || !checkMatchRestriction(currentPlayerId, arenaPreB).allowed)) arenaPreB = '';
         if (liveState.bId && (liveState.bId === currentPlayerId || !checkMatchRestriction(currentPlayerId, liveState.bId).allowed)) liveState.bId = '';
       }
+      const myCrossBuff = currentPlayerId ? appState.playerBuffs[currentPlayerId] : null;
+      const crossTierBar = (selfLocked && myCrossBuff && ((myCrossBuff.crossTierTokens || 0) > 0 || myCrossBuff.armedCrossTier)) ? `
+        <div class="card-inset flex flex-wrap items-center justify-between gap-2 text-xs" style="border-color:rgba(248,113,113,.55)">
+          <span class="text-zinc-300"><span class="font-black" style="color:#f87171">⚔ 越級挑戰令</span> 持有 ×${myCrossBuff.crossTierTokens || 0}${myCrossBuff.armedCrossTier ? '・<strong class="text-emerald-300">已啟用，可選高段位對手（只能下打上）</strong>' : '・啟用後可跨段位挑戰高段位玩家'}</span>
+          <button type="button" class="btn ${myCrossBuff.armedCrossTier ? 'btn-cta' : 'btn-secondary'} text-[11px] py-1 px-3 shrink-0" onclick="toggleArmBackpackItem('crossTier')">${myCrossBuff.armedCrossTier ? '取消啟用' : '啟用'}</button>
+        </div>` : '';
       const tabs = `
         <div class="category-tabs">
           <button type="button" class="chip ${arenaTab === 'quick' ? 'active' : ''}" onclick="switchArenaTab('quick')">快速記錄戰報</button>
@@ -8270,7 +8464,7 @@
       if (arenaTab === 'live') {
         const pA = getPlayerById(liveState.aId), pB = getPlayerById(liveState.bId);
         return `
-          ${tabs}
+          ${tabs}${crossTierBar}
           <section class="card space-y-3.5">
             <h2 class="text-sm font-black text-white m-0"><i class="fa-solid fa-display mr-1.5 text-zinc-400"></i>BO5 即時記分台</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -8293,7 +8487,7 @@
       }
 
       return `
-        ${tabs}
+        ${tabs}${crossTierBar}
         <section class="card space-y-3.5">
           <h2 class="text-sm font-black text-white m-0"><i class="fa-solid fa-crosshairs mr-1.5 text-zinc-400"></i>快速記錄戰報</h2>
           <p class="text-xs text-zinc-400 m-0">請填寫雙方局數比數（BO5 搶三，均為正式排位賽）。雙方回報一致後即自動寫入正式戰報並結算積分與賞金。</p>
@@ -8320,10 +8514,15 @@
 
       const rest = checkMatchRestriction(aId, bId);
       if (!rest.allowed && !isAdmin) { toast(`禁止排位：${rest.reason}`, 'error'); return; }
+      // 越級挑戰令：僅在原本被段位限制擋下、靠挑戰令放行時，挑戰成立才消耗
+      const crossBy = (!isAdmin && rest.allowed && String(rest.reason || '').includes('越級挑戰令')) ? crossTierChallengerId(aId, bId) : '';
+      const rematchPend0 = (appState.pendingReports || []).find(r => r.isRematch && ((r.aId === aId && r.bId === bId) || (r.aId === bId && r.bId === aId)));
+      const snapOpts = { isRematch: !!rematchPend0 };
+      const clearRematchPending = () => { if (rematchPend0) appState.pendingReports = appState.pendingReports.filter(r => r.id !== rematchPend0.id); };
 
       const now = getNowMs();
       if (isAdmin) {
-        const snap = computeMatchExtrasSnapshot(aId, bId, scoreA, scoreB);
+        const snap = computeMatchExtrasSnapshot(aId, bId, scoreA, scoreB, snapOpts);
         const match = {
           id: uid('m'), aId, bId, scoreA, scoreB, isFriendly: false, note: String(note || '').trim(),
           recordedBy: '掌櫃確認', reporterId: currentPlayerId || '', confirmerId: '', createdAt: now, confirmedAt: now,
@@ -8331,6 +8530,7 @@
         };
         appState.matches.push(match);
         const extraPatches = applyMatchPostEffects(snap, aId, bId, scoreA, scoreB);
+        if (!snap.rematchVoid) { clearRematchPending(); extraPatches.push('pendingReports'); }
         await persistPatch(['matches', ...extraPatches]);
         toast('掌櫃已登錄並直接認證本場戰報', 'success');
         navigate('matches');
@@ -8341,13 +8541,15 @@
       if (reporter !== aId && reporter !== bId && !isAdmin) { toast('僅對戰雙方或掌櫃可回報', 'error'); return; }
 
       if (!appState.settings.requireDoubleConfirm) {
-        const snap = computeMatchExtrasSnapshot(aId, bId, scoreA, scoreB);
+        const snap = computeMatchExtrasSnapshot(aId, bId, scoreA, scoreB, snapOpts);
         appState.matches.push({
           id: uid('m'), aId, bId, scoreA, scoreB, isFriendly: false, note: String(note || '').trim(),
           recordedBy: '單方登錄', reporterId: reporter, confirmerId: '', createdAt: now, confirmedAt: now,
           ...snap, calcSource: prep.calcSource, clientBuild: APP_BUILD
         });
         const extraPatches = applyMatchPostEffects(snap, aId, bId, scoreA, scoreB);
+        if (!snap.rematchVoid) { clearRematchPending(); extraPatches.push('pendingReports'); }
+        if (crossBy && consumeCrossTierToken(crossBy)) extraPatches.push('playerBuffs');
         await persistPatch(['matches', ...extraPatches]);
         toast('已寫入正式戰報', 'success');
         navigate('matches');
@@ -8356,7 +8558,7 @@
 
       let pending = appState.pendingReports.find(r => (r.aId === aId && r.bId === bId) || (r.aId === bId && r.bId === aId));
       if (!pending) {
-        pending = { id: uid('pr'), aId, bId, isFriendly: false, note: String(note || '').trim(), reports: {}, createdAt: now };
+        pending = { id: uid('pr'), aId, bId, isFriendly: false, note: String(note || '').trim(), reports: {}, createdAt: now, crossTierBy: crossBy || '' };
         appState.pendingReports.push(pending);
       }
       pending.reports[reporter] = { scoreA: pending.aId === aId ? scoreA : scoreB, scoreB: pending.aId === aId ? scoreB : scoreA, at: now };
@@ -8364,7 +8566,7 @@
 
       const repA = pending.reports[pending.aId], repB = pending.reports[pending.bId];
       if (repA && repB && repA.scoreA === repB.scoreA && repA.scoreB === repB.scoreB) {
-        const snap = computeMatchExtrasSnapshot(pending.aId, pending.bId, repA.scoreA, repA.scoreB);
+        const snap = computeMatchExtrasSnapshot(pending.aId, pending.bId, repA.scoreA, repA.scoreB, { isRematch: !!pending.isRematch });
         appState.pendingReports = appState.pendingReports.filter(r => r.id !== pending.id);
         appState.matches.push({
           id: uid('m'), aId: pending.aId, bId: pending.bId, scoreA: repA.scoreA, scoreB: repA.scoreB, isFriendly: false,
@@ -8372,11 +8574,13 @@
           createdAt: pending.createdAt, confirmedAt: now, ...snap, calcSource: prep.calcSource, clientBuild: APP_BUILD
         });
         const extraPatches = applyMatchPostEffects(snap, pending.aId, pending.bId, repA.scoreA, repA.scoreB);
+        if (crossBy && consumeCrossTierToken(crossBy)) extraPatches.push('playerBuffs');
         await persistPatch(['pendingReports', 'matches', ...extraPatches]);
         toast('雙方比數一致！已寫入正式戰報', 'success');
         navigate('matches');
       } else {
         let extraPatches = ['pendingReports'];
+        if (crossBy && consumeCrossTierToken(crossBy)) { pending.crossTierBy = crossBy; extraPatches.push('playerBuffs'); }
         let stoneMsg = '';
         if (reporter && getPlayerById(reporter) && !pending.rewardedReporters?.[reporter]) {
           if (!pending.rewardedReporters || typeof pending.rewardedReporters !== 'object') pending.rewardedReporters = {};
@@ -8441,6 +8645,10 @@
         if (m.doubleTokenUsedBy) allTags.push('雙倍令 ×2');
         if (m.shieldTokenUsedBy) allTags.push('止損減半');
         if (m.streakGuardUsedBy) allTags.push('護脈丹保連勝');
+        if (m.firstWinUsedBy) allTags.push('先勝令');
+        if (m.comebackUsedBy) allTags.push('逆襲令 +50%');
+        if (m.rematchVoid) allTags.push('再戰令發動，本場不算，須重打');
+        if (m.isRematch && !m.rematchVoid) allTags.push('再戰重賽');
         const statusLine = rec.isDouble
           ? `<div class="text-[11px] text-emerald-400/90"><i class="fa-solid fa-check-double mr-1"></i>${rec.adminVerified ? '掌櫃確認（視同雙方認證）' : (rec.manualFlag ? '掌櫃手動標記為雙人互核' : '雙方皆已記錄')}</div>`
           : rec.isSingleAuto
@@ -8453,7 +8661,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <button type="button" class="text-left bg-transparent border-0 p-0 cursor-pointer flex items-center flex-wrap gap-1.5 min-w-0" onclick="openMatchDetail('${jsArg(m.id)}')">
                 <span class="font-extrabold text-white text-xs sm:text-sm">${esc(pA?.name || '已刪')}</span>
-                <span class="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-xs font-black text-white tabular-nums">${m.scoreA} : ${m.scoreB}</span>
+                <span class="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-xs font-black text-white tabular-nums">${m.scoreA + (m.firstWinUsedBy === m.aId ? 1 : 0)} : ${m.scoreB + (m.firstWinUsedBy === m.bId ? 1 : 0)}${m.firstWinUsedBy ? '（先勝）' : ''}</span>
                 <span class="font-extrabold text-white text-xs sm:text-sm">${esc(pB?.name || '已刪')}</span>
               </button>
               <div class="flex flex-wrap items-center gap-1.5">
@@ -8503,7 +8711,7 @@
           const single = repA || repB;
           const repTime = toMillis(single.at) || toMillis(r.createdAt) || 0;
           if (repTime > 0 && (now - repTime) >= AUTO_CONFIRM_MS) {
-            const snap = computeMatchExtrasSnapshot(r.aId, r.bId, single.scoreA, single.scoreB);
+            const snap = computeMatchExtrasSnapshot(r.aId, r.bId, single.scoreA, single.scoreB, { isRematch: !!r.isRematch });
             const reporterId = repA ? r.aId : r.bId;
             appState.matches.push({
               id: uid('m'),
@@ -8558,7 +8766,7 @@
       const base = repA || repB;
       if (!base) return;
       if (currentPlayerId !== r.aId && currentPlayerId !== r.bId && !isAdmin) return;
-      const snap = computeMatchExtrasSnapshot(r.aId, r.bId, base.scoreA, base.scoreB);
+      const snap = computeMatchExtrasSnapshot(r.aId, r.bId, base.scoreA, base.scoreB, { isRematch: !!r.isRematch });
       const now = getNowMs();
       appState.pendingReports = appState.pendingReports.filter(x => x.id !== id);
       appState.matches.push({
@@ -8614,7 +8822,7 @@
       const r = appState.pendingReports.find(x => x.id === id);
       if (!r) { closeModal('modal-resolve-pending'); return; }
       const repA = r.reports?.[r.aId];
-      const snap = computeMatchExtrasSnapshot(r.aId, r.bId, sa, sb);
+      const snap = computeMatchExtrasSnapshot(r.aId, r.bId, sa, sb, { isRematch: !!r.isRematch });
       const now = getNowMs();
       appState.pendingReports = appState.pendingReports.filter(x => x.id !== id);
       appState.matches.push({
@@ -8693,7 +8901,7 @@
               <div class="text-xs tabular-nums ${calc.deltaA >= 0 ? 'text-emerald-400' : 'text-red-400'} font-bold">${calc.deltaA >= 0 ? '+' : ''}${calc.deltaA}</div>
               <div class="text-[10px] text-zinc-500 tabular-nums">${calc.beforeA}→${calc.afterA}</div>
             </div>
-            <div class="text-2xl font-black text-white tabular-nums">${m.scoreA} : ${m.scoreB}</div>
+            <div class="text-2xl font-black text-white tabular-nums">${m.scoreA + (m.firstWinUsedBy === m.aId ? 1 : 0)} : ${m.scoreB + (m.firstWinUsedBy === m.bId ? 1 : 0)}${m.firstWinUsedBy ? '<div class="text-[11px] text-red-300">含先勝令 1 局</div>' : ''}${m.rematchVoid ? '<div class="text-[11px] text-red-300">再戰令發動，本場不算，須重打</div>' : ''}</div>
             <div class="min-w-0">
               <div class="font-black text-white text-sm truncate">${esc(pB?.name || '已刪')}</div>
               <div class="text-xs tabular-nums ${calc.deltaB >= 0 ? 'text-emerald-400' : 'text-red-400'} font-bold">${calc.deltaB >= 0 ? '+' : ''}${calc.deltaB}</div>
@@ -8704,8 +8912,8 @@
         </div>
         <div class="card-inset space-y-1.5 text-xs">
           <div class="font-extrabold text-white">積分拆解（Elo / 賞金 / 道具）</div>
-          <div class="flex justify-between gap-2"><span class="text-zinc-400">${esc(pA?.name || '甲方')}</span><span class="tabular-nums text-zinc-200">Elo ${calc.baseDeltaA >= 0 ? '+' : ''}${calc.baseDeltaA}${calc.bonusA ? ` ｜ 賞金 <strong class="text-emerald-400">+${calc.bonusA}</strong>` : ''}${calc.factionDeltaA ? ` ｜ 正邪 <strong class="${calc.factionDeltaA > 0 ? 'text-emerald-400' : 'text-red-400'}">${calc.factionDeltaA > 0 ? '+' : ''}${calc.factionDeltaA}</strong>` : ''}${m.doubleTokenUsedBy === m.aId ? ' (含×2)' : ''}${m.shieldTokenUsedBy === m.aId ? ' (含止損)' : ''}</span></div>
-          <div class="flex justify-between gap-2"><span class="text-zinc-400">${esc(pB?.name || '乙方')}</span><span class="tabular-nums text-zinc-200">Elo ${calc.baseDeltaB >= 0 ? '+' : ''}${calc.baseDeltaB}${calc.bonusB ? ` ｜ 賞金 <strong class="text-emerald-400">+${calc.bonusB}</strong>` : ''}${calc.factionDeltaB ? ` ｜ 正邪 <strong class="${calc.factionDeltaB > 0 ? 'text-emerald-400' : 'text-red-400'}">${calc.factionDeltaB > 0 ? '+' : ''}${calc.factionDeltaB}</strong>` : ''}${m.doubleTokenUsedBy === m.bId ? ' (含×2)' : ''}${m.shieldTokenUsedBy === m.bId ? ' (含止損)' : ''}</span></div>
+          <div class="flex justify-between gap-2"><span class="text-zinc-400">${esc(pA?.name || '甲方')}</span><span class="tabular-nums text-zinc-200">Elo ${calc.baseDeltaA >= 0 ? '+' : ''}${calc.baseDeltaA}${calc.bonusA ? ` ｜ 賞金 <strong class="text-emerald-400">+${calc.bonusA}</strong>` : ''}${calc.factionDeltaA ? ` ｜ 正邪 <strong class="${calc.factionDeltaA > 0 ? 'text-emerald-400' : 'text-red-400'}">${calc.factionDeltaA > 0 ? '+' : ''}${calc.factionDeltaA}</strong>` : ''}${m.doubleTokenUsedBy === m.aId ? ' (含×2)' : ''}${m.comebackUsedBy === m.aId ? ' (含逆襲+50%)' : ''}${m.shieldTokenUsedBy === m.aId ? ' (含止損)' : ''}</span></div>
+          <div class="flex justify-between gap-2"><span class="text-zinc-400">${esc(pB?.name || '乙方')}</span><span class="tabular-nums text-zinc-200">Elo ${calc.baseDeltaB >= 0 ? '+' : ''}${calc.baseDeltaB}${calc.bonusB ? ` ｜ 賞金 <strong class="text-emerald-400">+${calc.bonusB}</strong>` : ''}${calc.factionDeltaB ? ` ｜ 正邪 <strong class="${calc.factionDeltaB > 0 ? 'text-emerald-400' : 'text-red-400'}">${calc.factionDeltaB > 0 ? '+' : ''}${calc.factionDeltaB}</strong>` : ''}${m.doubleTokenUsedBy === m.bId ? ' (含×2)' : ''}${m.comebackUsedBy === m.bId ? ' (含逆襲+50%)' : ''}${m.shieldTokenUsedBy === m.bId ? ' (含止損)' : ''}</span></div>
           ${(m.spiritStonesA || m.spiritStonesB) ? `<div class="flex justify-between gap-2 pt-1 border-t border-zinc-800/80 text-emerald-300"><span>本場獲得個人靈石</span><span class="tabular-nums font-bold">${esc(pA?.name || '甲方')} +${m.spiritStonesA || 0} ／ ${esc(pB?.name || '乙方')} +${m.spiritStonesB || 0}</span></div>` : ''}
           ${(tagsA.length || tagsB.length) ? `<div class="flex flex-wrap gap-1.5 pt-1">${[...tagsA, ...tagsB].map(t => `<span class="pill-tag border-emerald-500/50 text-emerald-300 py-0 text-[10px]">${esc(t)}</span>`).join('')}</div>` : ''}
           ${m.streakGuardUsedBy ? `<div class="text-[11px] text-zinc-300">護脈丹生效：保留 ${esc((getDisplayName(m.streakGuardUsedBy) || ''))} 的連勝展示（不改扣分）。</div>` : ''}
@@ -9439,8 +9647,8 @@
               <li><strong class="text-zinc-100">獨立靈石庫與防刷規則</strong>：新創門派起始 <strong class="text-zinc-100">0 靈石</strong>，須為散修身分且離派／解散冷卻 <strong class="text-zinc-100">${SECT_CREATE_COOLDOWN_DAYS} 天</strong>；滿 3 位皆未領過補助金之成員可領一次 <strong class="text-zinc-100">${SECT_SUBSIDY_AMOUNT} 靈石</strong> 啟動金。滿 3 人正式門派才開放靈石商店；跨派排位勝場每場 <strong class="text-emerald-400">+${SECT_DAILY_WIN_SILVER} 靈石</strong>（每派每日上限 ${SECT_DAILY_CAP_SILVER} 靈石，不隨擴編放寬）。</li>
               <li><strong class="text-zinc-100">門派擴建令（版本 C1）</strong>：純靈石＋滿編制，僅在目前弟子滿編時可購買下一格，最多擴編 <strong class="text-zinc-100">+${SECT_MAX_EXTRA_SLOTS} 格</strong>（全派 ${MAX_DISCIPLES + SECT_MAX_EXTRA_SLOTS + 1} 人），價格依序為 <strong class="text-zinc-100">${SECT_EXPAND_PRICES.join(' / ')} 靈石</strong>；換季保留、門派解散歸零且不退還靈石。</li>
               <li><strong class="text-zinc-100">暗牌 3v3 對賭</strong>：只賭靈石庫，完全不影響個人排位分。雙方介面覆蓋鎖定 3 棒順序，翻牌後揭曉；若兩派均分差超過 <strong class="text-zinc-100">${WAR_HANDICAP_GAP} 分</strong>，弱派 3 場 BO5 開局均先讓 1 局（1:0 起打）。</li>
-              <li><strong class="text-zinc-100">個人背包</strong>：個人用品買了先存進背包，不會自動用掉；雙倍令／止損符／護脈丹在背包按「啟用」才在下一場比賽生效（可取消啟用），免戰令／私人懸賞令／稱號膠囊／幽默方印／洗白符在背包按「使用」才生效（幽默方印使用時選對象與趣味詞，貼上 48 小時；用洗白符洗掉後 48 小時內免疫，不能再被蓋印）。用掉才扣 1，沒用就一直存著。門派公物（探子令／迷霧陣符／易位令／加注戰書）買了進門派背包，弟子可看庫存，僅掌門／掌櫃能在暗牌對賭使用；門派擴建令即時生效不進背包。</li>
-              <li><strong class="text-zinc-100">靈石商店（12 項商品）</strong>：含 <strong class="text-zinc-100">加碼雙倍令</strong>（派週限1／人週限1／人持1）、<strong class="text-zinc-100">免戰令</strong>、<strong class="text-zinc-100">止損符</strong>（人持1）、<strong class="text-zinc-100">探子令</strong>、<strong class="text-zinc-100">迷霧陣符</strong>（反偵察）、<strong class="text-zinc-100">易位令</strong>（臨陣換棒）、<strong class="text-zinc-100">加注戰書</strong>（上限升至 800 靈石）、<strong class="text-zinc-100">私人懸賞令</strong>（自費 ${PRIVATE_BOUNTY_PRICE} 靈石懸賞靈石，每張 48 小時，不增排位分）、<strong class="text-zinc-100">連勝護脈丹</strong>（純榮譽保連勝展示）、<strong class="text-zinc-100">稱號膠囊</strong>、<strong class="text-zinc-100">幽默方印</strong>（派日限1）與 <strong class="text-zinc-100">洗白符</strong>。</li>
+              <li><strong class="text-zinc-100">個人背包</strong>：個人用品買了先存進背包，不會自動用掉；雙倍令／止損符／護脈丹／越級挑戰令／先勝令／逆襲令／再戰令在背包按「啟用」才在下一場比賽生效（可取消啟用），免戰令／私人懸賞令／稱號膠囊／幽默方印／洗白符在背包按「使用」才生效（幽默方印使用時選對象與趣味詞，貼上 48 小時；用洗白符洗掉後 48 小時內免疫，不能再被蓋印）。用掉才扣 1，沒用就一直存著。門派公物（探子令／迷霧陣符／易位令／加注戰書）買了進門派背包，弟子可看庫存，僅掌門／掌櫃能在暗牌對賭使用；門派擴建令即時生效不進背包。</li>
+              <li><strong class="text-zinc-100">靈石商店（16 項商品）</strong>：含 <strong class="text-zinc-100">加碼雙倍令</strong>（派週限1／人週限1／人持1）、<strong class="text-zinc-100">免戰令</strong>、<strong class="text-zinc-100">止損符</strong>（人持1）、<strong class="text-zinc-100">探子令</strong>、<strong class="text-zinc-100">迷霧陣符</strong>（反偵察）、<strong class="text-zinc-100">易位令</strong>（臨陣換棒）、<strong class="text-zinc-100">加注戰書</strong>（上限升至 800 靈石）、<strong class="text-zinc-100">私人懸賞令</strong>（自費 ${PRIVATE_BOUNTY_PRICE} 靈石懸賞靈石，每張 48 小時，不增排位分）、<strong class="text-zinc-100">越級挑戰令</strong>（15 靈石，跨段位只能下打上，挑戰成立才消耗）、<strong class="text-zinc-100">先勝令</strong>（30 靈石，只有分數比對手低時先贏 1 局）、<strong class="text-zinc-100">逆襲令</strong>（20 靈石，贏高段位排位分 +50%，與雙倍令相加 ×2.5）、<strong class="text-zinc-100">再戰令</strong>（15 靈石，落敗本場不算自動重賽）、<strong class="text-zinc-100">連勝護脈丹</strong>（純榮譽保連勝展示）、<strong class="text-zinc-100">稱號膠囊</strong>、<strong class="text-zinc-100">幽默方印</strong>（派日限1）與 <strong class="text-zinc-100">洗白符</strong>。</li>
             </ul>
           </details>
           <details class="card-inset space-y-1.5"><summary class="text-sm sm:text-base font-black text-white cursor-pointer">七、陣營前置印、永久榮譽勳章 &amp; 雙打賽</summary>
@@ -10235,6 +10443,11 @@
       } else if (itemId === 'cleanse') {
         if (!target) { showErr('目前無須洗白的成員'); return; }
         const b = ensurePlayerBuff(target.id); b.funnyStamp = null; b.funnyImmuneUntil = now + 48 * 3600000; patches.push('playerBuffs');
+      } else if (itemId === 'crossTier' || itemId === 'firstWin' || itemId === 'comeback' || itemId === 'rematch') {
+        if (!target) { showErr('請選擇對象'); return; }
+        const b = ensurePlayerBuff(target.id);
+        const field = { crossTier: 'crossTierTokens', firstWin: 'firstWinTokens', comeback: 'comebackTokens', rematch: 'rematchTokens' }[itemId];
+        b[field] = (b[field] || 0) + 1; patches.push('playerBuffs');
       } else if (itemId === 'privateBounty') {
         if (!target) { showErr('請選擇非本派目標'); return; }
         if (getActivePrivateBountyForTarget(target.id)) { showErr('此目標目前已掛有進行中的私人懸賞令'); return; }
