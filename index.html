@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="神棍客棧">
-  <meta name="app-build" content="20270102-54">
+  <meta name="app-build" content="20270102-55">
   <title>神棍客棧・經典8球武林排位賽系統</title>
   <script>
     // manifest / 圖示只在正式網站 (http/https) 載入；本機 file:// 開啟時跳過，避免 CORS 錯誤
@@ -1684,7 +1684,7 @@
     'use strict';
 
     /* ===== 0. 核心常數與原版 Firebase 設定 ===== */
-    const APP_BUILD = '20270102-54';
+    const APP_BUILD = '20270102-55';
     const APP_ID = 'shenguon-inn-billiards';
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyDlsri0yqnsNDAL48XQPWin0PoKci4d4E0",
@@ -1725,7 +1725,7 @@
     const WAR_DEFAULT_STAKE = 50;
     const WAR_HANDICAP_GAP = 50;
     const PRIVATE_BOUNTY_PRICE = 90;
-    const PRIVATE_BOUNTY_HOURS = 24;
+    const PRIVATE_BOUNTY_HOURS = 48;
     const WANTED_HISTORY_MAX = 50;
     const VAULT_LOG_MAX = 150;
 
@@ -1893,7 +1893,7 @@
       { id: 'double', category: 'ranked', name: '加碼雙倍令', price: 55, limit: '派週限1 / 人週限1 / 人持1', desc: '下 1 場正式排位贏球時正常 Elo ×2（敗方不多扣、獨立於單場賞金上限）；輸球不消耗。', targetMode: 'own' },
       { id: 'shield', category: 'ranked', name: '止損符（護體丹）', price: 45, limit: '人持1 / 每人週效1', desc: '下 1 場正式排位落敗扣分減半（勝方照拿）；贏球不消耗。', targetMode: 'own' },
       { id: 'truce', category: 'ranked', name: '免戰令（避戰牌）', price: 40, limit: '48 小時 / 人月限2', desc: '期間免疫被「江湖通緝令」隨機抽中，並顯示「免戰」（不可用來拒絕個人排位約戰）。', targetMode: 'own' },
-      { id: 'privateBounty', category: 'ranked', name: '私人懸賞令（自費發獎）', price: 65, limit: '24 小時 / 託管退還', desc: `預付託管 65 靈石鎖定 1 名非本派目標；首位非目標同派對手在排位賽擊敗目標，其門派獲得 65 靈石（不增個人排位分）。`, targetMode: 'enemy' },
+      { id: 'privateBounty', category: 'ranked', name: '私人懸賞令（自費發獎）', price: 65, limit: '48 小時 / 託管退還', desc: `預付託管 65 靈石鎖定 1 名非本派目標；首位非目標同派對手在排位賽擊敗目標，其門派獲得 65 靈石（不增個人排位分）。`, targetMode: 'enemy' },
       { id: 'streakGuard', category: 'fun', name: '連勝護脈丹', price: 45, limit: '人持1 / 純榮譽展示', desc: '僅在連勝狀態下落敗時自動消耗，保留個人卡片的連勝展示不中斷（不改動任何 Elo 扣分）。', targetMode: 'own' },
       { id: 'title', category: 'fun', name: '專屬江湖稱號膠囊', price: 25, limit: '30 天 / 8 款預設', desc: '佩戴專屬黑白灰稱號膠囊（名號維持純白不染色）。', targetMode: 'own', presetType: 'title' },
       { id: 'funnyStamp', category: 'fun', name: '幽默方印', price: 20, limit: '派日限1 / 48 小時', desc: '可貼給本派或敵派尚未貼印的玩家（19 款預設趣味詞＋自訂 2 字，不可疊加，洗白免疫中貼不上）。', targetMode: 'any_unflagged', presetType: 'funny' },
@@ -3984,7 +3984,7 @@
           let extra = '';
           if (d.id === 'truce') status = truceActive ? `免戰生效中（剩 ${formatWantedRemaining(buff.truceUntil)}），再使用可延長 48 小時` : '使用後 48 小時免被通緝抽中';
           if (d.id === 'privateBounty') {
-            status = '使用時選懸賞目標（24 小時）';
+            status = '使用時選懸賞目標（48 小時）';
             const cands = appState.players.filter(x => x.id !== me.id && (!me.sectId || x.sectId !== me.sectId));
             extra = cands.length
               ? `<select id="bp-private-target" class="input-field text-xs py-1 px-2 mt-1.5">${cands.map(x => `<option value="${esc(x.id)}">${esc(getDisplayName(x))}</option>`).join('')}</select>`
@@ -4078,7 +4078,7 @@
         if (!target || target.id === me.id || (me.sectId && target.sectId === me.sectId)) { toast('請選擇可懸賞的非本派目標', 'error'); return; }
         if (getActivePrivateBountyForTarget(target.id)) { toast('此目標目前已掛有進行中的私人懸賞令', 'error'); return; }
         appState.privateBounties.push({
-          id: uid('pb'), targetId: target.id, issuerSectId: me.sectId || '',
+          id: uid('pb'), targetId: target.id, issuerId: me.id, issuerSectId: me.sectId || '',
           amount: PRIVATE_BOUNTY_PRICE, createdAt: now,
           expiresAt: now + PRIVATE_BOUNTY_HOURS * 3600000, claimed: false, refunded: false
         });
@@ -9287,7 +9287,7 @@
               <li><strong class="text-zinc-100">門派擴建令（版本 C1）</strong>：純靈石＋滿編制，僅在目前弟子滿編時可購買下一格，最多擴編 <strong class="text-zinc-100">+${SECT_MAX_EXTRA_SLOTS} 格</strong>（全派 ${MAX_DISCIPLES + SECT_MAX_EXTRA_SLOTS + 1} 人），價格依序為 <strong class="text-zinc-100">${SECT_EXPAND_PRICES.join(' / ')} 靈石</strong>；換季保留、門派解散歸零且不退還靈石。</li>
               <li><strong class="text-zinc-100">暗牌 3v3 對賭</strong>：只賭靈石庫，完全不影響個人排位分。雙方介面覆蓋鎖定 3 棒順序，翻牌後揭曉；若兩派均分差超過 <strong class="text-zinc-100">${WAR_HANDICAP_GAP} 分</strong>，弱派 3 場 BO5 開局均先讓 1 局（1:0 起打）。</li>
               <li><strong class="text-zinc-100">個人背包</strong>：個人用品買了先存進背包，不會自動用掉；雙倍令／止損符／護脈丹在背包按「啟用」才在下一場比賽生效（可取消啟用），免戰令／私人懸賞令／稱號膠囊／幽默方印／洗白符在背包按「使用」才生效（幽默方印使用時選對象與趣味詞，貼上 48 小時；用洗白符洗掉後 48 小時內免疫，不能再被蓋印）。用掉才扣 1，沒用就一直存著。門派公物（探子令／迷霧陣符／易位令／加注戰書）買了進門派背包，弟子可看庫存，僅掌門／掌櫃能在暗牌對賭使用；門派擴建令即時生效不進背包。</li>
-              <li><strong class="text-zinc-100">靈石商店（12 項商品）</strong>：含 <strong class="text-zinc-100">加碼雙倍令</strong>（派週限1／人週限1／人持1）、<strong class="text-zinc-100">免戰令</strong>、<strong class="text-zinc-100">止損符</strong>（人持1）、<strong class="text-zinc-100">探子令</strong>、<strong class="text-zinc-100">迷霧陣符</strong>（反偵察）、<strong class="text-zinc-100">易位令</strong>（臨陣換棒）、<strong class="text-zinc-100">加注戰書</strong>（上限升至 800 靈石）、<strong class="text-zinc-100">私人懸賞令</strong>（自費 ${PRIVATE_BOUNTY_PRICE} 靈石懸賞靈石，不增排位分）、<strong class="text-zinc-100">連勝護脈丹</strong>（純榮譽保連勝展示）、<strong class="text-zinc-100">稱號膠囊</strong>、<strong class="text-zinc-100">幽默方印</strong>（派日限1）與 <strong class="text-zinc-100">洗白符</strong>。</li>
+              <li><strong class="text-zinc-100">靈石商店（12 項商品）</strong>：含 <strong class="text-zinc-100">加碼雙倍令</strong>（派週限1／人週限1／人持1）、<strong class="text-zinc-100">免戰令</strong>、<strong class="text-zinc-100">止損符</strong>（人持1）、<strong class="text-zinc-100">探子令</strong>、<strong class="text-zinc-100">迷霧陣符</strong>（反偵察）、<strong class="text-zinc-100">易位令</strong>（臨陣換棒）、<strong class="text-zinc-100">加注戰書</strong>（上限升至 800 靈石）、<strong class="text-zinc-100">私人懸賞令</strong>（自費 ${PRIVATE_BOUNTY_PRICE} 靈石懸賞靈石，每張 48 小時，不增排位分）、<strong class="text-zinc-100">連勝護脈丹</strong>（純榮譽保連勝展示）、<strong class="text-zinc-100">稱號膠囊</strong>、<strong class="text-zinc-100">幽默方印</strong>（派日限1）與 <strong class="text-zinc-100">洗白符</strong>。</li>
             </ul>
           </details>
           <details class="card-inset space-y-1.5"><summary class="text-sm sm:text-base font-black text-white cursor-pointer">七、陣營前置印、永久榮譽勳章 &amp; 雙打賽</summary>
@@ -9788,6 +9788,7 @@
       } else if (adminSubTab === 'events') {
         content = `
           ${renderWantedConsoleHtml()}
+          ${renderAdminPrivateBountyHtml()}
           <div class="flex items-center justify-between gap-2 pt-2 border-t border-zinc-800"><h3 class="text-sm font-black text-white m-0">活動賽事管理</h3><button type="button" class="btn btn-cta text-xs py-1 px-2.5" onclick="openAdminEventModal('')">+ 新增活動</button></div>
           <div class="space-y-2">${appState.events.map(ev => {
             const rewardDef = ev.rewardBadgeId ? getBadgeDefById(ev.rewardBadgeId) : null;
@@ -10083,7 +10084,7 @@
       } else if (itemId === 'privateBounty') {
         if (!target) { showErr('請選擇非本派目標'); return; }
         if (getActivePrivateBountyForTarget(target.id)) { showErr('此目標目前已掛有進行中的私人懸賞令'); return; }
-        appState.privateBounties.push({ id: uid('pb'), issuerSectId: sect.id, targetId: target.id, amount: PRIVATE_BOUNTY_PRICE, createdAt: now, expiresAt: now + PRIVATE_BOUNTY_HOURS * 3600000, claimed: false, refunded: false });
+        appState.privateBounties.push({ id: uid('pb'), issuerId: currentPlayerId || '', issuerSectId: sect.id, targetId: target.id, amount: PRIVATE_BOUNTY_PRICE, createdAt: now, expiresAt: now + PRIVATE_BOUNTY_HOURS * 3600000, claimed: false, refunded: false });
         patches.push('privateBounties');
       }
 
@@ -10108,6 +10109,66 @@
       addVaultLog(s, Number(pb.amount) || PRIVATE_BOUNTY_PRICE, '私人懸賞令到期未領回退還', getPlayerById(currentPlayerId)?.name || '客棧掌櫃', 'bounty_refund');
       await persistPatch(['privateBounties', 'sects', 'sectVaultLogs']);
       toast(`已退還 ${pb.amount} 靈石至「${s.name}」`, 'success');
+      renderAll();
+    }
+
+
+    function renderAdminPrivateBountyHtml() {
+      if (!isAdmin) return '';
+      const now = getNowMs();
+      const list = [...(appState.privateBounties || [])].sort((a, b) => {
+        const rank = pb => (!pb.claimed && !pb.refunded && toMillis(pb.expiresAt) > now) ? 0 : 1;
+        return rank(a) - rank(b) || (toMillis(b.createdAt) - toMillis(a.createdAt));
+      });
+      const rows = list.map(pb => {
+        const target = getPlayerById(pb.targetId);
+        const issuer = pb.issuerId ? getPlayerById(pb.issuerId) : null;
+        const issuerSect = getSectById(pb.issuerSectId);
+        const expired = toMillis(pb.expiresAt) <= now;
+        const active = !pb.claimed && !pb.refunded && !expired;
+        const status = pb.claimed ? '已領賞' : pb.refunded ? '已退還' : expired ? '已到期' : '進行中';
+        const statusCls = active ? 'border-emerald-500/50 text-emerald-300' : pb.claimed ? 'border-amber-500/50 text-amber-300' : 'border-zinc-500 text-zinc-300';
+        return `<div class="card-inset flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="min-w-0 space-y-0.5">
+            <div><span class="pill-tag py-0 text-[10px] border-red-500/70 text-red-300 font-black">賞</span> <span class="font-bold text-white">懸賞目標：${esc(target ? getDisplayName(target) : '已刪')}</span> <span class="pill-tag py-0 text-[10px] ${statusCls}">${status}</span></div>
+            <div class="text-[11px] text-zinc-400">發起人：${esc(issuer ? getDisplayName(issuer) : (issuerSect?.name || '未知'))}・賞金 <strong class="text-emerald-400 tabular-nums">${Number(pb.amount) || PRIVATE_BOUNTY_PRICE} 靈石</strong>（託管中）${active ? `・剩 ${formatWantedRemaining(pb.expiresAt)}` : ''}・擊敗目標的門派領賞</div>
+          </div>
+          ${active ? `<button type="button" class="btn btn-danger-outline py-1 px-2.5 text-[11px] shrink-0" onclick="cancelPrivateBountyByAdmin('${jsArg(pb.id)}')">取消懸賞（退還發起人）</button>` : ''}
+        </div>`;
+      }).join('');
+      return `<div class="space-y-2 pt-2 border-t border-zinc-800">
+        <div class="flex items-center justify-between gap-2"><h3 class="text-sm font-black text-white m-0">私人懸賞令管理（${list.length}）</h3><span class="text-[11px] text-zinc-400">每張 48 小時</span></div>
+        ${rows || '<p class="text-xs text-zinc-500 m-0">目前沒有私人懸賞令</p>'}
+      </div>`;
+    }
+    async function cancelPrivateBountyByAdmin(pbId) {
+      if (!isAdmin) return;
+      const pb = appState.privateBounties.find(x => x.id === pbId);
+      if (!pb || pb.claimed || pb.refunded) return;
+      const target = getPlayerById(pb.targetId);
+      const amount = Number(pb.amount) || PRIVATE_BOUNTY_PRICE;
+      const ok = await askConfirm(`確定取消對「${target ? getDisplayName(target) : '已刪'}」的私人懸賞令，並退還 ${amount} 靈石給發起人？`, '取消私人懸賞令', '確定取消', true);
+      if (!ok) return;
+      pb.refunded = true;
+      const patches = ['privateBounties'];
+      const issuer = pb.issuerId ? getPlayerById(pb.issuerId) : null;
+      if (issuer) {
+        if (!appState.playerSpiritStones || typeof appState.playerSpiritStones !== 'object') appState.playerSpiritStones = {};
+        appState.playerSpiritStones[issuer.id] = getPlayerSpiritStones(issuer.id) + amount;
+        patches.push('playerSpiritStones');
+        toast(`已取消懸賞，退還 ${amount} 靈石給${getDisplayName(issuer)}`, 'success');
+      } else {
+        const s = getSectById(pb.issuerSectId);
+        if (s) {
+          s.silver = (s.silver || 0) + amount;
+          addVaultLog(s, amount, '私人懸賞令掌櫃取消退還', getPlayerById(currentPlayerId)?.name || '客棧掌櫃', 'bounty_refund');
+          patches.push('sects', 'sectVaultLogs');
+          toast(`已取消懸賞，退還 ${amount} 靈石至「${s.name}」`, 'success');
+        } else {
+          toast('已取消懸賞（發起人已不存在，未退還）', 'success');
+        }
+      }
+      await persistPatch(patches);
       renderAll();
     }
 
@@ -11096,7 +11157,7 @@
       kickSectMember, abdicateLeader, leaveMySect, disbandSect, purgeOrphanSectRecords, openSectDetailModal,
       toggleSnackBetLock, settleSnackBet, cancelSnackBet, deleteSnackBet, createEventSnackBet, placeEventSnackBet,
       contributeSpiritStonesToSect, buyPersonalShopItem, openBackpackModal, toggleArmBackpackItem, useBackpackItem, openSectBackpackModal,
-      openShopBuyModal, confirmShopBuy, refundPrivateBounty,
+      openShopBuyModal, confirmShopBuy, refundPrivateBounty, cancelPrivateBountyByAdmin,
       openWarCreateModal, submitCreateWar, respondWarRaise, openWarLineupModal, submitWarLineup,
       useFogInWar, useSpyInWar, revealSectWar, openWarSwapModal, confirmWarSwap, setWarGameWinner, settleSectWar, cancelSectWar,
       switchArenaTab, setArenaPlayer, swapArenaPlayers, setLivePlayer, adjustLiveScore, resetLiveScore,
